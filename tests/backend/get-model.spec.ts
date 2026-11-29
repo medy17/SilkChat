@@ -149,6 +149,28 @@ describe("getModel", () => {
         })
     })
 
+    it("resolves for a given user without auth, as scheduled generation does", async () => {
+        process.env.OPENROUTER_API_KEY = "test"
+        getUserIdentityMock.mockResolvedValue({ error: "Unauthorized" })
+        createProviderMock.mockResolvedValue({ chat: vi.fn().mockReturnValue({}) })
+        const ctx = createCtx({
+            providers: {},
+            models: {
+                "shared-text": {
+                    id: "shared-text",
+                    abilities: [],
+                    adapters: ["openrouter:or-shared"]
+                }
+            }
+        })
+
+        const result = await getModel(ctx, "shared-text", { userId: "user-2" })
+
+        expect(result).not.toBeInstanceOf(ChatError)
+        expect(getUserIdentityMock).not.toHaveBeenCalled()
+        expect(ctx.runQuery).toHaveBeenCalledWith("getUserRegistryInternal", { userId: "user-2" })
+    })
+
     it("uses internal OpenRouter for shared models when an internal key is configured", async () => {
         process.env.OPENROUTER_API_KEY = "internal-openrouter-key"
         const openRouterModel = { provider: "internal-openrouter" }

@@ -410,6 +410,8 @@ const runTitleModel = async (
 
         try {
             const modelData = await getModel(ctx, modelId, {
+                // Titles also run inside the scheduled generation action, which has no auth.
+                userId,
                 internalOnly: true,
                 modelRouting: settings.modelRouting ?? "silkchat",
                 registry
