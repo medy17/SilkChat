@@ -7,7 +7,7 @@ export const Route = createLazyFileRoute("/privacy-policy")({
     component: PrivacyPolicyPage
 })
 
-const EFFECTIVE_DATE = "November 21, 2026"
+const EFFECTIVE_DATE = "November 29, 2026"
 const APP_NAME = "SilkChat"
 const COMPANY_NAME = "DropSilk"
 const OPERATOR_LEGAL_NAME = "Ahmed Arat"
@@ -398,21 +398,15 @@ function PrivacyPolicyPage() {
                             <PolicyItem>
                                 <strong>Convex</strong>: Used as core backend infrastructure for app
                                 data, queries, mutations, authentication-related data, and related
-                                application services.
+                                application services, including temporarily holding AI responses
+                                while they are being generated so a response can continue if you
+                                reload the page or open the chat on another device.
                             </PolicyItem>
                             <PolicyItem>
                                 <strong>Cloudflare R2</strong>: Used for object storage of
                                 attachments and generated images. Privacy policy:{" "}
                                 <ExternalLink href="https://www.cloudflare.com/privacypolicy/">
                                     www.cloudflare.com/privacypolicy/
-                                </ExternalLink>
-                            </PolicyItem>
-                            <PolicyItem>
-                                <strong>Upstash</strong>: Used to temporarily hold AI responses
-                                while they are being generated, so a response can continue if you
-                                reload the page or open the chat on another device. Privacy policy:{" "}
-                                <ExternalLink href="https://upstash.com/trust/privacy.pdf">
-                                    upstash.com/trust/privacy.pdf
                                 </ExternalLink>
                             </PolicyItem>
                             <PolicyItem>

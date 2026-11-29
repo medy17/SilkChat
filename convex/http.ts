@@ -1,7 +1,6 @@
 import { corsRouter } from "convex-helpers/server/cors"
 import { httpRouter } from "convex/server"
 import { authComponent, createAuth } from "./auth"
-import { chatGET } from "./chat_http/get.route"
 import { chatPOST } from "./chat_http/post.route"
 import { chatDELETE } from "./chat_http/stop.route"
 import { completeDirectUpload, createDirectUpload } from "./direct_uploads"
@@ -51,12 +50,6 @@ cors.route({
     path: "/chat",
     method: "POST",
     handler: chatPOST
-})
-
-cors.route({
-    path: "/chat",
-    method: "GET",
-    handler: chatGET
 })
 
 cors.route({

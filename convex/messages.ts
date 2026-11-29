@@ -697,5 +697,14 @@ export const finalizeStream = internalMutation({
                 streamStartedAt: undefined
             })
         }
+        const hasStreamDeltas = await ctx.db
+            .query("streamDeltas")
+            .withIndex("byStreamIdSeq", (q) => q.eq("streamId", args.expectedStreamId))
+            .first()
+        if (hasStreamDeltas) {
+            await ctx.scheduler.runAfter(60_000, internal.streams.deleteStreamDeltas, {
+                streamId: args.expectedStreamId
+            })
+        }
     }
 })

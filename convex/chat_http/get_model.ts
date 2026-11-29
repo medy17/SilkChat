@@ -46,15 +46,20 @@ export const getModel = async (
         reasoningEffort?: ReasoningEffort
         registry?: UserRegistry
         modelRouting?: ModelRoutingMode
+        userId?: string
     }
 ) => {
-    const user = await getUserIdentity(ctx.auth, { allowAnons: false })
-    if ("error" in user) throw new ChatError("unauthorized:chat")
+    let userId = options?.userId
+    if (!userId) {
+        const user = await getUserIdentity(ctx.auth, { allowAnons: false })
+        if ("error" in user) throw new ChatError("unauthorized:chat")
+        userId = user.id
+    }
 
     const registry: UserRegistry =
         options?.registry ??
         (await ctx.runQuery(internal.settings.getUserRegistryInternal, {
-            userId: user.id
+            userId
         }))
 
     if (!(modelId in registry.models)) return new ChatError("bad_model:api")

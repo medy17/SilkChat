@@ -187,8 +187,6 @@ export const manualStreamTransform = (
         notifyPartsChanged()
     }
 
-    let totalBytesTracked = 0
-    let chunkCount = 0
     const isValidCost = (value: unknown): value is number =>
         typeof value === "number" && Number.isFinite(value) && value >= 0
     const appendCost = (
@@ -228,22 +226,6 @@ export const manualStreamTransform = (
     // biome-ignore lint/suspicious/noExplicitAny: AI SDK stream chunks are provider-polymorphic here
     return new TransformStream<TextStreamPart<any>, UIMessageChunk>({
         transform: async (chunk, controller) => {
-            chunkCount++
-            // TEMP DIAGNOSTIC: log chunk type and approximate size
-            let approxSize = 0
-            if (chunk.type === "text-delta") approxSize = chunk.text?.length ?? 0
-            else if (chunk.type === "reasoning-delta") approxSize = chunk.text?.length ?? 0
-            else if (chunk.type === "file") {
-                approxSize =
-                    (chunk.file?.uint8Array?.byteLength ?? 0) + (chunk.file?.base64?.length ?? 0)
-            }
-            totalBytesTracked += approxSize
-            if (chunkCount % 50 === 1 || approxSize > 10_000) {
-                console.log(
-                    `[DIAG] chunk#${chunkCount} type=${chunk.type} size=${approxSize} totalTracked=${totalBytesTracked}`
-                )
-            }
-
             switch (chunk.type) {
                 case "text-start":
                     currentTextChunkId = chunk.id

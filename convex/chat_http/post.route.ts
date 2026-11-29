@@ -1,33 +1,18 @@
 "use node"
 
-import {
-    collectVisualRequests,
-    isReferentialVisualSelection
-} from "../../src/lib/visual-selections"
 import { ChatError } from "@/lib/errors"
-import { ABILITIES } from "@/lib/tool-abilities"
 import type { ReasoningEffort } from "@/lib/model-store"
 import { getBuiltInPersonaOpenings, getUserPersonaOpenings } from "@/lib/personas/builtins"
-import { TELEMETRY_EVENTS, getErrorType } from "@/lib/telemetry/events"
+import { ABILITIES } from "@/lib/tool-abilities"
 import { clampToolCallLimitPerTurn, resolveToolCallLimitPerTurn } from "@/lib/tool-call-limit"
-import type { OpenRouterProviderOptions } from "@openrouter/ai-sdk-provider"
-import { getOpenRouterRouting } from "../lib/model_routing"
-import {
-    JsonToSseTransformStream,
-    type ModelMessage,
-    type Tool,
-    UI_MESSAGE_STREAM_HEADERS,
-    createUIMessageStream,
-    isStepCount,
-    smoothStream,
-    streamText
-} from "ai"
-import type { Infer } from "convex/values"
+import type { ModelMessage } from "ai"
 import type { FunctionArgs, FunctionReturnType } from "convex/server"
+import type { Infer } from "convex/values"
 import { internal } from "../_generated/api"
 import type { Id } from "../_generated/dataModel"
 import { type ActionCtx, httpAction } from "../_generated/server"
 import { r2 } from "../attachments"
+import type { TurnStreamJob } from "../chat_stream"
 import {
     type ContextLimitViolation,
     type SuggestedModel,
@@ -40,78 +25,38 @@ import {
     resolveContextLimits,
     resolveMaxOutputTokens
 } from "../lib/context_limits"
-import { resolveTokenizerFamily } from "../lib/token_kinds"
 import { resolveRequiredPlanForModelAccess } from "../lib/credits"
 import { dbMessagesToCore } from "../lib/db_to_core_messages"
-import { EPHEMERAL_CACHE_CONTROL, withCacheBreakpoint } from "../lib/prompt_caching"
 import { MAX_INLINE_TEXT_ATTACHMENT_TOKENS } from "../lib/file_constants"
 import { getUserIdentity } from "../lib/identity"
-import { MAX_SKILLS_PER_CHAT } from "../lib/skill_bundle"
-import { type ChatSkill, getChatSkillFileKey } from "../lib/thread_skills"
-import {
-    type PreparedImageReference,
-    formatImageModelCapabilitySummary,
-    getReferenceSourceForKey,
-    getSelectableImageModels
-} from "../lib/image_generation/shared"
-import { type CoreProvider, MODELS_SHARED, type SharedModel } from "../lib/models"
-import {
-    getAllowedReasoningEffortsForModel as getSharedAllowedReasoningEffortsForModel,
-    getNearestReasoningEffort,
-    resolveReasoningEffortForModel
-} from "../lib/models/reasoning"
+import { MODELS_SHARED, type SharedModel } from "../lib/models"
+import { getAllowedReasoningEffortsForModel as getSharedAllowedReasoningEffortsForModel } from "../lib/models/reasoning"
 import { type CompiledPersonaSnapshot, compilePersonaSnapshot } from "../lib/personas"
-import {
-    captureServerAiGeneration,
-    captureServerAiSpan,
-    captureServerEvent,
-    captureServerException
-} from "../lib/posthog"
-import { getResumableStreamContext } from "../lib/resumable_stream_context"
+import { MAX_SKILLS_PER_CHAT } from "../lib/skill_bundle"
 import {
     extractVisibleMessageText,
     getSupermemoryTurnContext,
-    isHostedMemoryEnabledForTurn,
-    prepareSupermemoryConversationTurn
+    isHostedMemoryEnabledForTurn
 } from "../lib/supermemory_chat"
+import type { ChatSkill } from "../lib/thread_skills"
+import { resolveTokenizerFamily } from "../lib/token_kinds"
 import {
     type AbilityId,
-    type ToolFundingSource,
     enforceToolIdentityPolicy,
-    getToolkit,
     resolveToolAvailability,
     sanitizeEnabledTools
 } from "../lib/toolkit"
-import { getBlockedBuiltinTools, resolveBlockedBuiltinToolReasons } from "../lib/tools/blocked"
-import {
-    PREPARE_IMAGE_GENERATION_TOOL_NAME,
-    getPrepareImageGenerationTool
-} from "../lib/tools/image_generation"
-import { withStrictNativeNetworkTool } from "../lib/tools/native_chart"
-import { getVisualAvailability } from "../lib/visual_availability"
-import { getImageSearchTool } from "../lib/tools/image_search"
-import { getAssignRoleplayPortraitTool } from "../lib/tools/roleplay_portrait"
-import { getPortraitStyleSource } from "../lib/image_generation/portrait_reference"
 import {
     estimateOpenRouterReservationMicrousd,
-    getConfiguredToolUsageMicrousd,
-    usdToMicrousd
+    getConfiguredToolUsageMicrousd
 } from "../lib/usage_metering"
 import { getBuiltInPersonaDefinition } from "../personas"
-import type { HTTPAIMessage, Message } from "../schema/message"
+import type { HTTPAIMessage } from "../schema/message"
 import type { ErrorUIPart } from "../schema/parts"
-import { generateThreadName } from "./generate_thread_name"
-import { getModel } from "./get_model"
-import { manualStreamTransform } from "./manual_stream_transform"
 import { runOpeningDecisions } from "./decisions/engine"
 import { consumeOpeningTools, createOpeningToolsCaller } from "./decisions/tools"
 import { createVerbosityCaller, resolveVerbosity } from "./decisions/verbosity"
-import {
-    type ReadSkillFile,
-    getPreviouslyLoadedCustomSkillSlugs,
-    restoreCustomSkillResults
-} from "./skills/custom"
-import { shouldPreloadRoleplay } from "./skills/roleplay"
+import { getModel } from "./get_model"
 import {
     buildCapabilityContext,
     buildImageReferenceContext,
@@ -119,258 +64,21 @@ import {
     buildTemporalContext,
     buildToolBudgetContext
 } from "./prompt"
+import { type AppSkillId, buildSkillIndexContext, resolveAvailableSkillIds } from "./skills"
 import {
-    APP_SKILLS,
-    buildSkillIndexContext,
-    getActiveSkillToolNames,
-    getLoadSkillTool,
-    getPreviouslyLoadedSkillIds,
-    guardSkillTools,
-    resolveAvailableSkillIds,
-    type AppSkillId
-} from "./skills"
+    type ContextRoutingMetadata,
+    OPENROUTER_ONLY_REASONING_CONTROL_MODEL_IDS,
+    type StoredMessage,
+    buildPreparedImageReferences,
+    createGeneratedImageContextResolver,
+    createPdfValidator,
+    resolveDisplayProvider,
+    resolveEffectiveReasoningEffort,
+    resolveModelCreditCharge,
+    sortMessagesChronologically
+} from "./turn_helpers"
 
-type OpenRouterRequestProviderOptions = OpenRouterProviderOptions & {
-    provider?: {
-        only?: string[]
-        allow_fallbacks?: boolean
-        require_parameters: boolean
-    }
-    session_id?: string
-    verbosity?: "low" | "medium" | "high"
-    plugins?: Array<{
-        id: string
-        pdf?: {
-            engine: string
-        }
-    }>
-}
-
-const OPENROUTER_ONLY_REASONING_CONTROL_MODEL_IDS = new Set(["grok-4.3"])
-
-const normalizeDisplayProvider = (providerId: string | undefined) => {
-    switch (providerId) {
-        case "x-ai":
-            return "xai"
-        case "google":
-        case "openai":
-        case "anthropic":
-        case "xai":
-        case "fal":
-        case "openrouter":
-            return providerId
-        default:
-            return providerId
-    }
-}
-
-const resolveDisplayProvider = (
-    modelId: string,
-    runtimeProvider: CoreProvider | "openrouter" | "custom" | "unknown"
-) => {
-    if (runtimeProvider === "custom" || runtimeProvider === "unknown") {
-        return undefined
-    }
-
-    const sharedModel = MODELS_SHARED.find((candidate) => candidate.id === modelId)
-    if (!sharedModel) {
-        return normalizeDisplayProvider(runtimeProvider)
-    }
-
-    if (sharedModel.customIcon) {
-        return normalizeDisplayProvider(sharedModel.customIcon)
-    }
-
-    const providerAdapter = sharedModel.adapters.find((adapter) => {
-        const providerId = adapter.split(":")[0]
-        return providerId.startsWith("i3-") || providerId === "openrouter" || providerId === "xai"
-    })
-
-    if (providerAdapter) {
-        const [providerId, providerModelId] = providerAdapter.split(":")
-        if (providerId === "openrouter") {
-            return normalizeDisplayProvider(providerModelId.split("/")[0])
-        }
-
-        if (providerId.startsWith("i3-")) {
-            return normalizeDisplayProvider(providerId.slice(3))
-        }
-
-        return normalizeDisplayProvider(providerId)
-    }
-
-    return normalizeDisplayProvider(runtimeProvider)
-}
-
-const resolveModelCreditCharge = (modelType: string, providerSource: string) => ({
-    feature: modelType === "image" ? ("image" as const) : ("chat" as const),
-    counted: providerSource === "internal"
-})
-
-const buildOpenRouterProviderOptions = (
-    modelId: string,
-    routing: ReturnType<typeof getOpenRouterRouting>,
-    reasoningEffort: ReasoningEffort,
-    supportsEffortControl = false,
-    supportsReasoningToggle = false,
-    supportsReasoning = false,
-    sessionId?: string
-): OpenRouterProviderOptions => {
-    const options: OpenRouterRequestProviderOptions = {}
-    const isGoogleModel = modelId.startsWith("gemini-")
-    const shouldForceReasoningForVariant =
-        modelId.endsWith("-reasoning") || modelId.endsWith("-thinking")
-    const isAlwaysOnReasoningModel = supportsReasoning && !supportsReasoningToggle
-
-    if (isGoogleModel) {
-        options.plugins = [
-            {
-                id: "file-parser",
-                pdf: {
-                    engine: "native"
-                }
-            }
-        ]
-    }
-
-    const baseProviderConfig = routing
-    const applySessionId = () => {
-        if (!sessionId) return
-        options.session_id = sessionId
-    }
-
-    if (reasoningEffort === "off" && supportsReasoningToggle) {
-        options.reasoning = {
-            enabled: false,
-            exclude: true,
-            effort: "none"
-        }
-        options.provider = baseProviderConfig
-        applySessionId()
-        return options
-    }
-
-    if (
-        (supportsReasoningToggle || isAlwaysOnReasoningModel) &&
-        !supportsEffortControl &&
-        !shouldForceReasoningForVariant
-    ) {
-        options.reasoning = {
-            enabled: true
-        } as OpenRouterRequestProviderOptions["reasoning"]
-        options.provider = baseProviderConfig
-        applySessionId()
-        return options
-    }
-
-    if (!supportsEffortControl && !shouldForceReasoningForVariant) {
-        options.provider = baseProviderConfig
-        applySessionId()
-        return options
-    }
-
-    // OpenRouter accepts "max" (its catalog lists it per model); the SDK types lag behind.
-    type OpenRouterEffort = Extract<
-        NonNullable<OpenRouterRequestProviderOptions["reasoning"]>,
-        { effort: unknown }
-    >["effort"]
-    options.reasoning = {
-        enabled: true,
-        effort: (reasoningEffort === "off" ? "medium" : reasoningEffort) as OpenRouterEffort
-    }
-    options.provider = baseProviderConfig
-    applySessionId()
-
-    return options
-}
-
-const resolveEffectiveReasoningEffort = (
-    modelId: string,
-    selectedModel: SharedModel | null | undefined,
-    requestedReasoningEffort?: ReasoningEffort,
-    supportsEffortControl = false
-): ReasoningEffort => {
-    const reasoningEffort = requestedReasoningEffort ?? "medium"
-    const isForcedReasoningVariant = modelId.endsWith("-reasoning") || modelId.endsWith("-thinking")
-    const allowedReasoningEfforts = getSharedAllowedReasoningEffortsForModel(selectedModel)
-    const supportsReasoningToggle = allowedReasoningEfforts.includes("off")
-    const supportsReasoning = allowedReasoningEfforts.length > 0
-    const isToggleOnlyReasoningModel = supportsReasoningToggle && !supportsEffortControl
-    const isAlwaysOnReasoningModel = supportsReasoning && !supportsReasoningToggle
-
-    if (isForcedReasoningVariant && reasoningEffort === "off") {
-        return supportsEffortControl ? "low" : "medium"
-    }
-
-    if (isAlwaysOnReasoningModel) {
-        return (
-            resolveReasoningEffortForModel(selectedModel, requestedReasoningEffort) ??
-            (supportsEffortControl ? "low" : "medium")
-        )
-    }
-
-    if (isToggleOnlyReasoningModel) {
-        return reasoningEffort === "off" ? "off" : "medium"
-    }
-
-    // The request body is client-supplied, so never pass through a level the model doesn't
-    // offer: built-ins stay within their curated levels, and "xhigh"/"max" only reach models
-    // that list them (BYOK custom models).
-    if (supportsReasoning && !allowedReasoningEfforts.includes(reasoningEffort)) {
-        return (
-            getNearestReasoningEffort(reasoningEffort, allowedReasoningEfforts) ?? reasoningEffort
-        )
-    }
-
-    return reasoningEffort
-}
-
-const createSafeResumableSseStream = ({
-    stream,
-    threadId,
-    streamId
-}: {
-    stream: ReadableStream<string>
-    threadId: Id<"threads">
-    streamId: string
-}) => {
-    let reader: ReadableStreamDefaultReader<string> | null = null
-
-    return new ReadableStream<string>({
-        async start(controller) {
-            reader = stream.getReader()
-
-            try {
-                while (true) {
-                    const { done, value } = await reader.read()
-                    if (done) break
-                    controller.enqueue(value)
-                }
-            } catch (error) {
-                console.error("[cvx][chat][stream] Resumable SSE source failed", {
-                    threadId,
-                    streamId,
-                    error
-                })
-                controller.enqueue(
-                    `data: ${JSON.stringify({ type: "error", errorText: "Stream error occurred" })}\n\n`
-                )
-                controller.enqueue("data: [DONE]\n\n")
-            } finally {
-                try {
-                    controller.close()
-                } catch {
-                    // Ignore close races after downstream cancellation.
-                }
-                reader.releaseLock()
-                reader = null
-            }
-        },
-        async cancel(reason) {
-            await reader?.cancel(reason)
-        }
-    })
-}
+export { buildPreparedImageReferences }
 
 type PersonaSelection = {
     source: "default" | "builtin" | "user"
@@ -426,12 +134,6 @@ export const resolvePersonaOpeningForRequest = async (
         messageId: request?.messageId ?? `${fallbackMessageId}:opening`,
         parts: [{ type: "text", text: opening.text }]
     }
-}
-
-const fetchStoredText = async (key: string) => {
-    const response = await fetch(await r2.getUrl(key))
-    if (!response.ok) throw new Error(`Failed to fetch stored file: ${key}`)
-    return await response.text()
 }
 
 const fetchPersonaDocumentText = async (key: string) => {
@@ -514,164 +216,6 @@ const resolvePersonaSnapshotForRequest = async (
         knowledgeDocs
     })
 }
-
-type StoredMessage = Infer<typeof Message>
-
-const extractReferenceKey = (value: string): string | null => {
-    if (getReferenceSourceForKey(value)) return value
-    if (value.startsWith("data:")) return null
-
-    try {
-        const parsed = new URL(value)
-        const queryKey = parsed.searchParams.get("key")
-        if (queryKey && getReferenceSourceForKey(queryKey)) return queryKey
-
-        const decodedPath = decodeURIComponent(parsed.pathname.replace(/^\/+/, ""))
-        for (const prefix of ["attachments/", "generations/", "references/", "image-search/"]) {
-            const prefixIndex = decodedPath.indexOf(prefix)
-            if (prefixIndex !== -1) return decodedPath.slice(prefixIndex)
-        }
-    } catch {
-        return null
-    }
-
-    return null
-}
-
-const getFileLabelFromKey = (key: string, fallback: string) => {
-    const lastSegment = key.split("/").pop()?.trim()
-    if (!lastSegment) return fallback
-    const withoutPrefix = lastSegment.replace(/^\d+-[0-9a-f-]+-/i, "")
-    return withoutPrefix || fallback
-}
-
-export const buildPreparedImageReferences = (
-    messages: StoredMessage[],
-    userId: string
-): PreparedImageReference[] => {
-    const references: PreparedImageReference[] = []
-    const seenKeys = new Set<string>()
-    let assistantMessageIndex = 0
-
-    const addReference = (reference: Omit<PreparedImageReference, "id">, stableId?: string) => {
-        if (seenKeys.has(reference.key)) return
-        seenKeys.add(reference.key)
-        references.push({
-            ...reference,
-            id: stableId ?? `image_ref_${references.length + 1}`
-        })
-    }
-
-    for (const message of sortMessagesChronologically(messages)) {
-        if (message.role === "assistant") assistantMessageIndex++
-        for (const [blockIndex, selection] of (
-            message.metadata?.visualSelections ?? []
-        ).entries()) {
-            if (!isReferentialVisualSelection(selection)) continue
-            for (const [imageIndex, image] of selection.visuals.entries()) {
-                if (!image.storageKey.startsWith(`image-search/${userId}/`)) continue
-                const title = JSON.stringify(image.title.replace(/\s+/g, " ").trim().slice(0, 160))
-                const source = JSON.stringify(
-                    image.source.replace(/\s+/g, " ").trim().slice(0, 160)
-                )
-                addReference(
-                    {
-                        key: image.storageKey,
-                        source: "reference_upload",
-                        label: `Displayed in assistant message ${assistantMessageIndex}, visual ${blockIndex + 1}, image ${imageIndex + 1}: ${title} (${source})`,
-                        mimeType: "image/webp"
-                    },
-                    image.id
-                )
-            }
-        }
-
-        for (const part of message.parts ?? []) {
-            if (part.type === "file" && part.mimeType?.startsWith("image/")) {
-                const key = extractReferenceKey(part.data)
-                if (!key) continue
-                const source = getReferenceSourceForKey(key)
-                if (!source) continue
-                addReference({
-                    key,
-                    source,
-                    label: part.filename ?? getFileLabelFromKey(key, "Attached image"),
-                    mimeType: part.mimeType
-                })
-                continue
-            }
-
-            if (
-                part.type !== "tool-invocation" ||
-                part.toolInvocation.toolName !== PREPARE_IMAGE_GENERATION_TOOL_NAME ||
-                part.toolInvocation.state !== "result" ||
-                typeof part.toolInvocation.result !== "object" ||
-                part.toolInvocation.result === null
-            ) {
-                continue
-            }
-
-            const result = part.toolInvocation.result as {
-                assets?: Array<{
-                    storageKey?: string
-                    imageUrl?: string
-                    generatedImageId?: Id<"generatedImages">
-                    variantIndex?: number
-                }>
-                prompt?: string
-                modelName?: string
-                aspectRatio?: string
-                resolution?: string
-                variants?: number
-                transparentBackground?: boolean
-            }
-            const modelLabel = result.modelName ? `, ${result.modelName}` : ""
-            const sizeLabel =
-                result.aspectRatio || result.resolution
-                    ? `, ${[result.aspectRatio, result.resolution].filter(Boolean).join(" ")}`
-                    : ""
-            const backgroundLabel = result.transparentBackground ? ", transparent background" : ""
-            const assets = result.assets ?? []
-            const variantCount = Math.max(result.variants ?? 1, assets.length, 1)
-
-            for (const [assetIndex, asset] of assets.entries()) {
-                const key = extractReferenceKey(asset.storageKey ?? asset.imageUrl ?? "")
-                if (!key) continue
-                const source = getReferenceSourceForKey(key)
-                if (!source) continue
-                const displayIndex = asset.variantIndex ?? assetIndex + 1
-                const variantLabel =
-                    variantCount > 1
-                        ? `variant ${displayIndex} of ${variantCount}`
-                        : `image ${displayIndex}`
-                addReference({
-                    key,
-                    source,
-                    generatedImageId: asset.generatedImageId,
-                    label: `SilkScreen generation from assistant message ${assistantMessageIndex}, ${variantLabel}${modelLabel}${sizeLabel}${backgroundLabel}`,
-                    mimeType: "image/png"
-                })
-            }
-        }
-    }
-
-    return references
-}
-
-type ContextRoutingMetadata = {
-    mode: "byok_fallback"
-    reason: "message" | "thread"
-    limitType: "hosted"
-    estimatedTokens: number
-    limitTokens: number
-}
-
-const sortMessagesChronologically = (messages: StoredMessage[]) =>
-    [...messages].sort((left, right) => {
-        const createdDiff = left.createdAt - right.createdAt
-        if (createdDiff !== 0) return createdDiff
-        return left.messageId.localeCompare(right.messageId)
-    })
 
 const toPendingUserMessage = ({
     threadId,
@@ -772,12 +316,6 @@ const getContextLimitErrorPart = (
     }
 })
 
-/**
- * Pick cheaper/larger models that would accept this thread, joining the
- * (metadata-overlaid) per-user registry with static fields the registry omits
- * (developer/releaseOrder/legacy). Returns [] on any failure — suggestions are
- * a nicety, never a reason to fail the rejection response.
- */
 const resolveSuggestedModels = async (
     ctx: ActionCtx,
     {
@@ -863,13 +401,9 @@ async function handleChatPost(
         reasoningEffort?: ReasoningEffort
         personaSelection?: PersonaSelection
         personaOpening?: PersonaOpeningRequest
-        // Only read when the request creates the thread.
         temporary?: boolean
-        // The installed skills picked for a new chat, by name. Left out, the chat gets the
-        // ones switched on for new chats.
         skills?: string[]
         clientId?: string
-        // The device's country, derived from its time zone.
         userCountry?: string
         devContextOverride?: { hostedInputLimit?: number; modelInputLimit?: number }
     }
@@ -946,17 +480,13 @@ async function handleChatPost(
     let modelData = initialModelData
     let { model, modelName } = modelData
     let displayProvider = resolveDisplayProvider(body.model, modelData.runtimeProvider)
+    let useByokFallback = false
     const selectedRegistryModel = modelData.registry.models[body.model]
-    const allowedReasoningEfforts = getSharedAllowedReasoningEffortsForModel(selectedRegistryModel)
-    const supportsReasoningToggle = allowedReasoningEfforts.includes("off")
-    const supportsReasoning = allowedReasoningEfforts.length > 0
     const supportsEffortControl =
         modelData.abilities.includes("effort_control") &&
         (!OPENROUTER_ONLY_REASONING_CONTROL_MODEL_IDS.has(body.model) ||
             modelData.runtimeProvider === "openrouter")
     let maxTokens = resolveMaxOutputTokens(selectedRegistryModel)
-    // Dev-only, request-scoped context-limit override. Ignored entirely in production —
-    // the env flag is unset there, so a crafted body field is a no-op.
     const devContextOverride =
         process.env.DEV_CREDIT_LAB_ENABLED === "1" ? body.devContextOverride : undefined
     const contextLimits = resolveContextLimits(selectedRegistryModel, devContextOverride)
@@ -979,7 +509,6 @@ async function handleChatPost(
         body.reasoningEffort,
         supportsEffortControl
     )
-    // Ollama takes its thinking setting on the model, so build it for the level in effect.
     if (modelData.withReasoningEffort) {
         model = modelData.withReasoningEffort(effectiveReasoningEffort)
     }
@@ -1016,7 +545,6 @@ async function handleChatPost(
     const assistantRequestMessageId = body.proposedNewAssistantId
     const modelCreditMessageKey = `${assistantRequestMessageId}:model`
     const toolBudgetMessageKey = `${assistantRequestMessageId}:tool-budget`
-    const toolCallMessageKeyPrefix = `${assistantRequestMessageId}:tool`
 
     const getUsageReservationMicrousd = () =>
         modelData.providerSource === "internal"
@@ -1064,6 +592,7 @@ async function handleChatPost(
         ),
         resolvedToolCallLimitPerTurn: effectiveToolCallLimitPerTurn
     })
+
     const commitMessages = async () => {
         try {
             const result = await ctx.runMutation(internal.threads.createThreadOrInsertMessages, {
@@ -1127,28 +656,15 @@ async function handleChatPost(
     }
 
     const settings = readiness.registry.settings
-    // Temporary chats, and chats kept without personalization, get none of the user's
-    // customization, response style, or memory. Length falls back to Auto.
     const personalizationDisabled = body.id
         ? readiness.context?.personalizationDisabled === true
         : body.temporary === true
     const verbositySetting = personalizationDisabled ? undefined : settings.responseStyle?.verbosity
     let openingVerbosity = readiness.context?.openingVerbosity
     let verbosity = resolveVerbosity(verbositySetting, openingVerbosity)
-    const sendsNativeVerbosity = () =>
-        modelData.runtimeProvider === "openrouter" &&
-        Boolean(verbosity && selectedRegistryModel?.supportsVerbosity)
-    // Lets output tokens and cost be compared per resolved length.
-    const getVerbosityTelemetry = () => ({
-        verbosity: verbosity ?? "default",
-        verbosity_source: verbositySetting === undefined ? "auto" : "setting",
-        native_verbosity: sendsNativeVerbosity()
-    })
-    const telemetryEnabled = settings.telemetryEnabled !== false
     const telemetryTargetMode = body.targetMode ?? "normal"
     const toolAvailability = resolveToolAvailability(settings)
     if (personalizationDisabled) {
-        // Off for the whole turn: no recall, no memory tools, nothing saved afterwards.
         toolAvailability.supermemory = { enabled: false, fundingSource: "none" }
     }
     const requestedEnabledTools = Array.from(
@@ -1159,27 +675,13 @@ async function handleChatPost(
         { isAnonymous: user.isAnonymous }
     )
     const modelSupportsFunctionCalling = modelData.abilities.includes("function_calling")
-    const visualAvailability = getVisualAvailability({
-        abilities: modelData.abilities,
-        isAnonymous: user.isAnonymous,
-        hasSearchKey: Boolean(process.env.BRAVE_API_KEY),
-        hasPublicDelivery: Boolean(process.env.R2_PUBLIC_BASE_URL)
-    })
     const callableEnabledTools = modelSupportsFunctionCalling ? resolvedEnabledTools : []
     let memoryEnabledForTurn = isHostedMemoryEnabledForTurn(
         resolvedEnabledTools,
         modelSupportsFunctionCalling
     )
     let memoryTurnContext = ""
-    const blockedBuiltinToolReasons = modelSupportsFunctionCalling
-        ? resolveBlockedBuiltinToolReasons({
-              requestedTools: requestedEnabledTools,
-              callableTools: callableEnabledTools,
-              toolAvailability,
-              isAnonymous: user.isAnonymous,
-              personalizationDisabled
-          })
-        : {}
+
     const buildCurrentTurnContext = (
         toolCallLimitPerTurn?: number,
         availableImageReferenceLabels?: string[],
@@ -1207,60 +709,19 @@ async function handleChatPost(
         ]
             .filter(Boolean)
             .join("\n\n")
+
     let canReferenceLongTextAttachments = callableEnabledTools.includes("code_execution")
-    const getToolFundingSource = (toolName: string): ToolFundingSource => {
-        if (toolName === "web_search") return toolAvailability.web_search.fundingSource
-        if (
-            toolName === "execute_code" ||
-            toolName === "execute_math" ||
-            toolName === "computer_run" ||
-            toolName === "request_computer"
-        ) {
-            return toolAvailability.code_execution.fundingSource
-        }
-        if (toolName === "render_chart" || toolName === "render_network") {
-            return toolAvailability.mathematical_instruments.fundingSource
-        }
-        if (
-            toolName === "get_memory_profile" ||
-            toolName === "add_memory" ||
-            toolName === "update_memory" ||
-            toolName === "forget_memory" ||
-            toolName === "search_memories"
-        ) {
-            return toolAvailability.supermemory.fundingSource
-        }
-        return "none"
-    }
     let hasPaidCallableTools = callableEnabledTools.length > 0
     const hasInternalImagePreparationTool =
         modelData.abilities.includes("function_calling") && modelData.abilities.includes("vision")
-    const availableImageModels = hasInternalImagePreparationTool
-        ? getSelectableImageModels(readiness.plan)
-        : []
     let availableSkillIdsForTurn = resolveAvailableSkillIds({
         enabledTools: callableEnabledTools,
         imageGenerationEnabled: hasInternalImagePreparationTool
     })
-    // The chat's installed skills: fixed when it was created, or about to be. They load
-    // through load_skill, so a model without function calling gets none.
     const chatSkills: ChatSkill[] = modelSupportsFunctionCalling
         ? ((body.id ? readiness.context?.skills : readiness.newThreadSkills) ?? [])
         : []
     const customSkillIndex = { skills: chatSkills, loadedSlugs: new Set<string>() }
-    const skillFileReads = new Map<string, Promise<string>>()
-    const readSkillFile: ReadSkillFile = (skill, path) => {
-        const chatSkill = chatSkills.find((candidate) => candidate.slug === skill.slug)
-        if (!chatSkill) return Promise.reject(new Error("Skill unavailable"))
-        const key = getChatSkillFileKey(chatSkill, path)
-        // One more try before a read counts as failed, and a failure isn't remembered, so
-        // the model's own retry reaches storage again.
-        const pending =
-            skillFileReads.get(key) ?? fetchStoredText(key).catch(() => fetchStoredText(key))
-        skillFileReads.set(key, pending)
-        pending.catch(() => skillFileReads.delete(key))
-        return pending
-    }
     const retryToolCallLimitFloor =
         body.targetMode === "retry" && Number.isFinite(body.toolCallLimitFloorOverride)
             ? (body.toolCallLimitFloorOverride as number)
@@ -1291,55 +752,8 @@ async function handleChatPost(
         return { effectiveToolCallLimitPerTurn, reservedToolMicrousd }
     }
     let { effectiveToolCallLimitPerTurn, reservedToolMicrousd } = resolveTurnToolBudget()
-    const imageChecks = new Map<string, Promise<{ url: string; mediaType?: string }>>()
-    const resolveGeneratedImageContext = (storageKey: string) => {
-        let check = imageChecks.get(storageKey)
-        if (!check) {
-            check = ctx
-                .runAction(
-                    internal.lib.image_generation.context_images_node.resolveGeneratedImageContext,
-                    {
-                        userId: user.id,
-                        storageKey,
-                        publicAssetBaseUrl: process.env.R2_PUBLIC_BASE_URL
-                    }
-                )
-                .catch((error) => {
-                    imageChecks.delete(storageKey)
-                    throw error
-                })
-            imageChecks.set(storageKey, check)
-        }
-        return check
-    }
-
-    const checkedPdfs = new Set<string>()
-    const validatePdfs = async (files: Array<{ storageKey: string; fileName: string }>) => {
-        const pending = files.filter((file) => !checkedPdfs.has(file.storageKey))
-        try {
-            for (let offset = 0; offset < pending.length; offset += 100) {
-                const batch = pending.slice(offset, offset + 100)
-                const cached = await ctx.runQuery(internal.pdf_validations.checkMany, {
-                    files: batch
-                })
-                for (const [index, result] of cached.entries()) {
-                    if (result.error) throw new Error(result.error)
-                    if (result.pageCount === undefined) {
-                        await ctx.runAction(
-                            internal.pdf_validation_node.validateStored,
-                            batch[index]
-                        )
-                    }
-                    checkedPdfs.add(result.storageKey)
-                }
-            }
-        } catch (error) {
-            throw new ChatError(
-                "bad_request:chat",
-                error instanceof Error ? error.message : "PDF validation failed"
-            )
-        }
-    }
+    const resolveGeneratedImageContext = createGeneratedImageContextResolver(ctx, user.id)
+    const validatePdfs = createPdfValidator(ctx)
 
     let contextViolation = immediateContextViolation
     let contextViolationReason: "message" | "thread" | undefined =
@@ -1356,7 +770,6 @@ async function handleChatPost(
                 targetFromMessageId: body.targetFromMessageId,
                 targetMode: body.targetMode
             })
-            // Newest first, as dbMessagesToCore takes them.
             const mapForEstimate = (messages: StoredMessage[]) =>
                 dbMessagesToCore(messages, modelData.abilities, {
                     publicAssetBaseUrl: process.env.R2_PUBLIC_BASE_URL,
@@ -1401,8 +814,6 @@ async function handleChatPost(
             const chronologicalMessages = sortMessagesChronologically(prospectiveMessages)
             const anchorMatch = findContextAnchor(chronologicalMessages)
             if (anchorMatch) {
-                // The anchor's real count covers everything up to its reply's last step, so only
-                // what follows is mapped and estimated, attachments included.
                 const tail = [
                     {
                         ...chronologicalMessages[anchorMatch.index],
@@ -1485,6 +896,7 @@ async function handleChatPost(
                     model = modelData.model
                     modelName = modelData.modelName
                     displayProvider = resolveDisplayProvider(body.model, modelData.runtimeProvider)
+                    useByokFallback = true
                     maxTokens = resolveMaxOutputTokens(modelData.registry.models[body.model])
                     modelCreditCharge = resolveModelCreditCharge(
                         model.modelType,
@@ -1515,18 +927,13 @@ async function handleChatPost(
         }
     }
 
-    // Deliberately not tied to req.signal: generation must survive the sending
-    // client disconnecting so other clients can resume. Only an explicit stop
-    // request (chatDELETE -> Redis STOPPED state) aborts it.
-    const generationAbort = new AbortController()
+    const admissionAbort = new AbortController()
 
     let openingSkillIds: AppSkillId[] = (
         readiness.context?.openingToolSelection?.skillIds ?? []
     ).filter((id) => availableSkillIdsForTurn.includes(id))
     let deferToolBudgetReservation = readiness.context?.openingToolSelection?.status === "failed"
     const autoSelectedTools: AbilityId[] = []
-    // Magic decides tools; Auto verbosity (an unset setting) decides reply length.
-    // They are independent but share one opening decisions request.
     const decidesTools =
         !contextViolation &&
         !body.id &&
@@ -1551,8 +958,6 @@ async function handleChatPost(
                 : undefined
         const savedVerbosity =
             "openingVerbosity" in openingMutation ? openingMutation.openingVerbosity : undefined
-        // Off is the default, not a prohibition. Candidate eligibility comes from
-        // deployment credentials and identity policy, independently of the toggles.
         const eligibleTools = decidesTools
             ? enforceToolIdentityPolicy(sanitizeEnabledTools([...ABILITIES], toolAvailability), {
                   isAnonymous: user.isAnonymous
@@ -1585,10 +990,9 @@ async function handleChatPost(
                 : undefined,
             routing: settings.modelRouting ?? "silkchat",
             sessionId: String(openingMutation.threadId),
-            signal: generationAbort.signal
+            signal: admissionAbort.signal
         })
 
-        // Every result is saved in one write before the first token.
         const completed: FunctionArgs<typeof internal.threads.completeOpeningDecisions> = {
             threadId: openingMutation.threadId,
             authorId: user.id
@@ -1703,6 +1107,7 @@ async function handleChatPost(
                 model = modelData.model
                 modelName = modelData.modelName
                 displayProvider = resolveDisplayProvider(body.model, modelData.runtimeProvider)
+                useByokFallback = true
                 maxTokens = resolveMaxOutputTokens(modelData.registry.models[body.model])
                 modelCreditCharge = resolveModelCreditCharge(
                     model.modelType,
@@ -1760,6 +1165,7 @@ async function handleChatPost(
                 displayProvider,
                 runtimeProvider: modelData.runtimeProvider,
                 reasoningEffort: effectiveReasoningEffort,
+                generationConfig: getGenerationConfig(),
                 creditProviderSource: modelData.providerSource,
                 creditBucket: "none",
                 creditFeature: "chat",
@@ -1768,54 +1174,15 @@ async function handleChatPost(
             }
         })
 
-        const stream = createUIMessageStream({
-            execute: ({ writer }) => {
-                const textId = `${mutationResult.assistantMessageId}:context-limit`
-                writer.write({
-                    type: "text-start",
-                    id: textId
-                })
-                writer.write({
-                    type: "text-delta",
-                    id: textId,
-                    delta: errorPart.error.message
-                })
-                writer.write({
-                    type: "text-end",
-                    id: textId
-                })
-                writer.write({
-                    type: "finish",
-                    finishReason: "error",
-                    messageMetadata: {
-                        threadId: mutationResult.threadId,
-                        modelId: body.model,
-                        modelName,
-                        displayProvider,
-                        runtimeProvider: modelData.runtimeProvider,
-                        reasoningEffort: effectiveReasoningEffort,
-                        generationConfig: getGenerationConfig(),
-                        creditProviderSource: modelData.providerSource,
-                        creditBucket: "none",
-                        creditFeature: "chat",
-                        creditUnits: 0,
-                        creditCounted: false,
-                        contextLimit: contextViolation
-                    }
-                })
-            },
-            onError: (error) => {
-                console.error("[cvx][chat][context-limit] Failed to stream rejection:", error)
-                return "Context limit reached"
-            }
+        return Response.json({
+            threadId: mutationResult.threadId,
+            userMessageId: mutationResult.userMessageId,
+            assistantMessageId: mutationResult.assistantMessageId,
+            createdThread: Boolean(
+                "createdThread" in mutationResult && mutationResult.createdThread
+            ),
+            contextLimit: true
         })
-
-        return new Response(
-            stream.pipeThrough(new JsonToSseTransformStream()).pipeThrough(new TextEncoderStream()),
-            {
-                headers: UI_MESSAGE_STREAM_HEADERS
-            }
-        )
     }
 
     let toolBudgetReservation: {
@@ -1839,16 +1206,9 @@ async function handleChatPost(
             reservedCalls: effectiveToolCallLimitPerTurn,
             reservedMicrousd: reservedToolMicrousd
         })
-    let toolBudgetRequest: ReturnType<typeof reserveToolBudget> | undefined
-    const ensureToolBudgetReservation = async () => {
-        // Parallel tool calls share admission. A denied reservation cannot execute.
-        toolBudgetRequest ??= reserveToolBudget()
-        toolBudgetReservation = await toolBudgetRequest
-        return toolBudgetReservation
-    }
     if (hasPaidCallableTools && effectiveToolCallLimitPerTurn > 0 && !deferToolBudgetReservation) {
         try {
-            toolBudgetReservation = await ensureToolBudgetReservation()
+            toolBudgetReservation = await reserveToolBudget()
         } catch (error) {
             console.error("[cvx][chat] Failed to reserve tool budget", error)
             await rollbackRejectedOpening()
@@ -1913,999 +1273,100 @@ async function handleChatPost(
         return new ChatError("bad_request:chat").toResponse()
     }
 
-    const promptToolCallLimitPerTurn =
-        toolBudgetReservation?.bypassed === true ? undefined : effectiveToolCallLimitPerTurn
-    const streamSetup = await (async () => {
-        try {
-            const committedContext = await ctx.runQuery(internal.chat_readiness.getThreadContext, {
-                userId: user.id,
-                threadId: mutationResult.threadId
-            })
-            const persistedPersonaSnapshot = personaSnapshot ?? committedContext.personaSnapshot
-            const dbMessages = committedContext.messages
-            const normalizedDbMessages = Array.isArray(dbMessages) ? dbMessages : []
-            const imageReferences = buildPreparedImageReferences(normalizedDbMessages, user.id)
-            const storedMessages = await dbMessagesToCore(
-                normalizedDbMessages,
-                modelData.abilities,
-                {
-                    publicAssetBaseUrl: process.env.R2_PUBLIC_BASE_URL,
-                    resolveGeneratedImageContextUrl: resolveGeneratedImageContext,
-                    referenceLongTextAttachments: canReferenceLongTextAttachments,
-                    maxInlineTextAttachmentTokens: MAX_INLINE_TEXT_ATTACHMENT_TOKENS,
-                    attachmentReferer,
-                    validatePdfs
-                }
-            )
-            for (const slug of getPreviouslyLoadedCustomSkillSlugs(storedMessages, chatSkills)) {
-                customSkillIndex.loadedSlugs.add(slug)
-            }
-            // Past loads are stored as labels only; give the model back what they returned.
-            const mapped_messages = await restoreCustomSkillResults(
-                storedMessages,
-                chatSkills,
-                readSkillFile
-            )
-
-            const streamId = await ctx.runMutation(internal.streams.appendStreamId, {
-                threadId: mutationResult.threadId,
-                userId: user.id,
-                assistantMessageConvexId: mutationResult.assistantMessageConvexId,
-                ...(body.clientId ? { ownerClientId: body.clientId } : {})
-            })
-
-            return {
-                persistedPersonaSnapshot,
-                streamId,
-                mapped_messages,
-                imageReferences
-            }
-        } catch (error) {
-            console.error("[cvx][chat] Failed to prepare stream context", error)
-            if (error instanceof ChatError) return error
-            return new ChatError("bad_request:chat")
-        }
-    })()
-
-    if (streamSetup instanceof ChatError) {
-        await releaseSetupReservations()
-        return streamSetup.toResponse()
-    }
-    const { persistedPersonaSnapshot, streamId, mapped_messages, imageReferences } = streamSetup
-
     const streamStartTime = Date.now()
-
-    const parts: Array<
-        | { type: "text"; text: string }
-        | { type: "reasoning"; reasoning: string; duration?: number; details?: [] }
-        | {
-              type: "tool-invocation"
-              toolInvocation: {
-                  state: "call" | "result" | "partial-call"
-                  args?: unknown
-                  result?: unknown
-                  toolCallId: string
-                  toolName: string
-              }
-          }
-        | { type: "file"; data: string; filename?: string; mimeType?: string }
-        | Infer<typeof ErrorUIPart>
-    > = []
-
-    const uploadPromises: Promise<void>[] = []
-
-    // Track token usage
-    const totalTokenUsage = {
-        promptTokens: 0,
-        completionTokens: 0,
-        reasoningTokens: 0,
-        totalTokens: 0,
-        estimatedCostUsd: undefined as number | undefined,
-        estimatedPromptCostUsd: undefined as number | undefined,
-        estimatedCompletionCostUsd: undefined as number | undefined,
-        contextTokens: undefined as number | undefined
-    }
-    const streamMetrics: {
-        firstVisibleAtMs?: number
-    } = {}
-    const toolTelemetry = new Map<
-        string,
-        {
-            toolName: string
-            startedAt: number
-            completedAt?: number
-            succeeded?: boolean
-        }
-    >()
-    const getTimeToFirstVisibleMs = () =>
-        streamMetrics.firstVisibleAtMs !== undefined
-            ? Math.max(0, streamMetrics.firstVisibleAtMs - streamStartTime)
-            : undefined
-    let modelCreditCommitted = false
-    let shouldChargeModelReservation = false
-    const _markFirstVisible = () => {
-        if (streamMetrics.firstVisibleAtMs !== undefined) return
-        streamMetrics.firstVisibleAtMs = Date.now()
-    }
-    const commitModelCreditReservation = async () => {
-        const result = await ctx.runMutation(internal.credits.commitReservedCreditForMessage, {
-            userId: user.id,
-            messageKey: modelCreditMessageKey,
+    let streamId: Id<"streams">
+    try {
+        streamId = await ctx.runMutation(internal.streams.appendStreamId, {
             threadId: mutationResult.threadId,
-            messageId: mutationResult.assistantMessageId,
-            ...(totalTokenUsage.estimatedCostUsd !== undefined
-                ? {
-                      settledMicrousd: usdToMicrousd(totalTokenUsage.estimatedCostUsd),
-                      pricingSource: "openrouter_reported" as const
-                  }
-                : {})
+            userId: user.id,
+            assistantMessageConvexId: mutationResult.assistantMessageConvexId,
+            ...(body.clientId ? { ownerClientId: body.clientId } : {})
         })
-        modelCreditCommitted = modelCreditCommitted || result.committed
-    }
-    const settleModelCreditReservation = async () => {
-        if (shouldChargeModelReservation || totalTokenUsage.estimatedCostUsd !== undefined) {
-            try {
-                await commitModelCreditReservation()
-                return
-            } catch (error) {
-                console.error("Failed to commit model credit reservation:", error)
-            }
-        }
-
-        if (modelCreditCommitted) {
-            return
-        }
-
-        try {
-            await ctx.runMutation(internal.credits.releaseReservedCreditForMessage, {
-                userId: user.id,
-                messageKey: modelCreditMessageKey
-            })
-        } catch (error) {
-            console.error("Failed to release model credit reservation:", error)
-        }
-    }
-    const finalizeToolBudgetReservation = async () => {
-        if (!toolBudgetReservation) {
-            return
-        }
-
-        try {
-            await ctx.runMutation(internal.credits.finalizeToolCallBudget, {
-                userId: user.id,
-                messageKey: toolBudgetMessageKey
-            })
-        } catch (error) {
-            console.error("Failed to finalize tool budget:", error)
-        }
-    }
-    const cloneStreamParts = () =>
-        (typeof structuredClone === "function"
-            ? structuredClone(parts)
-            : JSON.parse(JSON.stringify(parts))) as typeof parts
-    let livePersistTimeout: ReturnType<typeof setTimeout> | null = null
-    let livePersistInFlight: Promise<void> | null = null
-    let livePersistQueued = false
-    let lastLivePersistAt = 0
-    let lastLivePersistSignature = ""
-
-    const persistLiveAssistantMessage = async (force = false): Promise<void> => {
-        if (parts.length === 0) return
-
-        const now = Date.now()
-        const throttleMs = 1_000
-        const remainingThrottleMs = throttleMs - (now - lastLivePersistAt)
-
-        if (!force && remainingThrottleMs > 0) {
-            if (!livePersistTimeout) {
-                livePersistTimeout = setTimeout(() => {
-                    livePersistTimeout = null
-                    void persistLiveAssistantMessage()
-                }, remainingThrottleMs)
-            }
-            return
-        }
-
-        if (livePersistInFlight) {
-            livePersistQueued = true
-            return
-        }
-
-        const partsSnapshot = cloneStreamParts()
-        const signature = JSON.stringify(partsSnapshot)
-
-        if (signature === lastLivePersistSignature) {
-            return
-        }
-
-        livePersistInFlight = ctx
-            .runMutation(internal.messages.patchMessage, {
-                threadId: mutationResult.threadId,
-                expectedStreamId: streamId,
-                expectedMessageId: mutationResult.assistantMessageConvexId,
-                messageId: mutationResult.assistantMessageId,
-                parts: partsSnapshot,
-                metadata: {
-                    serverDurationMs: Date.now() - streamStartTime,
-                    timeToFirstVisibleMs: getTimeToFirstVisibleMs()
-                }
-            })
-            .then(() => {
-                lastLivePersistSignature = signature
-                lastLivePersistAt = Date.now()
-            })
-            .catch((error) => {
-                console.error("[cvx][chat][stream] Failed to persist live assistant parts", {
-                    threadId: mutationResult.threadId,
-                    messageId: mutationResult.assistantMessageId,
-                    error
-                })
-            })
-            .finally(async () => {
-                livePersistInFlight = null
-
-                if (livePersistQueued) {
-                    livePersistQueued = false
-                    await persistLiveAssistantMessage(force)
-                }
-            })
-
-        await livePersistInFlight
+        await ctx.runMutation(internal.threads.updateThreadStreamingState, {
+            threadId: mutationResult.threadId,
+            expectedStreamId: streamId,
+            isLive: true,
+            streamStartedAt: streamStartTime,
+            currentStreamId: streamId,
+            ...(body.clientId ? { currentStreamOwnerClientId: body.clientId } : {})
+        })
+    } catch (error) {
+        console.error("[cvx][chat] Failed to initialize stream record", error)
+        await releaseSetupReservations()
+        return new ChatError("bad_request:chat").toResponse()
     }
 
-    const scheduleLiveAssistantPersist = () => {
-        void persistLiveAssistantMessage()
+    const createdThread = Boolean("createdThread" in mutationResult && mutationResult.createdThread)
+    const emitAutoSelectedTools = Boolean(autoSelectedTools.length || createdThread)
+
+    const job: TurnStreamJob = {
+        userId: user.id,
+        isAnonymous: user.isAnonymous,
+        threadId: mutationResult.threadId,
+        streamId,
+        assistantMessageId: mutationResult.assistantMessageId,
+        assistantMessageConvexId: mutationResult.assistantMessageConvexId,
+        assistantRequestMessageId,
+        createdThread,
+        shouldGenerateThreadName: !body.id,
+        streamStartTime,
+        model: body.model,
+        requestedReasoningEffort: body.reasoningEffort,
+        effectiveReasoningEffort,
+        useByokFallback,
+        requestedEnabledTools,
+        callableEnabledTools,
+        emitAutoSelectedTools,
+        autoSelectTools: body.autoSelectTools !== false,
+        openingSkillIds,
+        verbosity,
+        verbositySource: verbositySetting === undefined ? "auto" : "setting",
+        personalizationDisabled,
+        memoryEnabledForTurn,
+        memoryTurnContext,
+        effectiveToolCallLimitPerTurn,
+        configuredToolCallLimitPerTurn: body.toolCallLimitPerTurn,
+        reservedToolMicrousd,
+        deferToolBudgetReservation,
+        toolBudgetReservation: toolBudgetReservation
+            ? {
+                  allowed: toolBudgetReservation.allowed,
+                  bypassed: toolBudgetReservation.bypassed,
+                  existing: toolBudgetReservation.existing,
+                  reservedCalls: toolBudgetReservation.reservedCalls
+              }
+            : null,
+        estimatedPromptTokens,
+        estimatedSystemTokens,
+        contextRouting,
+        devContextOverride,
+        attachmentReferer,
+        userCountry: body.userCountry,
+        targetMode: telemetryTargetMode,
+        userMessageParts: body.message.parts
     }
-    const forwardStreamToWriter = async <Chunk>(
-        sourceStream: ReadableStream<Chunk>,
-        writer: { write: (chunk: Chunk) => void | Promise<void> }
-    ) => {
-        const reader = sourceStream.getReader()
 
-        while (true) {
-            const { done, value } = await reader.read()
-            if (done) break
-            await writer.write(value)
-        }
-    }
-
-    const stream = createUIMessageStream({
-        execute: async ({ writer }) => {
-            try {
-                await ctx.runMutation(internal.threads.updateThreadStreamingState, {
-                    threadId: mutationResult.threadId,
-                    expectedStreamId: streamId,
-                    isLive: true,
-                    streamStartedAt: streamStartTime,
-                    currentStreamId: streamId,
-                    ...(body.clientId ? { currentStreamOwnerClientId: body.clientId } : {})
-                })
-
-                let nameGenerationPromise: Promise<string | ChatError> | undefined
-                if (!body.id) {
-                    nameGenerationPromise = generateThreadName(
-                        ctx,
-                        mutationResult.threadId,
-                        mapped_messages,
-                        user.id,
-                        settings,
-                        persistedPersonaSnapshot
-                    )
-                }
-
-                writer.write({
-                    type: "start",
-                    messageId: mutationResult.assistantMessageId,
-                    messageMetadata: {
-                        threadId: mutationResult.threadId,
-                        streamId,
-                        modelId: body.model,
-                        modelName,
-                        displayProvider,
-                        runtimeProvider: modelData.runtimeProvider,
-                        creditProviderSource: modelData.providerSource,
-                        reasoningEffort: effectiveReasoningEffort,
-                        generationConfig: getGenerationConfig(),
-                        ...(contextRouting ? { contextRouting } : {})
-                    }
-                })
-
-                if (
-                    autoSelectedTools.length ||
-                    ("createdThread" in mutationResult && mutationResult.createdThread)
-                ) {
-                    writer.write({
-                        type: "data-auto-selected-tools",
-                        data: {
-                            threadId: mutationResult.threadId,
-                            requestId: assistantRequestMessageId,
-                            enabledTools: callableEnabledTools
-                        },
-                        transient: true
-                    })
-                }
-
-                const usesOpenRouter = modelData.runtimeProvider === "openrouter"
-                const usesExplicitPromptCaching =
-                    usesOpenRouter && selectedRegistryModel?.explicitPromptCaching === true
-                const paidTools = hasPaidCallableTools
-                    ? await getToolkit(
-                          ctx,
-                          callableEnabledTools,
-                          settings,
-                          {
-                              consumeToolCall: async ({ toolName, toolCallId }) => {
-                                  if (deferToolBudgetReservation) {
-                                      if (effectiveToolCallLimitPerTurn <= 0)
-                                          return { allowed: false }
-                                      const reservation = await ensureToolBudgetReservation()
-                                      if (!reservation.allowed) return { allowed: false }
-                                  }
-
-                                  const fundingSource = getToolFundingSource(toolName)
-                                  const toolIsDeploymentFunded = fundingSource === "deployment"
-
-                                  return await ctx.runMutation(
-                                      internal.credits.consumeReservedToolCall,
-                                      {
-                                          userId: user.id,
-                                          threadId: mutationResult.threadId,
-                                          reservationMessageKey: toolBudgetMessageKey,
-                                          messageId: mutationResult.assistantMessageId,
-                                          messageKey: `${toolCallMessageKeyPrefix}:${toolCallId}`,
-                                          toolCallId,
-                                          toolName,
-                                          modelId: body.model,
-                                          providerSource:
-                                              fundingSource === "byok" ? "byok" : "internal",
-                                          feature: "tool",
-                                          counted: toolIsDeploymentFunded,
-                                          ...(toolIsDeploymentFunded
-                                              ? {
-                                                    chargedMicrousd:
-                                                        getConfiguredToolUsageMicrousd(toolName)
-                                                }
-                                              : {})
-                                      }
-                                  )
-                              },
-                              settleToolCall: async ({
-                                  toolCallId,
-                                  settledMicrousd,
-                                  pricingSource
-                              }) => {
-                                  return await ctx.runMutation(
-                                      internal.credits.reconcileSettledToolUsageCost,
-                                      {
-                                          userId: user.id,
-                                          messageKey: `${toolCallMessageKeyPrefix}:${toolCallId}`,
-                                          settledMicrousd,
-                                          pricingSource
-                                      }
-                                  )
-                              }
-                          },
-                          {
-                              useStrictCharts: modelData.useStrictCharts,
-                              userCountry:
-                                  typeof body.userCountry === "string" &&
-                                  /^[A-Z]{2}$/.test(body.userCountry)
-                                      ? body.userCountry
-                                      : undefined
-                          }
-                      )
-                    : {}
-                const providerPaidTools =
-                    displayProvider === "xai" ? withStrictNativeNetworkTool(paidTools) : paidTools
-                const internalTools = {
-                    ...(visualAvailability.imageSearch
-                        ? getImageSearchTool(ctx, user.id, mutationResult.assistantMessageConvexId)
-                        : {}),
-                    ...getPrepareImageGenerationTool({
-                        enabled: hasInternalImagePreparationTool,
-                        references: imageReferences,
-                        defaults: settings.imageGenerationDefaults,
-                        hasPersonaStyleReference: Boolean(
-                            getPortraitStyleSource(
-                                persistedPersonaSnapshot?.avatarKind,
-                                persistedPersonaSnapshot?.avatarValue
-                            )
-                        ),
-                        imageModels: availableImageModels
-                    }),
-                    ...getAssignRoleplayPortraitTool({
-                        enabled: hasInternalImagePreparationTool,
-                        references: imageReferences,
-                        extractKey: extractReferenceKey,
-                        assign: (portrait) =>
-                            ctx.runMutation(
-                                internal.roleplay_portraits.assignRoleplayPortraitInternal,
-                                {
-                                    threadId: mutationResult.threadId,
-                                    userId: user.id,
-                                    ...portrait
-                                }
-                            )
-                    })
-                } as Record<string, Tool>
-                const availableImageSelectionSummary = hasInternalImagePreparationTool
-                    ? formatImageModelCapabilitySummary(availableImageModels)
-                    : "- None"
-                const blockedTools = getBlockedBuiltinTools(blockedBuiltinToolReasons)
-                const loadedSkillIds = new Set<AppSkillId>()
-                const skillContext = {
-                    personaName: persistedPersonaSnapshot?.name,
-                    mathKitEnabled: callableEnabledTools.includes("mathematical_instruments"),
-                    imageGenerationEnabled: hasInternalImagePreparationTool,
-                    imageGenerationDefaults: settings.imageGenerationDefaults,
-                    availableImageSelectionSummary
-                }
-                const baseSkillIndexTokens = estimateModelMessagesTokens(
-                    [
-                        {
-                            role: "system",
-                            content: buildSkillIndexContext(
-                                availableSkillIdsForTurn,
-                                undefined,
-                                undefined,
-                                customSkillIndex
-                            )
-                        }
-                    ],
-                    tokenizerFamily
-                )
-                // Preloading must not bypass the context admission check performed earlier.
-                // Each group is admitted separately, so a roleplay preload near the limit
-                // cannot displace the opening selection.
-                const admitSkills = (skillIds: Iterable<AppSkillId>) => {
-                    const candidateSkillIds = new Set([...loadedSkillIds, ...skillIds])
-                    const additionalSkillTokens = Math.max(
-                        0,
-                        estimateModelMessagesTokens(
-                            [
-                                {
-                                    role: "system",
-                                    content: buildSkillIndexContext(
-                                        availableSkillIdsForTurn,
-                                        candidateSkillIds,
-                                        skillContext,
-                                        customSkillIndex
-                                    )
-                                }
-                            ],
-                            tokenizerFamily
-                        ) - baseSkillIndexTokens
-                    )
-                    if (
-                        !getContextLimitViolation({
-                            estimatedTokens: estimatedPromptTokens + additionalSkillTokens,
-                            limits: contextLimits,
-                            providerSource: modelData.providerSource,
-                            modelId: body.model
-                        })
-                    ) {
-                        for (const skillId of candidateSkillIds) loadedSkillIds.add(skillId)
-                    }
-                }
-                admitSkills(openingSkillIds)
-                if (
-                    availableSkillIdsForTurn.includes("roleplay") &&
-                    shouldPreloadRoleplay(persistedPersonaSnapshot?.roleplayFormat, mapped_messages)
-                ) {
-                    admitSkills(["roleplay"])
-                }
-                admitSkills(getPreviouslyLoadedSkillIds(mapped_messages, availableSkillIdsForTurn))
-                const openingSkillContext = buildSkillIndexContext(
-                    availableSkillIdsForTurn,
-                    loadedSkillIds,
-                    skillContext,
-                    customSkillIndex
-                )
-                const skillLoaderTools = modelSupportsFunctionCalling
-                    ? getLoadSkillTool({
-                          availableSkillIds: availableSkillIdsForTurn,
-                          context: skillContext,
-                          onLoad: (skillId) => loadedSkillIds.add(skillId),
-                          custom:
-                              chatSkills.length > 0
-                                  ? {
-                                        skills: chatSkills,
-                                        loadedSlugs: customSkillIndex.loadedSlugs,
-                                        readFile: readSkillFile
-                                    }
-                                  : undefined
-                      })
-                    : {}
-                const unguardedTools: Record<string, Tool> = {
-                    ...blockedTools,
-                    ...providerPaidTools,
-                    ...internalTools,
-                    ...skillLoaderTools
-                }
-                const tools = modelSupportsFunctionCalling
-                    ? guardSkillTools({
-                          tools: unguardedTools,
-                          availableSkillIds: availableSkillIdsForTurn,
-                          loadedSkillIds
-                      })
-                    : unguardedTools
-                const turnPrompt = buildPrompt({
-                    enabledTools: callableEnabledTools,
-                    userSettings: settings,
-                    includePersonalization: !personalizationDisabled,
-                    personaPrompt: persistedPersonaSnapshot?.compiledPrompt,
-                    personaName: persistedPersonaSnapshot?.name,
-                    includeTemporalContext: false,
-                    useSkillLoader: modelSupportsFunctionCalling,
-                    verbosity,
-                    imageGenerationTool: hasInternalImagePreparationTool
-                        ? {
-                              enabled: true,
-                              availableImageSelectionSummary
-                          }
-                        : undefined
-                })
-                if (telemetryEnabled) {
-                    await captureServerEvent({
-                        distinctId: user.id,
-                        name: TELEMETRY_EVENTS.chatGenerationStarted,
-                        properties: {
-                            request_id: streamId,
-                            thread_id: String(mutationResult.threadId),
-                            message_id: mutationResult.assistantMessageId,
-                            model_id: body.model,
-                            provider: modelData.runtimeProvider,
-                            target_mode: telemetryTargetMode,
-                            enabled_tool_count: callableEnabledTools.length,
-                            enabled_tool_ids: callableEnabledTools,
-                            available_tool_names: Object.keys(tools),
-                            ...getVerbosityTelemetry()
-                        }
-                    })
-                }
-                const result = streamText({
-                    model: model,
-                    maxOutputTokens: maxTokens,
-                    stopWhen: isStepCount(100),
-                    abortSignal: generationAbort.signal,
-                    experimental_transform: smoothStream(),
-                    tools: Object.keys(tools).length > 0 ? tools : undefined,
-                    // Snapshot availability before each generation. A load returns instructions
-                    // and exposes its schemas on the next step without another retrieval call.
-                    prepareStep: modelSupportsFunctionCalling
-                        ? () => ({
-                              activeTools: getActiveSkillToolNames({
-                                  tools,
-                                  availableSkillIds: availableSkillIdsForTurn,
-                                  loadedSkillIds
-                              })
-                          })
-                        : undefined,
-                    // Both system messages below are assembled server-side. The trailing
-                    // current-turn context intentionally needs to remain interleaved after
-                    // the persisted conversation. With explicit prompt caching, breakpoints
-                    // close the stable prefix so the volatile tail never invalidates it.
-                    allowSystemInMessages: true,
-                    messages: [
-                        usesExplicitPromptCaching
-                            ? withCacheBreakpoint({ role: "system", content: turnPrompt })
-                            : { role: "system", content: turnPrompt },
-                        ...(usesExplicitPromptCaching && mapped_messages.length > 0
-                            ? [
-                                  ...mapped_messages.slice(0, -1),
-                                  withCacheBreakpoint(mapped_messages[mapped_messages.length - 1])
-                              ]
-                            : mapped_messages),
-                        {
-                            role: "system",
-                            content: buildCurrentTurnContext(
-                                promptToolCallLimitPerTurn,
-                                imageReferences.map(
-                                    (reference) => `${reference.id}: ${reference.label}`
-                                ),
-                                modelSupportsFunctionCalling ? openingSkillContext : undefined
-                            )
-                        }
-                    ],
-                    providerOptions: usesOpenRouter
-                        ? {
-                              openrouter: {
-                                  ...buildOpenRouterProviderOptions(
-                                      modelData.modelId,
-                                      getOpenRouterRouting(
-                                          settings.modelRouting,
-                                          selectedRegistryModel?.preferredOpenRouterProviders
-                                      ),
-                                      effectiveReasoningEffort,
-                                      supportsEffortControl,
-                                      supportsReasoningToggle,
-                                      supportsReasoning,
-                                      String(mutationResult.threadId)
-                                  ),
-                                  // Claude maps this to output_config.effort, which the
-                                  // reasoning setting already owns, so only flagged models get it.
-                                  ...(sendsNativeVerbosity()
-                                      ? { verbosity: verbosity === "less" ? "low" : "high" }
-                                      : {}),
-                                  // Automatic breakpoint on the last block reuses earlier
-                                  // steps within this turn's tool loop.
-                                  ...(usesExplicitPromptCaching
-                                      ? { cacheControl: EPHEMERAL_CACHE_CONTROL }
-                                      : {})
-                              }
-                          }
-                        : undefined
-                })
-
-                const transformedStream = result.stream.pipeThrough(
-                    manualStreamTransform(
-                        parts,
-                        totalTokenUsage,
-                        uploadPromises,
-                        user.id,
-                        ctx,
-                        streamMetrics,
-                        {
-                            allowReasoning: effectiveReasoningEffort !== "off",
-                            providerErrorSource:
-                                modelData.providerSource === "openrouter" ||
-                                modelData.providerSource === "custom"
-                                    ? { keySource: "byok", providerName: modelData.providerName }
-                                    : { keySource: "hosted" },
-                            onPartsChanged: scheduleLiveAssistantPersist,
-                            onFirstVisible: () => {
-                                shouldChargeModelReservation = true
-                            },
-                            onToolCall: ({ toolCallId, toolName }) => {
-                                toolTelemetry.set(toolCallId, {
-                                    toolName,
-                                    startedAt: Date.now()
-                                })
-                            },
-                            onToolResult: ({ toolCallId, toolName, succeeded }) => {
-                                const existing = toolTelemetry.get(toolCallId)
-                                toolTelemetry.set(toolCallId, {
-                                    toolName,
-                                    startedAt: existing?.startedAt ?? Date.now(),
-                                    completedAt: Date.now(),
-                                    succeeded
-                                })
-                            }
-                        }
-                    )
-                )
-
-                await forwardStreamToWriter(transformedStream, writer)
-
-                await Promise.allSettled(uploadPromises)
-
-                const finishReason = await result.finishReason
-                const completedToolCallIds = new Set(
-                    parts.flatMap((part) =>
-                        part.type === "tool-invocation" && part.toolInvocation.state === "result"
-                            ? [part.toolInvocation.toolCallId]
-                            : []
-                    )
-                )
-                const usedToolNames = Array.from(
-                    new Set(
-                        parts.flatMap((part) =>
-                            part.type === "tool-invocation" &&
-                            part.toolInvocation.state === "result"
-                                ? [part.toolInvocation.toolName]
-                                : []
-                        )
-                    )
-                )
-
-                const { resolveVisuals } = visualAvailability
-                const visualStatus = parts.some(
-                    (part) => part.type === "text" && collectVisualRequests(part.text).length > 0
-                )
-                    ? resolveVisuals
-                        ? ("pending" as const)
-                        : ("failed" as const)
-                    : undefined
-                console.log()
-
-                if (livePersistTimeout) {
-                    clearTimeout(livePersistTimeout)
-                    livePersistTimeout = null
-                }
-                await persistLiveAssistantMessage(true)
-
-                const contextAnchor =
-                    totalTokenUsage.contextTokens && totalTokenUsage.contextTokens > 0
-                        ? {
-                              inputTokens: totalTokenUsage.contextTokens,
-                              ...(estimatedSystemTokens !== undefined
-                                  ? { systemTokens: estimatedSystemTokens }
-                                  : {})
-                          }
-                        : undefined
-
-                await ctx.runMutation(internal.messages.finalizeStream, {
-                    resolveVisuals,
-                    threadId: mutationResult.threadId,
-                    expectedStreamId: streamId,
-                    expectedMessageId: mutationResult.assistantMessageConvexId,
-                    messageId: mutationResult.assistantMessageId,
-                    parts:
-                        parts.length > 0
-                            ? parts
-                            : [
-                                  {
-                                      type: "error",
-                                      error: {
-                                          code: "no-response",
-                                          message:
-                                              "The model did not generate a response. Please try again."
-                                      }
-                                  }
-                              ],
-                    metadata: {
-                        modelId: body.model,
-                        modelName,
-                        displayProvider,
-                        runtimeProvider: modelData.runtimeProvider,
-                        reasoningEffort: effectiveReasoningEffort,
-                        generationConfig: getGenerationConfig(),
-                        promptTokens: totalTokenUsage.promptTokens,
-                        completionTokens: totalTokenUsage.completionTokens,
-                        reasoningTokens: totalTokenUsage.reasoningTokens,
-                        totalTokens: totalTokenUsage.totalTokens,
-                        estimatedCostUsd: totalTokenUsage.estimatedCostUsd,
-                        estimatedPromptCostUsd: totalTokenUsage.estimatedPromptCostUsd,
-                        estimatedCompletionCostUsd: totalTokenUsage.estimatedCompletionCostUsd,
-                        creditProviderSource: modelData.providerSource,
-                        creditBucket: "none",
-                        creditFeature: modelCreditCharge.feature,
-                        creditUnits: 0,
-                        creditCounted: modelCreditCharge.counted,
-                        serverDurationMs: Date.now() - streamStartTime,
-                        timeToFirstVisibleMs: getTimeToFirstVisibleMs(),
-                        ...(contextAnchor ? { contextAnchor } : {}),
-                        ...(contextRouting ? { contextRouting } : {})
-                    }
-                })
-
-                writer.write({
-                    type: "finish",
-                    finishReason,
-                    messageMetadata: {
-                        ...(visualStatus ? { visualStatus } : {}),
-                        threadId: mutationResult.threadId,
-                        streamId,
-                        modelId: body.model,
-                        modelName,
-                        displayProvider,
-                        runtimeProvider: modelData.runtimeProvider,
-                        creditProviderSource: modelData.providerSource,
-                        reasoningEffort: effectiveReasoningEffort,
-                        generationConfig: getGenerationConfig(),
-                        promptTokens: totalTokenUsage.promptTokens,
-                        completionTokens: totalTokenUsage.completionTokens,
-                        reasoningTokens: totalTokenUsage.reasoningTokens,
-                        totalTokens: totalTokenUsage.totalTokens,
-                        estimatedCostUsd: totalTokenUsage.estimatedCostUsd,
-                        estimatedPromptCostUsd: totalTokenUsage.estimatedPromptCostUsd,
-                        estimatedCompletionCostUsd: totalTokenUsage.estimatedCompletionCostUsd,
-                        serverDurationMs: Date.now() - streamStartTime,
-                        timeToFirstVisibleMs: getTimeToFirstVisibleMs(),
-                        ...(contextAnchor ? { contextAnchor } : {}),
-                        ...(contextRouting ? { contextRouting } : {})
-                    }
-                })
-
-                if (memoryEnabledForTurn && finishReason !== "error") {
-                    const conversationTurn = prepareSupermemoryConversationTurn({
-                        userParts: body.message.parts,
-                        assistantParts: parts
-                    })
-                    if (conversationTurn) {
-                        try {
-                            await ctx.scheduler.runAfter(
-                                0,
-                                internal.supermemory_node.ingestConversationTurn,
-                                {
-                                    userId: user.id,
-                                    threadId: mutationResult.threadId,
-                                    content: conversationTurn
-                                }
-                            )
-                        } catch (error) {
-                            console.error(
-                                "[cvx][chat][memory] Failed to schedule conversation ingestion:",
-                                error
-                            )
-                        }
-                    }
-                }
-
-                await finalizeToolBudgetReservation()
-                await settleModelCreditReservation()
-
-                if (telemetryEnabled) {
-                    const durationMs = Date.now() - streamStartTime
-                    await Promise.all([
-                        captureServerEvent({
-                            distinctId: user.id,
-                            name: TELEMETRY_EVENTS.chatGenerationCompleted,
-                            properties: {
-                                request_id: streamId,
-                                thread_id: String(mutationResult.threadId),
-                                message_id: mutationResult.assistantMessageId,
-                                model_id: body.model,
-                                provider: modelData.runtimeProvider,
-                                target_mode: telemetryTargetMode,
-                                finish_reason: finishReason,
-                                duration_ms: durationMs,
-                                time_to_first_visible_ms: getTimeToFirstVisibleMs() ?? null,
-                                prompt_tokens: totalTokenUsage.promptTokens,
-                                completion_tokens: totalTokenUsage.completionTokens,
-                                reasoning_tokens: totalTokenUsage.reasoningTokens,
-                                tool_call_count: completedToolCallIds.size,
-                                used_tool_names: usedToolNames,
-                                estimated_cost_usd: totalTokenUsage.estimatedCostUsd ?? null,
-                                ...getVerbosityTelemetry()
-                            }
-                        }),
-                        captureServerAiGeneration({
-                            distinctId: user.id,
-                            traceId: streamId,
-                            generationId: streamId,
-                            sessionId: String(mutationResult.threadId),
-                            model: body.model,
-                            provider: modelData.runtimeProvider,
-                            latencyMs: durationMs,
-                            inputTokens: totalTokenUsage.promptTokens,
-                            outputTokens: totalTokenUsage.completionTokens,
-                            totalCostUsd: totalTokenUsage.estimatedCostUsd,
-                            finishReason,
-                            functionName: "chat-generation",
-                            targetMode: telemetryTargetMode,
-                            enabledToolIds: callableEnabledTools,
-                            usedToolNames
-                        }),
-                        ...Array.from(toolTelemetry.entries()).flatMap(([toolCallId, toolCall]) =>
-                            toolCall.completedAt === undefined || toolCall.succeeded === undefined
-                                ? []
-                                : [
-                                      captureServerAiSpan({
-                                          distinctId: user.id,
-                                          traceId: streamId,
-                                          sessionId: String(mutationResult.threadId),
-                                          spanId: toolCallId,
-                                          spanName: toolCall.toolName,
-                                          latencyMs: toolCall.completedAt - toolCall.startedAt,
-                                          isError: !toolCall.succeeded
-                                      })
-                                  ]
-                        )
-                    ])
-                }
-
-                if (nameGenerationPromise) {
-                    try {
-                        await nameGenerationPromise
-                    } catch (error) {
-                        console.error(
-                            "[cvx][chat][thread-name] Failed to generate thread name:",
-                            error
-                        )
-                    }
-                }
-            } catch (error) {
-                if (telemetryEnabled) {
-                    await Promise.all([
-                        captureServerEvent({
-                            distinctId: user.id,
-                            name: TELEMETRY_EVENTS.chatGenerationFailed,
-                            properties: {
-                                request_id: streamId,
-                                thread_id: String(mutationResult.threadId),
-                                message_id: mutationResult.assistantMessageId,
-                                model_id: body.model,
-                                provider: modelData.runtimeProvider,
-                                target_mode: telemetryTargetMode,
-                                duration_ms: Date.now() - streamStartTime,
-                                error_type: getErrorType(error)
-                            }
-                        }),
-                        captureServerException({
-                            distinctId: user.id,
-                            error,
-                            properties: {
-                                request_id: streamId,
-                                thread_id: String(mutationResult.threadId),
-                                message_id: mutationResult.assistantMessageId,
-                                model_id: body.model,
-                                provider: modelData.runtimeProvider,
-                                surface: "chat_stream"
-                            }
-                        }),
-                        captureServerAiGeneration({
-                            distinctId: user.id,
-                            traceId: streamId,
-                            generationId: streamId,
-                            sessionId: String(mutationResult.threadId),
-                            model: body.model,
-                            provider: modelData.runtimeProvider,
-                            latencyMs: Date.now() - streamStartTime,
-                            isError: true,
-                            errorType: getErrorType(error),
-                            functionName: "chat-generation",
-                            targetMode: telemetryTargetMode,
-                            enabledToolIds: callableEnabledTools
-                        }),
-                        ...Array.from(toolTelemetry.entries()).flatMap(([toolCallId, toolCall]) =>
-                            toolCall.completedAt === undefined || toolCall.succeeded === undefined
-                                ? []
-                                : [
-                                      captureServerAiSpan({
-                                          distinctId: user.id,
-                                          traceId: streamId,
-                                          sessionId: String(mutationResult.threadId),
-                                          spanId: toolCallId,
-                                          spanName: toolCall.toolName,
-                                          latencyMs: toolCall.completedAt - toolCall.startedAt,
-                                          isError: !toolCall.succeeded
-                                      })
-                                  ]
-                        )
-                    ])
-                }
-                throw error
-            }
-        },
-        onError: (error) => {
-            console.error("[cvx][chat][stream] Fatal error:", error)
-            void settleModelCreditReservation()
-            void finalizeToolBudgetReservation()
-            // Mark thread as not live on error
-            ctx.runMutation(internal.threads.updateThreadStreamingState, {
+    try {
+        await ctx.runMutation(internal.streams.scheduleTurn, { streamId, job })
+    } catch (error) {
+        console.error("[cvx][chat] Failed to schedule chat stream runner", error)
+        await ctx
+            .runMutation(internal.threads.updateThreadStreamingState, {
                 threadId: mutationResult.threadId,
                 expectedStreamId: streamId,
                 isLive: false
-            }).catch((err) => console.error("Failed to update thread state:", err))
-            return "Stream error occurred"
-        }
-    })
-
-    const streamContext = getResumableStreamContext()
-
-    if (streamContext) {
-        const sseStream = stream.pipeThrough(new JsonToSseTransformStream())
-        const [clientStream, resumableStream] = sseStream.tee()
-
-        try {
-            await streamContext.createNewResumableStream(
-                streamId,
-                () =>
-                    createSafeResumableSseStream({
-                        stream: resumableStream,
-                        threadId: mutationResult.threadId,
-                        streamId
-                    }),
-                { onStop: () => generationAbort.abort("Stream stopped by user") }
-            )
-        } catch (error) {
-            console.error("[cvx][chat][stream] Failed to register resumable stream", {
-                threadId: mutationResult.threadId,
-                streamId,
-                error
             })
-        }
-
-        return new Response(clientStream.pipeThrough(new TextEncoderStream()), {
-            headers: UI_MESSAGE_STREAM_HEADERS
-        })
+            .catch(() => {})
+        await releaseSetupReservations()
+        return new ChatError("bad_request:chat").toResponse()
     }
 
-    return new Response(
-        stream.pipeThrough(new JsonToSseTransformStream()).pipeThrough(new TextEncoderStream()),
-        {
-            headers: UI_MESSAGE_STREAM_HEADERS
-        }
-    )
+    return Response.json({
+        threadId: mutationResult.threadId,
+        streamId,
+        userMessageId: mutationResult.userMessageId,
+        assistantMessageId: mutationResult.assistantMessageId,
+        createdThread,
+        ...(emitAutoSelectedTools ? { autoSelectedTools: callableEnabledTools } : {})
+    })
 }

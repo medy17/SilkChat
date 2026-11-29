@@ -34,7 +34,7 @@ import { ComputerKey } from "./schema/computer_key"
 import { ThreadPersonaSnapshot, UserPersona } from "./schema/persona"
 import { UserSettings } from "./schema/settings"
 import { Skill, SkillVersion, ThreadSkill } from "./schema/skill"
-import { ResumableStream } from "./schema/streams"
+import { ResumableStream, StreamDelta } from "./schema/streams"
 import { SharedThread, Thread } from "./schema/thread"
 import { UsageEvent } from "./schema/usage"
 import { UsageResetGrant, UsageResetRedemption } from "./schema/usage_resets"
@@ -225,6 +225,9 @@ export default defineSchema({
 
     sharedThreads: defineTable(SharedThread).index("byAuthorId", ["authorId"]),
     streams: defineTable(ResumableStream).index("byThreadId", ["threadId"]),
+    streamDeltas: defineTable(StreamDelta)
+        .index("byStreamIdSeq", ["streamId", "seq"])
+        .index("byCreatedAt", ["createdAt"]),
     // apiKeys: defineTable(ApiKey)
     //     .index("byUser", ["userId"])
     //     .index("byUserProvider", ["userId", "provider"]),

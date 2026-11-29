@@ -108,6 +108,7 @@ User BYOK chat is OpenRouter-based. Image generation uses native fal queue/webho
 - [Setup and deployment](./docs/SETUP_GUIDE.md)
 - [OAuth and auth](./docs/OAUTH_SETUP.md)
 - [Models and providers](./docs/MODEL_PROVIDER_GUIDE.md)
+- [Chat turns and live streaming](./docs/CHAT_TURN_LIFECYCLE.md)
 - [BYOK](./docs/BYOK_SETUP.md)
 - [Image generation](./docs/IMAGE_GENERATION.md)
 - [Composer intent guide](./docs/COMPOSER_INTENTS.md)
@@ -129,6 +130,8 @@ User BYOK chat is OpenRouter-based. Image generation uses native fal queue/webho
 - `convex/lib/models/fal/`: fal image-model descriptors
 - `convex/lib/provider_factory.ts`: OpenRouter and custom OpenAI-compatible providers
 - `convex/chat_http/get_model.ts`: selected-model resolution
-- `convex/chat_http/post.route.ts`: chat validation, tools, metering, and streaming
+- `convex/chat_http/post.route.ts`: chat validation, admission, metering, and turn scheduling
+- `convex/chat_stream.ts`: the generation action that runs the model and tools
+- `convex/streams.ts`: live stream deltas, stopping, and crash recovery
 - `convex/image_generation_jobs.ts`: durable image-generation job state and recovery
 - `convex/account_deletion.ts`: resumable account-deletion workflow

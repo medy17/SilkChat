@@ -15,13 +15,16 @@ interface UseChatDataProcessorProps {
     status: "submitted" | "streaming" | "ready" | "error" | string
     clientId?: string
     folderId?: string
+    /** The thread in the current route, if any. */
+    routeThreadId?: string
 }
 
 export function useChatDataProcessor({
     messages,
     status,
     clientId,
-    folderId
+    folderId,
+    routeThreadId
 }: UseChatDataProcessorProps) {
     const {
         setThreadId,
@@ -41,22 +44,35 @@ export function useChatDataProcessor({
         const latestAssistant = [...messages]
             .reverse()
             .find((message) => message.role === "assistant")
-        if (!latestAssistant?.metadata) return
 
-        if (latestAssistant.metadata.threadId) {
-            useTemporaryChatStore
-                .getState()
-                .claimThread(latestAssistant.id, latestAssistant.metadata.threadId)
+        const metadataThreadId = latestAssistant?.metadata?.threadId
+        const effectiveThreadId = metadataThreadId ?? threadId
+        // Adopting a thread ID only applies to a page without one in its route (a new
+        // chat) or one already on that thread. While switching threads, the store and
+        // the previous thread's messages lag the route for a render; following them
+        // would navigate back and loop between the two threads.
+        const mayAdoptThread =
+            effectiveThreadId !== undefined &&
+            (routeThreadId === undefined || routeThreadId === effectiveThreadId)
+
+        if (metadataThreadId && latestAssistant && mayAdoptThread) {
+            useTemporaryChatStore.getState().claimThread(latestAssistant.id, metadataThreadId)
             useSkillDraftStore.getState().claimThread(latestAssistant.id)
-            if (threadId !== latestAssistant.metadata.threadId) {
-                setThreadId(latestAssistant.metadata.threadId)
+            if (threadId !== metadataThreadId) {
+                setThreadId(metadataThreadId)
             }
+            if (!shouldUpdateQuery) {
+                setShouldUpdateQuery(true)
+            }
+        }
+
+        if (effectiveThreadId && mayAdoptThread) {
             const canonicalRouteTarget =
                 typeof window === "undefined"
                     ? null
                     : getCanonicalChatRouteTarget({
                           pathname: window.location.pathname,
-                          threadId: latestAssistant.metadata.threadId,
+                          threadId: effectiveThreadId,
                           folderId
                       })
 
@@ -68,12 +84,9 @@ export function useChatDataProcessor({
                     replace: true
                 })
             }
-            if (!shouldUpdateQuery) {
-                setShouldUpdateQuery(true)
-            }
         }
 
-        if (threadId) {
+        if (threadId && latestAssistant?.metadata) {
             const currentKnownStreams = attachedStreamIds[threadId] || []
             const newStreamsFound: string[] = []
 
@@ -100,20 +113,18 @@ export function useChatDataProcessor({
                 latestMessage?.id === latestAssistant.id &&
                 latestAssistant.metadata.streamId
             ) {
-                const effectiveThreadId = latestAssistant.metadata.threadId ?? threadId
-                if (effectiveThreadId) {
-                    const currentStreams = attachedStreamIds[effectiveThreadId] || []
+                const targetThreadId = latestAssistant.metadata.threadId ?? threadId
+                if (targetThreadId) {
+                    const currentStreams = attachedStreamIds[targetThreadId] || []
                     const latestStreamId = latestAssistant.metadata.streamId as string
-                    // Only clear pendingStream if this streamId was not in the existing attached array
-                    // (Meaning it's a completely new chunk/stream from the backend)
                     if (!currentStreams.includes(latestStreamId)) {
                         const isLocalPendingOwner =
                             !clientId ||
-                            !pendingStreamOwnerClientIds[effectiveThreadId] ||
-                            pendingStreamOwnerClientIds[effectiveThreadId] === clientId
+                            !pendingStreamOwnerClientIds[targetThreadId] ||
+                            pendingStreamOwnerClientIds[targetThreadId] === clientId
 
-                        if (isLocalPendingOwner && pendingStreams[effectiveThreadId] !== false) {
-                            setPendingStream(effectiveThreadId, false)
+                        if (isLocalPendingOwner && pendingStreams[targetThreadId] !== false) {
+                            setPendingStream(targetThreadId, false)
                         }
                     }
                 }
@@ -133,6 +144,7 @@ export function useChatDataProcessor({
         status,
         navigate,
         clientId,
-        folderId
+        folderId,
+        routeThreadId
     ])
 }

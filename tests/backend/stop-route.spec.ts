@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-const { getResumableStreamContextMock, getUserIdentityMock } = vi.hoisted(() => ({
-    getResumableStreamContextMock: vi.fn(),
+const { getUserIdentityMock } = vi.hoisted(() => ({
     getUserIdentityMock: vi.fn()
 }))
 
@@ -11,19 +10,17 @@ vi.mock("../../convex/_generated/server", () => ({
 
 vi.mock("../../convex/_generated/api", () => ({
     internal: {
+        streams: {
+            requestStopInternal: "requestStopInternal"
+        },
         threads: {
-            getThreadById: "getThreadById",
-            updateThreadStreamingState: "updateThreadStreamingState"
+            getThreadById: "getThreadById"
         }
     }
 }))
 
 vi.mock("../../convex/lib/identity", () => ({
     getUserIdentity: getUserIdentityMock
-}))
-
-vi.mock("../../convex/lib/resumable_stream_context", () => ({
-    getResumableStreamContext: getResumableStreamContextMock
 }))
 
 import { chatDELETE } from "../../convex/chat_http/stop.route"
@@ -43,7 +40,7 @@ const createCtx = () =>
     ({
         auth: {},
         runQuery: vi.fn(),
-        runMutation: vi.fn().mockResolvedValue(null)
+        runMutation: vi.fn().mockResolvedValue({ stopped: true })
     }) as ChatDeleteCtx
 
 const makeRequest = (chatId?: string) =>
@@ -53,7 +50,6 @@ const makeRequest = (chatId?: string) =>
 
 describe("chatDELETE", () => {
     beforeEach(() => {
-        getResumableStreamContextMock.mockReset()
         getUserIdentityMock.mockReset()
     })
 
@@ -95,11 +91,9 @@ describe("chatDELETE", () => {
         expect(ctx.runMutation).not.toHaveBeenCalled()
     })
 
-    it("flags the stream as stopped and clears the live thread state", async () => {
+    it("requests a Convex stream stop for the live thread", async () => {
         const ctx = createCtx()
-        const requestStreamStop = vi.fn().mockResolvedValue(undefined)
         getUserIdentityMock.mockResolvedValueOnce({ id: "user-1" })
-        getResumableStreamContextMock.mockReturnValueOnce({ requestStreamStop })
         ctx.runQuery.mockResolvedValueOnce({
             _id: "thread-1",
             authorId: "user-1",
@@ -110,34 +104,9 @@ describe("chatDELETE", () => {
         const response = await chatDELETEHandler(ctx, makeRequest("thread-1"))
 
         expect(response.status).toBe(204)
-        expect(requestStreamStop).toHaveBeenCalledWith("stream-1")
-        expect(ctx.runMutation).toHaveBeenCalledWith("updateThreadStreamingState", {
+        expect(ctx.runMutation).toHaveBeenCalledWith("requestStopInternal", {
             threadId: "thread-1",
-            isLive: false,
-            expectedStreamId: "stream-1",
-            currentStreamId: undefined
-        })
-    })
-
-    it("still clears the live thread state when Redis is unavailable", async () => {
-        const ctx = createCtx()
-        getUserIdentityMock.mockResolvedValueOnce({ id: "user-1" })
-        getResumableStreamContextMock.mockReturnValueOnce(null)
-        ctx.runQuery.mockResolvedValueOnce({
-            _id: "thread-1",
-            authorId: "user-1",
-            isLive: true,
-            currentStreamId: "stream-1"
-        })
-
-        const response = await chatDELETEHandler(ctx, makeRequest("thread-1"))
-
-        expect(response.status).toBe(204)
-        expect(ctx.runMutation).toHaveBeenCalledWith("updateThreadStreamingState", {
-            threadId: "thread-1",
-            isLive: false,
-            expectedStreamId: "stream-1",
-            currentStreamId: undefined
+            userId: "user-1"
         })
     })
 })

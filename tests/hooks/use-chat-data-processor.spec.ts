@@ -156,6 +156,62 @@ describe("useChatDataProcessor", () => {
         })
     })
 
+    it("does not navigate back while switching threads and the store still holds the old one", () => {
+        const navigate = vi.fn()
+        useNavigateMock.mockReturnValue(navigate)
+        useChatStore.setState({ threadId: "thread-a" })
+
+        Object.defineProperty(window, "location", {
+            configurable: true,
+            value: {
+                pathname: "/thread/thread-b"
+            }
+        })
+
+        renderHook(() =>
+            useChatDataProcessor({
+                status: "ready",
+                routeThreadId: "thread-b",
+                messages: [
+                    { id: "assistant-a", role: "assistant", metadata: {} }
+                ] as ProcessorMessages,
+                folderId: undefined
+            })
+        )
+
+        expect(navigate).not.toHaveBeenCalled()
+        expect(useChatStore.getState().threadId).toBe("thread-a")
+    })
+
+    it("canonicalizes a new chat from the store once its saved reply has no thread metadata", () => {
+        const navigate = vi.fn()
+        useNavigateMock.mockReturnValue(navigate)
+        useChatStore.setState({ threadId: "thread-3" })
+
+        Object.defineProperty(window, "location", {
+            configurable: true,
+            value: {
+                pathname: "/"
+            }
+        })
+
+        renderHook(() =>
+            useChatDataProcessor({
+                status: "ready",
+                messages: [
+                    { id: "assistant-1", role: "assistant", metadata: {} }
+                ] as ProcessorMessages,
+                folderId: undefined
+            })
+        )
+
+        expect(navigate).toHaveBeenCalledWith({
+            to: "/thread/$threadId",
+            params: { threadId: "thread-3" },
+            replace: true
+        })
+    })
+
     it("canonicalizes a folder new chat to the folder thread route after settling", () => {
         const navigate = vi.fn()
         useNavigateMock.mockReturnValue(navigate)

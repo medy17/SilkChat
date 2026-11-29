@@ -6,11 +6,9 @@ const {
     buildImageReferenceContextMock,
     buildTemporalContextMock,
     buildToolBudgetContextMock,
-    createUIMessageStreamMock,
     dbMessagesToCoreMock,
     generateThreadNameMock,
     getModelMock,
-    getResumableStreamContextMock,
     getToolkitMock,
     getUserIdentityMock,
     manualStreamTransformMock,
@@ -26,12 +24,10 @@ const {
     buildImageReferenceContextMock: vi.fn(),
     buildTemporalContextMock: vi.fn(),
     buildToolBudgetContextMock: vi.fn(),
-    createUIMessageStreamMock: vi.fn(),
     dbMessagesToCoreMock: vi.fn(),
     generateThreadNameMock: vi.fn(),
     getUserIdentityMock: vi.fn(),
     getModelMock: vi.fn(),
-    getResumableStreamContextMock: vi.fn(),
     getToolkitMock: vi.fn(),
     manualStreamTransformMock: vi.fn(),
     resolveGeneratedImageContextUrlMock: vi.fn(),
@@ -48,23 +44,6 @@ vi.mock("../../convex/lib/supermemory_chat", async (importOriginal) => ({
 }))
 
 vi.mock("ai", () => ({
-    JsonToSseTransformStream: class {
-        readable: ReadableStream<string>
-        writable: WritableStream<unknown>
-
-        constructor() {
-            const stream = new TransformStream<unknown, string>({
-                transform(chunk, controller) {
-                    controller.enqueue(`${JSON.stringify(chunk)}\n`)
-                }
-            })
-
-            this.readable = stream.readable
-            this.writable = stream.writable
-        }
-    },
-    UI_MESSAGE_STREAM_HEADERS: {},
-    createUIMessageStream: createUIMessageStreamMock,
     smoothStream: smoothStreamMock,
     isStepCount: isStepCountMock,
     streamText: streamTextMock,
@@ -74,6 +53,7 @@ vi.mock("ai", () => ({
 vi.mock("../../convex/_generated/server", () => ({
     action: (config: unknown) => config,
     httpAction: (handler: unknown) => handler,
+    internalAction: (config: unknown) => config,
     internalMutation: (config: unknown) => config,
     internalQuery: (config: unknown) => config,
     mutation: (config: unknown) => config,
@@ -83,6 +63,7 @@ vi.mock("../../convex/_generated/server", () => ({
 vi.mock("../../convex/_generated/api", () => ({
     internal: {
         chat_readiness: { get: "getReadiness", getThreadContext: "getThreadContext" },
+        chat_stream: { runTurn: "runTurn" },
         account_deletion: {
             getAccountDeletionBlockerInternal: "getAccountDeletionBlockerInternal"
         },
@@ -107,7 +88,10 @@ vi.mock("../../convex/_generated/api", () => ({
             getThreadPersonaSnapshotInternal: "getThreadPersonaSnapshotInternal"
         },
         streams: {
-            appendStreamId: "appendStreamId"
+            appendStreamId: "appendStreamId",
+            scheduleTurn: "scheduleTurn",
+            appendStreamDeltas: "appendStreamDeltas",
+            isStreamStopped: "isStreamStopped"
         },
         threads: {
             createThreadOrInsertMessages: "createThreadOrInsertMessages",
@@ -137,12 +121,17 @@ vi.mock("../../convex/chat_http/decisions/engine", async (importOriginal) => ({
     runOpeningDecisions: runOpeningDecisionsMock
 }))
 
-vi.mock("../../convex/chat_http/get_model", () => ({
-    getModel: getModelMock
-}))
+let lastResolvedModelData: unknown
 
-vi.mock("../../convex/lib/resumable_stream_context", () => ({
-    getResumableStreamContext: getResumableStreamContextMock
+vi.mock("../../convex/chat_http/get_model", () => ({
+    getModel: async (...args: unknown[]) => {
+        const result = await getModelMock(...args)
+        if (result !== undefined) {
+            lastResolvedModelData = result
+            return result
+        }
+        return lastResolvedModelData
+    }
 }))
 
 vi.mock("../../convex/lib/db_to_core_messages", () => ({
@@ -219,6 +208,7 @@ import {
     chatPOST,
     resolvePersonaOpeningForRequest
 } from "../../convex/chat_http/post.route"
+import { executeTurnStream, type TurnStreamJob } from "../../convex/chat_stream"
 
 const chatPOSTHandler = chatPOST as unknown as (
     ctx: {
@@ -477,62 +467,90 @@ const withReadinessQueries =
         return fixture(name)
     }
 
-const createCtx = () =>
-    ({
+const createCtx = () => {
+    const ctx: ChatPostCtx = {
         auth: {},
-        scheduler: { runAfter: vi.fn() },
+        scheduler: {
+            runAfter: vi.fn(async (_delay: number, fn: string, args: { job?: TurnStreamJob }) => {
+                if (fn === "runTurn" && args?.job) {
+                    const origRunMutation = ctx.runMutation as unknown as (
+                        name: string,
+                        args: unknown
+                    ) => Promise<unknown>
+                    const origRunQuery = ctx.runQuery as unknown as (
+                        name: string,
+                        args: unknown
+                    ) => Promise<unknown>
+                    const mutationSpy = vi.fn(async (name: string, mutationArgs: unknown) => {
+                        if (name === "appendStreamDeltas") {
+                            try {
+                                return await origRunMutation(name, mutationArgs)
+                            } catch {
+                                return { ok: true, stopped: false }
+                            }
+                        }
+                        return await origRunMutation(name, mutationArgs)
+                    })
+                    const querySpy = vi.fn(async (name: string, queryArgs: unknown) => {
+                        if (name === "isStreamStopped") {
+                            try {
+                                return await origRunQuery(name, queryArgs)
+                            } catch {
+                                return false
+                            }
+                        }
+                        return await origRunQuery(name, queryArgs)
+                    })
+                    const savedRunMutation = ctx.runMutation
+                    const savedRunQuery = ctx.runQuery
+                    ctx.runMutation = mutationSpy
+                    ctx.runQuery = querySpy
+                    try {
+                        await executeTurnStream(ctx as never, args.job)
+                    } finally {
+                        ctx.runMutation = savedRunMutation
+                        ctx.runQuery = savedRunQuery
+                    }
+                }
+            })
+        },
         runMutation: vi.fn(),
         runQuery: vi.fn(withReadinessQueries(async () => null))
-    }) as ChatPostCtx
+    }
+    // scheduleTurn is the mutation that schedules runTurn; route it to the
+    // scheduler mock (which runs the turn inline) under any per-test stub.
+    const runMutation = ctx.runMutation
+    const setImplementation = runMutation.mockImplementation.bind(runMutation)
+    const withScheduleTurn =
+        (impl?: (name: string, args: unknown) => unknown) =>
+        async (name: string, args: unknown) => {
+            if (name === "scheduleTurn") {
+                const { job } = args as { job: TurnStreamJob }
+                const runAfter = ctx.scheduler.runAfter as (
+                    delay: number,
+                    fn: string,
+                    args: { job: TurnStreamJob }
+                ) => Promise<unknown>
+                await runAfter(0, "runTurn", { job })
+                return null
+            }
+            return impl?.(name, args)
+        }
+    runMutation.mockImplementation = ((impl: (name: string, args: unknown) => unknown) =>
+        setImplementation(withScheduleTurn(impl))) as typeof runMutation.mockImplementation
+    setImplementation(withScheduleTurn())
+    return ctx
+}
 
 describe("chatPOST", () => {
     beforeEach(() => {
+        lastResolvedModelData = undefined
         buildPromptMock.mockReset().mockReturnValue("system prompt")
         buildImageReferenceContextMock.mockReset().mockReturnValue("image references")
         buildTemporalContextMock.mockReset().mockReturnValue("temporal context")
         buildToolBudgetContextMock
             .mockReset()
             .mockImplementation((limit?: number) => (limit ? `tool budget: ${limit}` : ""))
-        createUIMessageStreamMock.mockReset().mockImplementation(
-            ({
-                execute,
-                onError
-            }: {
-                execute: (args: { writer: unknown }) => Promise<void>
-                onError?: (error: unknown) => string
-            }) =>
-                new ReadableStream({
-                    async start(controller) {
-                        const mergeTasks: Promise<void>[] = []
-                        const writer = {
-                            write(chunk: unknown) {
-                                controller.enqueue(chunk)
-                            },
-                            merge(stream: ReadableStream<unknown>) {
-                                const mergeTask = (async () => {
-                                    const reader = stream.getReader()
-                                    while (true) {
-                                        const result = await reader.read()
-                                        if (result.done) break
-                                        controller.enqueue(result.value)
-                                    }
-                                })()
-                                mergeTasks.push(mergeTask)
-                            }
-                        }
-
-                        try {
-                            await execute({ writer })
-                            await Promise.all(mergeTasks)
-                            controller.close()
-                        } catch (error) {
-                            const errorText = onError?.(error) ?? "Stream error occurred"
-                            controller.enqueue({ type: "error", errorText })
-                            controller.close()
-                        }
-                    }
-                })
-        )
         dbMessagesToCoreMock.mockReset().mockResolvedValue([
             {
                 role: "user",
@@ -544,7 +562,6 @@ describe("chatPOST", () => {
         getSupermemoryTurnContextMock.mockReset().mockResolvedValue(null)
         runOpeningDecisionsMock.mockReset().mockResolvedValue({})
         getModelMock.mockReset()
-        getResumableStreamContextMock.mockReset().mockReturnValue(null)
         getToolkitMock.mockReset().mockResolvedValue({
             web_search: {
                 description: "Search"
@@ -974,9 +991,11 @@ describe("chatPOST", () => {
         )
 
         expect(response.status).toBe(200)
-        const responseText = await response.text()
-        expect(responseText).toContain("switch to BYOK")
-        expect(responseText).toContain('"threadId":"thread-1"')
+        const responseJson = await response.json()
+        expect(responseJson).toMatchObject({
+            threadId: "thread-1",
+            contextLimit: true
+        })
         expect(streamTextMock).not.toHaveBeenCalled()
         expect(ctx.runMutation).toHaveBeenCalledWith("reserveCreditForMessage", expect.anything())
         expect(ctx.runMutation).toHaveBeenCalledWith("releaseReservedCreditForMessage", {
@@ -1133,8 +1152,17 @@ describe("chatPOST", () => {
                 counted: false
             })
         )
-        expect(responseText).toContain('"mode":"byok_fallback"')
-        expect(responseText).toContain('"reason":"message"')
+        expect(ctx.runMutation).toHaveBeenCalledWith(
+            "finalizeStream",
+            expect.objectContaining({
+                metadata: expect.objectContaining({
+                    contextRouting: expect.objectContaining({
+                        mode: "byok_fallback",
+                        reason: "message"
+                    })
+                })
+            })
+        )
     })
 
     it("allows BYOK requests to bypass hosted context limits", async () => {
@@ -1308,7 +1336,23 @@ describe("chatPOST", () => {
         )
 
         expect(response.status).toBe(200)
-        await expect(response.text()).resolves.toContain("too long for the selected model")
+        await expect(response.json()).resolves.toMatchObject({
+            threadId: "thread-1",
+            contextLimit: true
+        })
+        expect(ctx.runMutation).toHaveBeenCalledWith(
+            "patchMessage",
+            expect.objectContaining({
+                parts: [
+                    expect.objectContaining({
+                        type: "error",
+                        error: expect.objectContaining({
+                            message: expect.stringContaining("too long for the selected model")
+                        })
+                    })
+                ]
+            })
+        )
         expect(streamTextMock).not.toHaveBeenCalled()
         expect(ctx.runMutation).toHaveBeenCalledWith("reserveCreditForMessage", expect.anything())
         expect(ctx.runMutation).toHaveBeenCalledWith("releaseReservedCreditForMessage", {
@@ -1882,13 +1926,11 @@ describe("chatPOST", () => {
             )
             expect(buildImageReferenceContextMock).not.toHaveBeenCalled()
             expect(isStepCountMock).toHaveBeenCalledWith(100)
-            expect(smoothStreamMock).toHaveBeenCalledTimes(1)
             expect(streamTextMock).toHaveBeenCalledWith(
                 expect.objectContaining({
                     model: runtimeModel,
                     maxOutputTokens: 2048,
                     stopWhen: "stop-after-100",
-                    experimental_transform: "smooth-transform",
                     tools: expect.objectContaining({
                         web_search: {
                             description: "Search"
@@ -1920,7 +1962,7 @@ describe("chatPOST", () => {
 
             const streamOptions = streamTextMock.mock.calls[0][0]
             if (createdThread) {
-                expect(responseText).toContain("data-auto-selected-tools")
+                expect(responseText).toContain("autoSelectedTools")
                 const toolsCaller = runOpeningDecisionsMock.mock.calls[0][0].callers.tools
                 expect(toolsCaller.state.chatModel.knowledgeCutoff).toBe("2026-02-16")
                 expect(toolsCaller.state.skills).toEqual(
@@ -2013,10 +2055,14 @@ describe("chatPOST", () => {
                     timeToFirstVisibleMs: expect.any(Number)
                 })
             })
-            if (quickLook) expect(responseText).toContain('"visualStatus":"pending"')
-            expect(responseText).toContain('"totalTokens":46')
-            expect(responseText).toContain('"estimatedCostUsd":0.001552')
-            expect(responseText).toMatch(/"timeToFirstVisibleMs":\d+/)
+            const streamedDeltasText = ctx.runMutation.mock.calls
+                .filter(([name]) => name === "appendStreamDeltas")
+                .map(([, payload]) => (payload as { chunks?: string }).chunks ?? "")
+                .join("")
+            if (quickLook) expect(streamedDeltasText).toContain('"visualStatus":"pending"')
+            expect(streamedDeltasText).toContain('"totalTokens":46')
+            expect(streamedDeltasText).toContain('"estimatedCostUsd":0.001552')
+            expect(streamedDeltasText).toMatch(/"timeToFirstVisibleMs":\d+/)
             expect(ctx.runMutation).toHaveBeenCalledWith(
                 "reserveCreditForMessage",
                 expect.objectContaining({
@@ -2043,7 +2089,9 @@ describe("chatPOST", () => {
             })
             if (classifierFailed) {
                 expect(getSupermemoryTurnContextMock).not.toHaveBeenCalled()
-                expect(ctx.scheduler.runAfter).not.toHaveBeenCalled()
+                expect(
+                    ctx.scheduler.runAfter.mock.calls.filter(([, fn]) => fn !== "runTurn")
+                ).toHaveLength(0)
                 expect(getToolkitMock.mock.calls[0][1]).not.toContain("supermemory")
                 expect(ctx.runMutation).toHaveBeenCalledWith(
                     "completeOpeningDecisions",
@@ -2390,177 +2438,120 @@ describe("chatPOST", () => {
         })
     })
 
-    it("coalesces live saves for one second and flushes completion immediately", async () => {
-        vi.useFakeTimers()
-        try {
-            const ctx = createCtx()
-            ctx.runMutation.mockImplementation(async (name: string) => {
+    it("streams via streamDeltas without mid-stream patchMessage calls and finalizes once", async () => {
+        const ctx = createCtx()
+        const deltaBatches: Array<{ seq: number; chunks: string }> = []
+        ctx.runMutation.mockImplementation(async (name: string, args: unknown) => {
+            switch (name) {
+                case "createThreadOrInsertMessages":
+                    return {
+                        threadId: "thread-1",
+                        assistantMessageId: "assistant-1",
+                        assistantMessageConvexId: 42
+                    }
+                case "appendStreamId":
+                    return "stream-1"
+                case "appendStreamDeltas": {
+                    const deltaArgs = args as { seq: number; chunks: string }
+                    deltaBatches.push({ seq: deltaArgs.seq, chunks: deltaArgs.chunks })
+                    return { ok: true, stopped: false }
+                }
+                case "reserveCreditForMessage":
+                    return {
+                        allowed: true,
+                        bypassed: false,
+                        existing: false,
+                        committed: false
+                    }
+                case "updateThreadStreamingState":
+                case "finalizeStream":
+                case "patchMessage":
+                case "reserveToolCallBudget":
+                case "finalizeToolCallBudget":
+                case "releaseReservedCreditForMessage":
+                case "commitReservedCreditForMessage":
+                    return { committed: true }
+                default:
+                    throw new Error(`Unexpected mutation: ${name}`)
+            }
+        })
+        ctx.runQuery.mockImplementation(
+            withReadinessQueries(async (name: string) => {
                 switch (name) {
-                    case "createThreadOrInsertMessages":
-                        return {
-                            threadId: "thread-1",
-                            assistantMessageId: "assistant-1",
-                            assistantMessageConvexId: 42
-                        }
-                    case "appendStreamId":
-                        return "stream-1"
-                    case "reserveCreditForMessage":
-                        return {
-                            allowed: true,
-                            bypassed: false,
-                            existing: false,
-                            committed: false
-                        }
-                    case "updateThreadStreamingState":
-                    case "finalizeStream":
-                    case "patchMessage":
-                    case "reserveToolCallBudget":
-                    case "finalizeToolCallBudget":
-                    case "releaseReservedCreditForMessage":
+                    case "isStreamStopped":
+                        return false
+                    case "getMessagesByThreadId":
+                        return [{ _id: "db-message-1" }]
+                    case "getUserSettingsInternal":
+                        return {}
+                    case "getThreadPersonaSnapshotInternal":
                         return null
                     default:
-                        throw new Error(`Unexpected mutation: ${name}`)
+                        throw new Error(`Unexpected query: ${name}`)
                 }
             })
-            ctx.runQuery.mockImplementation(
-                withReadinessQueries(async (name: string) => {
-                    switch (name) {
-                        case "getMessagesByThreadId":
-                            return [{ _id: "db-message-1" }]
-                        case "getUserSettingsInternal":
-                            return {}
-                        case "getThreadPersonaSnapshotInternal":
-                            return null
-                        default:
-                            throw new Error(`Unexpected query: ${name}`)
-                    }
-                })
-            )
+        )
 
-            getUserIdentityMock.mockResolvedValueOnce({ id: "user-1", creditPlan: "pro" })
-            getModelMock.mockResolvedValueOnce({
-                model: { modelType: "text" },
-                modelId: "gpt-5.4-mini",
-                modelName: "GPT 5.4 Mini",
-                runtimeProvider: "openai",
-                providerSource: "internal",
-                abilities: [],
-                registry: {
-                    models: {
-                        "shared-text": {
-                            abilities: []
-                        }
+        getUserIdentityMock.mockResolvedValueOnce({ id: "user-1", creditPlan: "pro" })
+        getModelMock.mockResolvedValueOnce({
+            model: { modelType: "text" },
+            modelId: "gpt-5.4-mini",
+            modelName: "GPT 5.4 Mini",
+            runtimeProvider: "openai",
+            providerSource: "internal",
+            abilities: [],
+            registry: {
+                models: {
+                    "shared-text": {
+                        abilities: []
                     }
                 }
+            }
+        })
+
+        streamTextMock.mockReturnValueOnce({
+            stream: createObjectStream([
+                { type: "text-start", id: "text-1" },
+                { type: "text-delta", id: "text-1", text: "Hello" },
+                { type: "text-delta", id: "text-1", text: " more" },
+                { type: "text-delta", id: "text-1", text: " text" },
+                { type: "text-end", id: "text-1" }
+            ]),
+            finishReason: Promise.resolve("stop")
+        })
+
+        const response = await chatPOSTHandler(
+            ctx,
+            createRequest({
+                model: "shared-text",
+                proposedNewAssistantId: "assistant-1",
+                message: {
+                    role: "user",
+                    parts: [{ type: "text", text: "hello" }]
+                },
+                enabledTools: []
             })
+        )
 
-            streamTextMock.mockReturnValueOnce({
-                stream: new ReadableStream({
-                    start(controller) {
-                        controller.enqueue({ type: "text-start", id: "text-1" })
-                        controller.enqueue({ type: "text-delta", id: "text-1", text: "Hello" })
-                        setTimeout(
-                            () =>
-                                controller.enqueue({
-                                    type: "text-delta",
-                                    id: "text-1",
-                                    text: " more"
-                                }),
-                            300
-                        )
-                        setTimeout(
-                            () =>
-                                controller.enqueue({
-                                    type: "text-delta",
-                                    id: "text-1",
-                                    text: " text"
-                                }),
-                            600
-                        )
-                        setTimeout(() => {
-                            controller.enqueue({ type: "text-end", id: "text-1" })
-                            controller.close()
-                        }, 900)
-                    }
-                }),
-                finishReason: Promise.resolve("stop")
-            })
-
-            const response = await chatPOSTHandler(
-                ctx,
-                createRequest({
-                    model: "shared-text",
-                    proposedNewAssistantId: "assistant-1",
-                    message: {
-                        role: "user",
-                        parts: [{ type: "text", text: "hello" }]
-                    },
-                    enabledTools: []
-                })
-            )
-
-            expect(response.status).toBe(200)
-            const responseBody = response.text()
-            await vi.advanceTimersByTimeAsync(850)
-            expect(
-                ctx.runMutation.mock.calls.filter(([name]) => name === "patchMessage")
-            ).toHaveLength(1)
-            expect(ctx.runMutation.mock.calls.some(([name]) => name === "finalizeStream")).toBe(
-                false
-            )
-            await vi.advanceTimersByTimeAsync(50)
-            await responseBody
-
-            const patchCalls = ctx.runMutation.mock.calls.filter(
-                ([name]) => name === "patchMessage" || name === "finalizeStream"
-            )
-            const patchPayloads = patchCalls.map(([, payload]) => payload)
-            const livePatch = patchPayloads.find(
-                (payload) =>
-                    !(
-                        "modelId" in
-                        ((payload as { metadata?: Record<string, unknown> }).metadata ?? {})
-                    )
-            )
-            const finalPatch = patchPayloads.find(
-                (payload) =>
-                    "modelId" in
-                    ((payload as { metadata?: Record<string, unknown> }).metadata ?? {})
-            )
-
-            expect(patchCalls).toHaveLength(3)
-            expect(livePatch).toEqual({
-                expectedStreamId: "stream-1",
-                expectedMessageId: 42,
-                threadId: "thread-1",
-                messageId: "assistant-1",
-                parts: [
-                    {
-                        type: "text",
-                        text: "Hello"
-                    }
-                ],
-                metadata: expect.objectContaining({
-                    serverDurationMs: expect.any(Number)
-                })
-            })
-            expect((finalPatch as { threadId?: string } | undefined)?.threadId).toBe("thread-1")
-            expect((finalPatch as { messageId?: string } | undefined)?.messageId).toBe(
-                "assistant-1"
-            )
-            expect(
-                (finalPatch as { parts?: Array<{ type?: string; text?: string }> } | undefined)
-                    ?.parts
-            ).toContainEqual({
-                type: "text",
-                text: "Hello"
-            })
-            expect(
-                (finalPatch as { metadata?: { modelId?: string } } | undefined)?.metadata?.modelId
-            ).toBe("shared-text")
-        } finally {
-            vi.useRealTimers()
+        expect(response.status).toBe(200)
+        expect(ctx.runMutation.mock.calls.filter(([name]) => name === "patchMessage")).toHaveLength(
+            0
+        )
+        const finalizeCalls = ctx.runMutation.mock.calls.filter(
+            ([name]) => name === "finalizeStream"
+        )
+        expect(finalizeCalls).toHaveLength(1)
+        const finalPayload = finalizeCalls[0]?.[1] as {
+            threadId?: string
+            messageId?: string
+            parts?: Array<{ type?: string; text?: string }>
+            metadata?: { modelId?: string }
         }
+        expect(finalPayload.threadId).toBe("thread-1")
+        expect(finalPayload.messageId).toBe("assistant-1")
+        expect(finalPayload.parts).toContainEqual({ type: "text", text: "Hello" })
+        expect(finalPayload.metadata?.modelId).toBe("shared-text")
+        expect(deltaBatches.length).toBeGreaterThanOrEqual(2)
     })
 
     it("keeps the provider stream alive when the incoming request aborts", async () => {
@@ -2661,27 +2652,11 @@ describe("chatPOST", () => {
         expect(generationSignal?.aborted).toBe(false)
     })
 
-    it("serves the sender directly while registering a resumable side channel", async () => {
+    it("schedules the turn runner and persists stream deltas into Convex", async () => {
         const ctx = createCtx()
-        const persistedChunks: string[] = []
-        const createNewResumableStream = vi.fn(
-            async (
-                _streamId: string,
-                makeStream: () => ReadableStream<string>,
-                _options?: { onStop?: () => void }
-            ) => {
-                const sourceStream = makeStream()
-                const reader = sourceStream.getReader()
-                while (true) {
-                    const { done, value } = await reader.read()
-                    if (done) break
-                    persistedChunks.push(value)
-                }
-                return new ReadableStream<string>()
-            }
-        )
+        const deltaBatches: Array<{ seq: number; chunks: string }> = []
 
-        ctx.runMutation.mockImplementation(async (name: string) => {
+        ctx.runMutation.mockImplementation(async (name: string, args: unknown) => {
             switch (name) {
                 case "createThreadOrInsertMessages":
                     return {
@@ -2691,6 +2666,11 @@ describe("chatPOST", () => {
                     }
                 case "appendStreamId":
                     return "stream-1"
+                case "appendStreamDeltas": {
+                    const deltaArgs = args as { seq: number; chunks: string }
+                    deltaBatches.push({ seq: deltaArgs.seq, chunks: deltaArgs.chunks })
+                    return { ok: true, stopped: false }
+                }
                 case "reserveCreditForMessage":
                     return {
                         allowed: true,
@@ -2699,9 +2679,11 @@ describe("chatPOST", () => {
                         committed: false
                     }
                 case "updateThreadStreamingState":
+                case "finalizeStream":
                 case "finalizeToolCallBudget":
+                case "commitReservedCreditForMessage":
                 case "releaseReservedCreditForMessage":
-                    return null
+                    return { committed: true }
                 default:
                     throw new Error(`Unexpected mutation: ${name}`)
             }
@@ -2709,6 +2691,8 @@ describe("chatPOST", () => {
         ctx.runQuery.mockImplementation(
             withReadinessQueries(async (name: string) => {
                 switch (name) {
+                    case "isStreamStopped":
+                        return false
                     case "getMessagesByThreadId":
                         return [{ _id: "db-message-1" }]
                     case "getUserSettingsInternal":
@@ -2737,25 +2721,15 @@ describe("chatPOST", () => {
                 }
             }
         })
-        getResumableStreamContextMock.mockReturnValueOnce({
-            createNewResumableStream
+        streamTextMock.mockReturnValueOnce({
+            stream: new ReadableStream({
+                start(controller) {
+                    controller.enqueue({ type: "text-delta", text: "hello world" })
+                    controller.close()
+                }
+            }),
+            finishReason: Promise.resolve("stop")
         })
-        createUIMessageStreamMock.mockImplementationOnce(
-            () =>
-                new ReadableStream({
-                    start(controller) {
-                        controller.enqueue({
-                            type: "start",
-                            messageId: "assistant-1"
-                        })
-                        controller.enqueue({
-                            type: "finish",
-                            finishReason: "stop"
-                        })
-                        controller.close()
-                    }
-                })
-        )
 
         const response = await chatPOSTHandler(
             ctx,
@@ -2771,13 +2745,25 @@ describe("chatPOST", () => {
         )
 
         expect(response.status).toBe(200)
-        await expect(response.text()).resolves.toContain('{"type":"finish","finishReason":"stop"}')
-        expect(persistedChunks.join("")).toContain('{"type":"finish","finishReason":"stop"}')
-        expect(createNewResumableStream).toHaveBeenCalledWith(
-            "stream-1",
-            expect.any(Function),
-            expect.objectContaining({ onStop: expect.any(Function) })
+        await expect(response.json()).resolves.toMatchObject({
+            threadId: "thread-1",
+            streamId: "stream-1",
+            assistantMessageId: "assistant-1"
+        })
+        expect(ctx.scheduler.runAfter).toHaveBeenCalledWith(
+            0,
+            "runTurn",
+            expect.objectContaining({
+                job: expect.objectContaining({
+                    threadId: "thread-1",
+                    streamId: "stream-1",
+                    assistantMessageId: "assistant-1"
+                })
+            })
         )
+        const serializedDeltas = deltaBatches.map((b) => b.chunks).join("")
+        expect(serializedDeltas).toContain('"type":"start"')
+        expect(serializedDeltas).toContain('"type":"finish"')
     })
 
     it("enables OpenRouter reasoning for toggle-only models when thinking is selected", async () => {
@@ -3332,6 +3318,13 @@ describe("chatPOST", () => {
         )
 
         expect(response.status).toBe(200)
-        await expect(response.text()).resolves.toContain('"reasoningEffort":"medium"')
+        expect(ctx.runMutation).toHaveBeenCalledWith(
+            "finalizeStream",
+            expect.objectContaining({
+                metadata: expect.objectContaining({
+                    reasoningEffort: "medium"
+                })
+            })
+        )
     })
 })

@@ -18,45 +18,104 @@ authorization.
   Registration also requires the actual assistant document to still exist, not
   just its reusable public message ID.
 - Billing settlement remains separate from answer finalization. A billing failure
-  must not roll back a successfully saved answer. External model calls, Redis,
-  downloads, and Node parsing remain outside database transactions.
+  must not roll back a successfully saved answer. External model calls, downloads,
+  and Node parsing remain outside database transactions.
 
-## Stream ownership and completion
+## Generation runs in a scheduled action
+
+`POST /chat` admits the turn, registers the stream, publishes live state, and returns
+JSON (`threadId`, `streamId`, and the message IDs). It does not stream the answer.
+`streams.scheduleTurn` schedules `chat_stream.runTurn` and records the scheduled job
+ID on the stream in the same mutation, so a turn never runs without the watchdog
+knowing its job. If that mutation fails, nothing was scheduled, and the route
+releases live state and its setup reservations.
+
+`runTurn` has no auth context. The job carries the user ID, which model resolution
+uses instead of `ctx.auth`, so nothing in the generation path depends on the
+sender's token staying valid. The action rereads readiness and committed context,
+runs the model, and writes output through `chat_http/stream_delta_writer.ts`:
+
+- Chunks are buffered for about 80 ms and written as one `streamDeltas` row per batch.
+  Lifecycle chunks (start, tool input and output, file, error, finish) flush
+  immediately. Adjacent text, reasoning, and tool-input deltas are merged first.
+- Each row is a JSON batch capped at 64 KiB. Oversized text and tool-input deltas are
+  split. Oversized tool outputs, tool inputs, and files are left out of the live
+  stream; that tool shows as running until finalization saves the full part.
+- Rows carry a per-stream `seq`, and writes are serialized, so `seq` order is commit
+  order. A failed write is logged and skipped. The live view can miss it, but the
+  terminal snapshot is authoritative.
+
+The assistant message is not written during generation. The terminal snapshot,
+usage event, stream finalization marker, and live-state clearing commit in one
+mutation (`messages.finalizeStream`). Replaying it does not emit another usage
+event, and writes after finalization are rejected. Delta rows are deleted a minute
+after finalization; an hourly cron sweeps any row older than an hour.
+
+## Reading the live answer
+
+Every tab, including the sender's, follows a turn the same way. `useStreamDeltas`
+subscribes to `streams.getStreamDeltas` with an `afterSeq` cursor and reduces the
+chunks with `src/lib/stream-delta-reducer.ts`. The cursor advances every few rows,
+so a row is resent only a few times. A window is at most 64 rows, which keeps a full
+window a few MiB under Convex's per-transaction read limit. The last query result is
+kept while the cursor moves, so stop and finish state never flicker.
+
+A refreshed or late-joining tab replays the stream from its first row. The client
+reveals trailing text at a steady per-frame rate; the server does not smooth output.
+
+## Stream ownership
 
 Stream registration writes the thread's `lastStreamId` and the assistant document's
-`generationStreamId`. Live writes carry both the
-stream ID and the actual assistant document ID. A superseded stream cannot replace
-the newer stream's message, restart its own live state, or clear the newer live flag.
-The last-stream marker survives stop/completion so delayed writes can still be rejected.
-An older turn writing a different assistant document may still finish its own
-answer; it only loses the right to clear the newer turn's live state.
+`generationStreamId`, and the stream row records both assistant message IDs.
+Finalization carries the stream ID and the actual assistant document ID; delta
+writes carry the stream and thread IDs and are rejected once the stream finalizes.
+A superseded stream cannot replace the newer stream's message, restart its own live
+state, or clear the newer live flag. The last-stream marker survives stop and
+completion so delayed writes can still be rejected. An older turn writing a
+different assistant document may still finish its own answer; it only loses the
+right to clear the newer turn's live state.
 
-The terminal message snapshot, analytics event, stream finalization marker, and
-live-state clearing commit in one mutation. Replaying that mutation does not emit
-another usage event. Delayed partial writes are rejected after finalization.
-Stopping still marks Redis stopped and immediately clears live state; the owning
-generation can subsequently save its partial terminal result.
+## Stopping
 
-Partial snapshots are saved at most about once per second while parts change, with
-an immediate final flush. The sender keeps its direct SSE path. Passive clients,
-resumption, the query cache, and the completed-message hydration guard remain intact.
+Stop calls the `streams.requestStop` mutation; `DELETE /chat` does the same for HTTP
+callers. It sets `stopRequestedAt` and leaves live state set until the turn
+finalizes. The writer sees the flag on its next delta write, or through a 750 ms
+poll while no deltas are flowing (time to first token, long tool calls), and aborts
+generation. The action then saves its partial answer through normal finalization.
+A Stop pressed while the POST is still in flight is queued on the client and sent
+once the stream ID arrives.
 
-Partial stream saves update only the message, leaving the thread document unchanged.
-Admission and finalization still update thread recency, and stream start/stop still
-publish live state. This prevents each partial save from invalidating thread details,
-sidebar pagination, and search results through the thread's `updatedAt` field.
+`forceFinalizeStoppedStream` runs 5 s after Stop. While the scheduled job is pending
+or in progress, or not yet recorded, it re-checks every 3 s for up to 20 s after the
+stop, so the action's own finalization wins. After that it recovers the stream.
 
-Message history and composer hydration use ordinary Convex subscriptions, so their
-`skip` guards immediately release them. The general cache retains idle subscriptions
-for five minutes and remains useful for other queries. The sending client skips
-history during its direct stream and resubscribes after completion or error;
-passive viewers keep receiving saved snapshots. Command-palette search subscribes
-only while open and releases immediately when closed.
+## Crash recovery
 
-The direct-send lifetime is tracked separately from pending admission: the data
-processor clears pending admission when stream metadata attaches, before generation
-finishes. That transition (including adopting a newly created thread ID) must not
-reactivate the sender's history subscription.
+`checkStreamHealth` runs every 30 s while a stream is unfinalized. It recovers the
+stream when the scheduled job has failed, been cancelled, or finished without
+finalizing, or once 11 minutes have passed (past Convex's 10-minute action limit).
+
+Recovery unlocks first: one small mutation sets `finalizedAt` and clears live state,
+so a failed rebuild can never leave a thread live. If the assistant message is still
+empty, `rebuildRecoveredMessage` rebuilds it from the deltas 48 rows at a time,
+chaining pages, and deletes the deltas after the last page. Keep this split; a
+single rebuild mutation can exceed read limits and stall the watchdog.
+
+- Tool calls without a result are saved as failed calls, so the next turn never
+  sends the provider a tool call without its result.
+- Model name and provider come from the stream's start chunk.
+- A turn that produced nothing and was not stopped gets an "interrupted" error part.
+- A retry or edit that takes the message over ends the rebuild.
+
+## Subscriptions
+
+`messages` changes only at admission and finalization, so every tab keeps its
+message-history subscription for the whole turn, and thread details, sidebar
+pagination, and search are not invalidated mid-stream. Message history and composer
+hydration use ordinary Convex subscriptions, so their `skip` guards release them
+immediately. The general cache retains idle subscriptions for five minutes and
+remains useful for other queries. Command-palette search subscribes only while open
+and releases immediately when closed.
 
 Usage has three consumers: the header quick view and the billing/profile settings
 pages. The header uses the same controlled open state for its desktop popover and
@@ -80,16 +139,17 @@ committed history is still checked, including any attachments absent from prefli
 ## Expected function executions
 
 For a normal successful turn in an existing thread with no enabled tools or special
-attachments, the fixed path is nine executions: HTTP, readiness, model reservation,
-message insertion, committed-context query, stream registration, live-start mutation,
-terminal mutation, and credit settlement. Partial saves, title generation, fallback,
-tool accounting, reactive query reruns, and background work add to this count.
+attachments, the fixed path is the HTTP action, readiness, model reservation,
+message insertion, stream registration, live-start mutation, turn scheduling, the
+generation action, its initial stop check, its readiness and committed-context
+queries, the terminal mutation, and credit settlement.
 
-During a sender-only turn with search closed, a partial persistence tick should
-now cause only the message mutation. A subscribed passive viewer also requires a
-message-query rerun. Lifecycle transitions, title updates, and credit changes still
-invalidate their relevant subscriptions. This is not a fixed total for the whole
-browser session; other open tabs and retained queries also affect executions.
+Each turn also adds delta writes (two lifecycle rows plus about one per 80 ms of
+output), a health check every 30 s, and delta cleanup. Each delta write reruns
+`getStreamDeltas` once per subscribed tab. Title generation, fallback, tool
+accounting, quiet-period stop polls, reactive query reruns, and background work add
+to this count. This is not a fixed total for the whole browser session; other open
+tabs and retained queries also affect executions.
 
 For P cached PDFs in one batch, admission adds P R2 component metadata queries plus
 one batch query, instead of three executions per PDF. Each cache miss adds the four
@@ -97,5 +157,6 @@ executions of Node validation and persistence. Cold admission is consequently mo
 expensive than warm admission; that extra independent check preserves correctness.
 
 Tests exercise the database functions through convex-test for stale ownership,
-replayed completion, deletion during setup, edited history, and cached PDF decisions.
-These are deterministic regression tests, not production concurrency or cost measurements.
+replayed completion, deletion during setup, edited history, cached PDF decisions,
+stopping, and paged crash recovery. These are deterministic regression tests, not
+production concurrency or cost measurements.

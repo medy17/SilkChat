@@ -1,5 +1,4 @@
 import { settleChatSubmission } from "@/lib/chat-submission"
-import { createChatTransportFetch } from "@/lib/chat-transport-fetch"
 import type { UploadedFile } from "@/lib/chat-store"
 // @vitest-environment jsdom
 
@@ -154,13 +153,6 @@ describe("useChatActions", () => {
     it.each([undefined, "folder-1"])(
         "opens a committed first turn after stream setup fails (folder=%s)",
         async (folderId) => {
-            const transport = createChatTransportFetch(
-                async () =>
-                    new Response("Setup failed", {
-                        status: 400,
-                        headers: { "X-Silkchat-Accepted-Thread": "saved-thread" }
-                    })
-            )
             const { result } = renderHook(() =>
                 useChatActions({
                     threadId: undefined,
@@ -174,11 +166,12 @@ describe("useChatActions", () => {
                         setMessages: vi.fn(),
                         regenerate: vi.fn(),
                         sendMessage: async (_message, options) => {
-                            const response = await transport("https://example.com/chat", {
-                                method: "POST",
-                                body: JSON.stringify(options?.body)
+                            const submissionId = options?.body?.submissionId as string
+                            settleChatSubmission(submissionId, {
+                                accepted: true,
+                                threadId: "saved-thread",
+                                streamSetupFailed: true
                             })
-                            if (!response.ok) throw new Error("Setup failed")
                         }
                     }
                 })

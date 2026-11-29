@@ -218,7 +218,7 @@ const ChatContent = ({ threadId: routeThreadId, folderId, isActiveRoute = true }
         handleRetry(targetMessage)
     }, [handleRetry, messages, pendingBranchRetry, setPendingBranchRetry, status, threadId])
 
-    useChatDataProcessor({ messages, status, clientId: chat.clientId, folderId })
+    useChatDataProcessor({ messages, status, clientId: chat.clientId, folderId, routeThreadId })
 
     // The opening is display-only until the user replies. The first send carries
     // its authoritative id to the server, which persists it with the reply.

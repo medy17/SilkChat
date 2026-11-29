@@ -342,11 +342,11 @@ Character pricing lives in the Microsoft registry and is excluded from the audio
 
 ## Reasoning Control Rules
 
-Reasoning controls are applied in `convex/chat_http/post.route.ts`.
+Reasoning levels are resolved in `convex/chat_http/post.route.ts` and applied to the model call in `convex/chat_stream.ts`. OpenRouter options come from `buildOpenRouterProviderOptions` in `convex/chat_http/turn_helpers.ts`.
 
 OpenRouter: the app-level `off|low|medium|high` setting maps to OpenRouter's `reasoning.effort`.
 
-Ollama: the resolved level becomes the model's `think` value. `off` sends `false`, a named level the model offers is sent as-is, and on/off models get `true`. `think` is set on the model rather than per call, so `post.route.ts` rebuilds it through `withReasoningEffort` once the level is resolved.
+Ollama: the resolved level becomes the model's `think` value. `off` sends `false`, a named level the model offers is sent as-is, and on/off models get `true`. `think` is set on the model rather than per call, so `chat_stream.ts` rebuilds it through `withReasoningEffort` once the level is resolved.
 
 Custom models store their levels only for providers that honor them (OpenRouter and Ollama); see `honorsStoredReasoningLevels`.
 

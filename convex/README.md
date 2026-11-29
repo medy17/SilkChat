@@ -5,7 +5,7 @@ This folder contains the application backend.
 ## What Lives Here
 
 - auth integration for Convex JWT validation
-- chat HTTP streaming routes
+- chat HTTP routes and the scheduled generation action
 - built-in model registry
 - provider creation for OpenRouter chat routing
 - BYOK settings and OpenRouter-hosted chat routing
@@ -18,7 +18,9 @@ This folder contains the application backend.
 - `lib/models.ts`: built-in model list and provider adapter mapping
 - `lib/provider_factory.ts`: OpenRouter provider instance creation
 - `chat_http/get_model.ts`: resolves model IDs into SDK model instances
-- `chat_http/post.route.ts`: applies OpenRouter reasoning config and streams chat responses
+- `chat_http/post.route.ts`: admits a chat turn and schedules its generation
+- `chat_stream.ts`: runs the model and tools, applying OpenRouter reasoning config
+- `streams.ts`: live stream deltas, stopping, and crash recovery ([details](../docs/CHAT_TURN_LIFECYCLE.md))
 - `lib/models/fal`: fal-backed image model definitions
 
 ## Commands

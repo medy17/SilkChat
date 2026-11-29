@@ -135,7 +135,8 @@ Native chart and network rendering has no upstream usage charge. Calls still par
 - `convex/lib/tools/native_chart.ts`: Math Kit tool definitions and adapter
 - `convex/lib/tools/code_execution_node.ts`: sandbox execution and artifact export
 - `convex/chat_http/prompt.ts`: model-facing routing guidance
-- `convex/chat_http/post.route.ts`: tool budgeting, funding, and metering
+- `convex/chat_http/post.route.ts`: tool budget reservation
+- `convex/chat_stream.ts`: per-call tool funding and metering
 - `convex/chat_http/manual_stream_transform.ts`: durable math artifacts
 - `src/lib/native-chart.ts`: native chart schema and replay validation
 - `src/lib/native-network.ts`: native network schema and replay validation

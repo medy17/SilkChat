@@ -70,4 +70,11 @@ crons.weekly(
     internal.account_activity.queueInactiveAccountNotices
 )
 
+crons.interval(
+    "cleanup stale stream deltas",
+    { hours: 1 },
+    internal.streams.sweepStaleStreamDeltas,
+    {}
+)
+
 export default crons

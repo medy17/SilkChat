@@ -4,7 +4,6 @@ import { internal } from "../_generated/api"
 import type { Id } from "../_generated/dataModel"
 import { httpAction } from "../_generated/server"
 import { getUserIdentity } from "../lib/identity"
-import { getResumableStreamContext } from "../lib/resumable_stream_context"
 import type { Thread } from "../schema"
 
 export const chatDELETE = httpAction(async (ctx, req) => {
@@ -34,27 +33,9 @@ export const chatDELETE = httpAction(async (ctx, req) => {
         return new Response(null, { status: 204 })
     }
 
-    const streamContext = getResumableStreamContext()
-
-    if (streamContext) {
-        try {
-            await streamContext.requestStreamStop(chat.currentStreamId)
-        } catch (error) {
-            console.error("[cvx][chat][stop] Failed to flag stream as stopped", {
-                threadId,
-                streamId: chat.currentStreamId,
-                error
-            })
-        }
-    }
-
-    // Clear the live flag immediately so viewers settle without waiting for
-    // the generation's own finish path (which may already be dead).
-    await ctx.runMutation(internal.threads.updateThreadStreamingState, {
+    await ctx.runMutation(internal.streams.requestStopInternal, {
         threadId: threadId as Id<"threads">,
-        isLive: false,
-        expectedStreamId: chat.currentStreamId as Id<"streams">,
-        currentStreamId: undefined
+        userId: session.id
     })
 
     return new Response(null, { status: 204 })
