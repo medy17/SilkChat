@@ -1,3 +1,4 @@
+import { STREAM_DELTA_FLUSH_INTERVAL_MS } from "@/convex/lib/stream_delta_cadence"
 import type { ChatMessage, ChatMessageMetadata } from "@/lib/chat-store"
 import { ABILITIES, type AbilityId } from "@/lib/tool-abilities"
 import type { UIMessageChunk } from "ai"
@@ -509,11 +510,14 @@ export const findActiveSmoothPartIndex = (parts: ChatMessage["parts"]): number =
     return -1
 }
 
+// Each frame reveals a share of the backlog, so the reveal never runs dry
+// between batches. The window matches the server's flush interval; the share
+// is exponential in frame time so 60Hz and 120Hz displays pace the same.
 export const computeSmoothRevealLength = ({
     displayed,
     target,
     dtMs,
-    catchUpWindowMs = 85
+    catchUpWindowMs = STREAM_DELTA_FLUSH_INTERVAL_MS
 }: {
     displayed: number
     target: number
@@ -522,7 +526,7 @@ export const computeSmoothRevealLength = ({
 }): number => {
     if (displayed >= target) return target
     const backlog = target - displayed
-    const fraction = Math.min(1, Math.max(0.08, dtMs / catchUpWindowMs))
+    const fraction = 1 - Math.exp(-dtMs / catchUpWindowMs)
     const step = Math.max(1, Math.ceil(backlog * fraction))
     return Math.min(target, displayed + step)
 }

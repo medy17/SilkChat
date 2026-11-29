@@ -2,8 +2,8 @@ import type { UIMessageChunk } from "ai"
 import { internal } from "../_generated/api"
 import type { Id } from "../_generated/dataModel"
 import type { ActionCtx } from "../_generated/server"
+import { STREAM_DELTA_FLUSH_INTERVAL_MS } from "../lib/stream_delta_cadence"
 
-const DEFAULT_FLUSH_INTERVAL_MS = 80
 const DEFAULT_QUIET_STOP_CHECK_MS = 750
 // Small enough that a full live-query window (STREAM_DELTA_QUERY_WINDOW rows)
 // or recovery page stays well under Convex's per-transaction read limit.
@@ -171,7 +171,7 @@ export const createStreamDeltaWriter = ({
     streamId,
     threadId,
     onStop,
-    flushIntervalMs = DEFAULT_FLUSH_INTERVAL_MS,
+    flushIntervalMs = STREAM_DELTA_FLUSH_INTERVAL_MS,
     quietStopCheckMs = DEFAULT_QUIET_STOP_CHECK_MS,
     maxBatchBytes = MAX_DELTA_BATCH_BYTES
 }: {

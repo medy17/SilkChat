@@ -132,4 +132,11 @@ describe("stream-delta-reducer", () => {
         expect(revealed[0]).toEqual({ type: "reasoning", text: "Done thought", state: "done" })
         expect(revealed[1]).toEqual({ type: "text", text: "Streaming", state: "streaming" })
     })
+
+    it("reveals at the same pace on 60Hz and 120Hz displays", () => {
+        const oneFrame = computeSmoothRevealLength({ displayed: 0, target: 1_000, dtMs: 16 })
+        const half = computeSmoothRevealLength({ displayed: 0, target: 1_000, dtMs: 8 })
+        const twoFrames = computeSmoothRevealLength({ displayed: half, target: 1_000, dtMs: 8 })
+        expect(Math.abs(twoFrames - oneFrame)).toBeLessThanOrEqual(1)
+    })
 })

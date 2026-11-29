@@ -18,6 +18,18 @@ import { useEffect, useMemo, useRef, useState } from "react"
 // repeatedly, keeping total subscription bandwidth O(N) with a small constant.
 const CURSOR_ADVANCE_BATCH_THRESHOLD = 6
 
+// On initial refresh/late-join catch-up with a huge backlog, show it at once
+// instead of replaying an entire essay character by character. Kept well above
+// what one flush of a fast model carries (~400–800 chars at 250ms), so a new
+// part's first batch still animates.
+const LATE_JOIN_SNAP_CHARS = 1500
+
+// Where the reveal of a newly streaming part starts.
+const initialRevealLength = (targetLength: number) =>
+    targetLength > LATE_JOIN_SNAP_CHARS || (typeof document !== "undefined" && document.hidden)
+        ? targetLength
+        : 0
+
 type StreamDeltasResult = {
     liveMessage: ChatMessage | null
     assistantMessageId: string | undefined
@@ -166,7 +178,8 @@ export function useStreamDeltas({
     const isFinished = Boolean(effectiveStreamData?.finalizedAt !== undefined || rawState?.finished)
 
     // Smooth character reveal on the trailing actively streaming text/reasoning part
-    // so ~80-100ms delta batches render at a steady 60fps cadence across all tabs.
+    // so delta batches (one per flush interval) render at a steady per-frame cadence
+    // across all tabs.
     const smoothTargetIndex =
         rawState && !isFinished && !isStopped ? findActiveSmoothPartIndex(rawState.parts) : -1
     const smoothTargetPart = smoothTargetIndex >= 0 ? rawState?.parts[smoothTargetIndex] : undefined
@@ -210,20 +223,21 @@ export function useStreamDeltas({
             return
         }
 
-        const currentDisplayed =
-            smoothRef.current.streamKey === activeStreamKey &&
-            smoothRef.current.partIndex === smoothTargetIndex
-                ? smoothRef.current.displayed
-                : 0
+        const isNewPart =
+            smoothRef.current.streamKey !== activeStreamKey ||
+            smoothRef.current.partIndex !== smoothTargetIndex
+        const currentDisplayed = isNewPart
+            ? initialRevealLength(smoothTargetLength)
+            : smoothRef.current.displayed
 
-        // On initial refresh/late-join catch-up with a huge backlog (>400 chars),
-        // snap immediately instead of replaying an entire essay character by character.
-        if (currentDisplayed === 0 && smoothTargetLength > 400) {
-            setSmoothState({
-                streamKey: activeStreamKey,
-                partIndex: smoothTargetIndex,
-                displayed: smoothTargetLength
-            })
+        if (currentDisplayed >= smoothTargetLength) {
+            if (isNewPart || smoothRef.current.displayed !== currentDisplayed) {
+                setSmoothState({
+                    streamKey: activeStreamKey,
+                    partIndex: smoothTargetIndex,
+                    displayed: currentDisplayed
+                })
+            }
             return
         }
 
@@ -261,17 +275,19 @@ export function useStreamDeltas({
         if (!hasVisible) return null
 
         const base = accumulatorToChatMessage(rawState)
-        if (
-            smoothTargetIndex >= 0 &&
-            !isFinished &&
-            !isStopped &&
-            smoothState.streamKey === activeStreamKey &&
-            smoothState.partIndex === smoothTargetIndex &&
-            smoothState.displayed < smoothTargetLength
-        ) {
+        if (smoothTargetIndex < 0 || isFinished || isStopped) return base
+
+        // A part the reveal effect hasn't picked up yet renders at its starting
+        // point, not in full. Effects run after paint, so otherwise the first
+        // batch of every new part flashes in whole, vanishes, then types out.
+        const displayed =
+            smoothState.streamKey === activeStreamKey && smoothState.partIndex === smoothTargetIndex
+                ? smoothState.displayed
+                : initialRevealLength(smoothTargetLength)
+        if (displayed < smoothTargetLength) {
             return {
                 ...base,
-                parts: applySmoothPartReveal(base.parts, smoothTargetIndex, smoothState.displayed)
+                parts: applySmoothPartReveal(base.parts, smoothTargetIndex, displayed)
             }
         }
         return base
