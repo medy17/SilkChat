@@ -6,7 +6,7 @@ import {
 } from "@/convex/lib/supermemory_api"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-const memoryEntry = (id: string, isForgotten = false) => ({
+const memoryRecord = (id: string, isForgotten = false) => ({
     id,
     memory: `Memory ${id}`,
     version: 1,
@@ -14,9 +14,10 @@ const memoryEntry = (id: string, isForgotten = false) => ({
     isForgotten,
     isStatic: true,
     isInference: false,
-    createdAt: "2026-08-16T00:00:00.000Z",
-    updatedAt: "2026-08-16T00:00:00.000Z",
-    sourceCount: 1
+    system: {
+        createdAt: "2026-08-16T00:00:00.000Z",
+        updatedAt: "2026-08-17T00:00:00.000Z"
+    }
 })
 
 describe("hosted Supermemory API", () => {
@@ -57,14 +58,18 @@ describe("hosted Supermemory API", () => {
             .fn()
             .mockResolvedValueOnce(
                 Response.json({
-                    memoryEntries: [memoryEntry("one"), memoryEntry("forgotten", true)],
-                    pagination: { currentPage: 1, limit: 50, totalItems: 3, totalPages: 2 }
+                    documents: [],
+                    chunks: [],
+                    memories: [memoryRecord("one"), memoryRecord("forgotten", true)],
+                    pagination: { currentPage: 1, limit: 100, totalItems: 3, totalPages: 2 }
                 })
             )
             .mockResolvedValueOnce(
                 Response.json({
-                    memoryEntries: [memoryEntry("two")],
-                    pagination: { currentPage: 2, limit: 50, totalItems: 3, totalPages: 2 }
+                    documents: [],
+                    chunks: [],
+                    memories: [memoryRecord("two")],
+                    pagination: { currentPage: 2, limit: 100, totalItems: 3, totalPages: 2 }
                 })
             )
         vi.stubGlobal("fetch", fetchMock)
@@ -72,8 +77,24 @@ describe("hosted Supermemory API", () => {
         const result = await listAllSupermemoryMemories("user-1")
 
         expect(result.map((memory) => memory.id)).toEqual(["one", "two"])
+        expect(result[0].updatedAt).toBe("2026-08-17T00:00:00.000Z")
         expect(fetchMock).toHaveBeenCalledTimes(2)
-        expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toMatchObject({ page: 2 })
+        expect(new URL(fetchMock.mock.calls[1][0]).searchParams.get("page")).toBe("2")
+    })
+
+    it("stops exporting at an empty namespace", async () => {
+        const fetchMock = vi.fn().mockResolvedValue(
+            Response.json({
+                documents: [],
+                chunks: [],
+                memories: [],
+                pagination: { currentPage: 1, limit: 100, totalItems: 0, totalPages: 0 }
+            })
+        )
+        vi.stubGlobal("fetch", fetchMock)
+
+        await expect(listAllSupermemoryMemories("user-1")).resolves.toEqual([])
+        expect(fetchMock).toHaveBeenCalledOnce()
     })
 
     it("treats an already-deleted account container as successfully removed", async () => {

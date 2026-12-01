@@ -31,7 +31,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { api } from "@/convex/_generated/api"
 import type { SupermemoryMemoryEntry } from "@/convex/lib/supermemory_api"
 import { useSession } from "@/hooks/auth-hooks"
-import { filterCurrentMemories, prependMemories, removeMemory, replaceMemory } from "@/lib/memory"
+import { filterCurrentMemories, removeMemory } from "@/lib/memory"
 import { cn } from "@/lib/utils"
 import { createFileRoute } from "@tanstack/react-router"
 import { useAction, useQuery } from "convex/react"
@@ -137,31 +137,15 @@ function MemorySettingsPage() {
 
         setSaving(true)
         try {
+            // Supermemory processes saved text into memories asynchronously, so a new or
+            // edited memory shows up on a later load rather than in this one.
             if (editingMemory) {
-                const updated = await updateMemory({ memoryId: editingMemory.id, content })
-                await settleAfterMutation((current) =>
-                    replaceMemory(current, editingMemory.id, {
-                        id: updated?.id ?? editingMemory.id,
-                        memory: content
-                    })
-                )
-                toast.success("Memory updated")
+                await updateMemory({ memoryId: editingMemory.id, content })
+                await settleAfterMutation((current) => removeMemory(current, editingMemory.id))
+                toast.success("Memory updated. It'll show up here in a moment.")
             } else {
-                const created = await createMemory({ content })
-                if (page === 1) {
-                    await settleAfterMutation((current) =>
-                        prependMemories(
-                            current,
-                            (created?.memories ?? []).map((entry) => ({
-                                id: entry.id,
-                                memory: content
-                            }))
-                        )
-                    )
-                } else {
-                    setPage(1)
-                }
-                toast.success("Memory added")
+                await createMemory({ content })
+                toast.success("Memory added. It'll show up here in a moment.")
             }
             setDialogOpen(false)
         } catch (error) {

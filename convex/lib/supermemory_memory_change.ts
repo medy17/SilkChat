@@ -1,4 +1,8 @@
-import { type SupermemoryMutationResponse, supermemoryRequest } from "./supermemory_api"
+import {
+    addSupermemoryNote,
+    forgetSupermemoryMemory,
+    replaceSupermemoryMemory
+} from "./supermemory_api"
 
 export type PreparedMemoryChange = {
     success?: boolean
@@ -23,57 +27,37 @@ export const applyPreparedMemoryChange = async ({
 }): Promise<{ operation: "add" | "update" | "forget"; memoryId?: string }> => {
     if (!change.operation) throw new Error("The memory operation is missing.")
 
+    const metadata =
+        change.metadata && Object.keys(change.metadata).length > 0 ? change.metadata : undefined
+
+    // Supermemory extracts memories from saved documents asynchronously, so an add or an
+    // update has no memory id to report yet.
     if (change.operation === "add") {
         if (!change.content?.trim()) throw new Error("The proposed memory is empty.")
-        const response = await supermemoryRequest<{
-            memories: Array<{ id: string; memory: string }>
-        }>(apiKey, "/v4/memories", {
-            body: {
-                containerTag,
-                memories: [
-                    {
-                        content: change.content.trim(),
-                        isStatic: true,
-                        ...(change.metadata && Object.keys(change.metadata).length > 0
-                            ? { metadata: change.metadata }
-                            : {})
-                    }
-                ]
-            }
+        await addSupermemoryNote({
+            apiKey,
+            containerTag,
+            content: change.content.trim(),
+            metadata
         })
-        return { operation: change.operation, memoryId: response.memories[0]?.id }
+        return { operation: change.operation }
     }
 
     if (change.operation === "update") {
         if (!change.memoryId || !change.newContent?.trim()) {
             throw new Error("The proposed memory update is incomplete.")
         }
-        const response = await supermemoryRequest<SupermemoryMutationResponse>(
+        await replaceSupermemoryMemory({
             apiKey,
-            "/v4/memories",
-            {
-                method: "PATCH",
-                body: {
-                    containerTag,
-                    id: change.memoryId,
-                    newContent: change.newContent.trim(),
-                    ...(change.metadata && Object.keys(change.metadata).length > 0
-                        ? { metadata: change.metadata }
-                        : {})
-                }
-            }
-        )
-        return { operation: change.operation, memoryId: response.id }
+            containerTag,
+            memoryId: change.memoryId,
+            content: change.newContent.trim(),
+            metadata
+        })
+        return { operation: change.operation }
     }
 
     if (!change.memoryId) throw new Error("The memory to forget is missing.")
-    const response = await supermemoryRequest<SupermemoryMutationResponse>(apiKey, "/v4/memories", {
-        method: "DELETE",
-        body: {
-            containerTag,
-            id: change.memoryId,
-            ...(change.reason?.trim() ? { reason: change.reason.trim() } : {})
-        }
-    })
-    return { operation: change.operation, memoryId: response.id }
+    await forgetSupermemoryMemory({ apiKey, containerTag, memoryId: change.memoryId })
+    return { operation: change.operation, memoryId: change.memoryId }
 }

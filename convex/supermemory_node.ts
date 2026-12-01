@@ -8,10 +8,14 @@ import { action, internalAction } from "./_generated/server"
 import { assertAccountNotDeletingForAction } from "./lib/account_deletion_gate"
 import { getUserIdentity } from "./lib/identity"
 import {
-    type SupermemoryMemoryListResponse,
+    addSupermemoryNote,
+    forgetSupermemoryMemory,
     getSupermemoryApiKey,
     getSupermemoryContainerTag,
     getSupermemoryConversationCustomId,
+    listSupermemoryMemoryPage,
+    replaceSupermemoryMemory,
+    supermemoryNamespacePath,
     supermemoryRequest
 } from "./lib/supermemory_api"
 import {
@@ -34,16 +38,21 @@ export const ingestConversationTurn = internalAction({
         if (!apiKey || !normalizedContent) return
 
         try {
-            await supermemoryRequest<{ id: string; status: string }>(apiKey, "/v3/documents", {
-                body: {
-                    content: normalizedContent,
-                    containerTag: await getSupermemoryContainerTag(userId),
-                    customId: await getSupermemoryConversationCustomId(userId, String(threadId)),
-                    metadata: { type: "conversation", source: "silkchat" },
-                    entityContext: CONVERSATION_ENTITY_CONTEXT,
-                    dreaming: "dynamic"
+            const containerTag = await getSupermemoryContainerTag(userId)
+            // Reusing the per-thread id appends each turn to that conversation's document.
+            await supermemoryRequest<{ id: string; status: string }>(
+                apiKey,
+                supermemoryNamespacePath(containerTag, "/document"),
+                {
+                    body: {
+                        content: normalizedContent,
+                        id: await getSupermemoryConversationCustomId(userId, String(threadId)),
+                        metadata: { type: "conversation", source: "silkchat" },
+                        supportingContext: CONVERSATION_ENTITY_CONTEXT,
+                        dreaming: "dynamic"
+                    }
                 }
-            })
+            )
         } catch (error) {
             console.error("[cvx][chat][memory] Failed to ingest conversation turn:", error)
         }
@@ -169,19 +178,12 @@ export const listMemories = action({
         const { apiKey, containerTag } = await getHostedMemoryIdentity(ctx)
         const safePage = Math.max(1, Math.floor(page))
         const safeLimit = Math.max(1, Math.min(50, Math.floor(limit)))
-        return await supermemoryRequest<SupermemoryMemoryListResponse>(
+        return await listSupermemoryMemoryPage({
             apiKey,
-            "/v4/memories/list",
-            {
-                body: {
-                    containerTags: [containerTag],
-                    page: safePage,
-                    limit: safeLimit,
-                    order: "desc",
-                    sort: "updatedAt"
-                }
-            }
-        )
+            containerTag,
+            page: safePage,
+            limit: safeLimit
+        })
     }
 })
 
@@ -194,16 +196,8 @@ export const createMemory = action({
             throw new ConvexError("Memory content must be 10,000 characters or fewer.")
         }
         const { apiKey, containerTag } = await getHostedMemoryIdentity(ctx)
-        return await supermemoryRequest<{ memories: Array<{ id: string; memory: string }> }>(
-            apiKey,
-            "/v4/memories",
-            {
-                body: {
-                    containerTag,
-                    memories: [{ content: normalizedContent, isStatic: true }]
-                }
-            }
-        )
+        await addSupermemoryNote({ apiKey, containerTag, content: normalizedContent })
+        return { saved: true }
     }
 })
 
@@ -218,9 +212,11 @@ export const updateMemory = action({
             throw new ConvexError("Memory content must be 10,000 characters or fewer.")
         }
         const { apiKey, containerTag } = await getHostedMemoryIdentity(ctx)
-        return await supermemoryRequest<{ id: string; memory: string }>(apiKey, "/v4/memories", {
-            method: "PATCH",
-            body: { id: memoryId, containerTag, newContent: normalizedContent }
+        return await replaceSupermemoryMemory({
+            apiKey,
+            containerTag,
+            memoryId,
+            content: normalizedContent
         })
     }
 })
@@ -230,14 +226,7 @@ export const forgetMemory = action({
     handler: async (ctx, { memoryId }) => {
         if (!memoryId.trim()) throw new ConvexError("Memory ID is required.")
         const { apiKey, containerTag } = await getHostedMemoryIdentity(ctx)
-        return await supermemoryRequest<{ id: string; forgotten: boolean }>(
-            apiKey,
-            "/v4/memories",
-            {
-                method: "DELETE",
-                body: { id: memoryId, containerTag, reason: "Removed by the user in SilkChat." }
-            }
-        )
+        return await forgetSupermemoryMemory({ apiKey, containerTag, memoryId })
     }
 })
 

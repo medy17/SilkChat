@@ -3,8 +3,10 @@ import { z } from "zod"
 import {
     type SupermemoryMemorySearchResponse,
     type SupermemoryProfileResponse,
+    getProfileEntryText,
     getSupermemoryApiKey,
     getSupermemoryContainerTag,
+    supermemoryNamespacePath,
     supermemoryRequest
 } from "../supermemory_api"
 import type { ToolAdapter } from "../toolkit"
@@ -116,13 +118,15 @@ export const SupermemoryAdapter: ToolAdapter = async ({ enabledTools, userSettin
 
                     const response = await supermemoryRequest<SupermemoryProfileResponse>(
                         apiKey,
-                        "/v4/profile",
-                        {
-                            body: { containerTag: await containerTagPromise }
-                        }
+                        supermemoryNamespacePath(await containerTagPromise, "/profile"),
+                        { body: {} }
                     )
-                    const stableFacts = response.profile.static ?? []
-                    const recentContext = response.profile.dynamic ?? []
+                    const stableFacts = (response.profile.static ?? [])
+                        .map(getProfileEntryText)
+                        .filter(Boolean)
+                    const recentContext = (response.profile.dynamic ?? [])
+                        .map(getProfileEntryText)
+                        .filter(Boolean)
 
                     return {
                         success: true,
@@ -204,15 +208,14 @@ export const SupermemoryAdapter: ToolAdapter = async ({ enabledTools, userSettin
 
                     const response = await supermemoryRequest<SupermemoryMemorySearchResponse>(
                         apiKey,
-                        "/v4/search",
+                        supermemoryNamespacePath(await containerTagPromise, "/search"),
                         {
                             body: {
-                                q: query,
+                                query,
                                 limit,
                                 threshold: 0.5,
-                                containerTag: await containerTagPromise,
                                 searchMode: "memories",
-                                include: { relatedMemories: true }
+                                include: { related: true }
                             }
                         }
                     )
@@ -224,10 +227,16 @@ export const SupermemoryAdapter: ToolAdapter = async ({ enabledTools, userSettin
                             score: result.similarity,
                             metadata: result.metadata,
                             memoryId: result.id,
-                            updatedAt: result.updatedAt,
+                            updatedAt: result.updatedAt ?? result.system?.updatedAt,
                             relatedMemories: [
-                                ...(result.context?.parents ?? []),
-                                ...(result.context?.children ?? [])
+                                ...(result.included?.related?.parents ?? []).map((related) => ({
+                                    ...related,
+                                    relation: "earlier version"
+                                })),
+                                ...(result.included?.related?.children ?? []).map((related) => ({
+                                    ...related,
+                                    relation: "newer version"
+                                }))
                             ]
                                 .filter((related) => Boolean(related.memory))
                                 .map((related) => ({

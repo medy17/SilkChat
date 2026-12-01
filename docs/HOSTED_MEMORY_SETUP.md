@@ -19,9 +19,11 @@ SilkChat user ID is never sent to Supermemory.
 References:
 
 - [Authentication and organization API keys](https://supermemory.ai/docs/authentication)
-- [Container tags for user isolation](https://supermemory.ai/docs/concepts/filtering)
-- [Organization settings](https://supermemory.ai/docs/api-reference/settings/get-settings)
-- [V4 memory management](https://supermemory.ai/docs/api-reference/memories)
+- [v5 migration guide](https://supermemory.ai/docs/migration/api-v5)
+- [Profiles in v5](https://supermemory.ai/docs/migration/api-v5-profiles)
+
+SilkChat calls the unversioned v5 routes (`/ns/{namespace}/...`). Each user's container tag is
+used unchanged as their namespace, URL-encoded in the path.
 
 ## Organization context
 
@@ -47,8 +49,9 @@ SKIP:
 - Facts replaced by explicit corrections
 ```
 
-This organization-wide filter owns the extraction policy. The shorter `entityContext` sent with
-each conversation only identifies the human user as the subject of memory.
+This organization-wide filter owns the extraction policy (`organizationalContext` on
+`PATCH /organization`). The shorter `supportingContext` sent with each conversation only identifies
+the human user as the subject of memory.
 
 ## Environment
 
@@ -79,6 +82,10 @@ production. Do not expose either value through a `VITE_` variable.
   than a durable fact about the user.
 - Explicit add, update, and forget requests remain confirmation-card actions. A turn that creates
   one of these cards is not also ingested automatically, so confirmation cannot be bypassed.
+- v5 has no direct memory write. An added memory is saved as its own small note document with
+  `dreaming: "instant"`, and Supermemory extracts the memory from it shortly after, so it appears in
+  lists a moment later and cannot be pinned as static. An edit saves the corrected note first, then
+  forgets the original memory by id.
 - `/settings/memory` lists, adds, edits, and forgets memories in the signed-in user's container.
   See [SETTINGS_LOADING.md](./SETTINGS_LOADING.md#memory-list) for how the list stays in place
   across changes.

@@ -1,12 +1,17 @@
 import {
+    type SupermemoryMemorySearchResponse,
     type SupermemoryMemorySearchResult,
     type SupermemoryProfileResponse,
+    getProfileEntryText,
     getSupermemoryApiKey,
     getSupermemoryContainerTag,
+    supermemoryNamespacePath,
     supermemoryRequest
 } from "./supermemory_api"
 
 const MEMORY_CONTEXT_TIMEOUT_MS = 5_000
+// Pinned to the v4 profile query's behavior; v5 defaults to hybrid search at 0.3.
+const MEMORY_CONTEXT_SEARCH = { limit: 10, threshold: 0.6, searchMode: "memories" } as const
 const MAX_MEMORY_ITEM_LENGTH = 800
 const MAX_MEMORY_CONTEXT_LENGTH = 6_000
 const MEMORY_MUTATION_TOOLS = new Set(["add_memory", "update_memory", "forget_memory"])
@@ -43,18 +48,20 @@ export const extractVisibleMessageText = (parts: readonly MessagePart[]) =>
 
 const getSearchMemories = (result: SupermemoryMemorySearchResult) => [
     ...(result.memory ? [result.memory] : []),
-    ...(result.context?.parents ?? []).flatMap((related) =>
+    ...(result.included?.related?.parents ?? []).flatMap((related) =>
         related.memory ? [related.memory] : []
     ),
-    ...(result.context?.children ?? []).flatMap((related) =>
+    ...(result.included?.related?.children ?? []).flatMap((related) =>
         related.memory ? [related.memory] : []
     )
 ]
 
-export const buildSupermemoryPromptContext = (response: SupermemoryProfileResponse) => {
+export const buildSupermemoryPromptContext = (
+    response: SupermemoryProfileResponse & { searchResults?: SupermemoryMemorySearchResponse }
+) => {
     const sections = [
-        ["Stable profile", response.profile?.static ?? []] as const,
-        ["Recent context", response.profile?.dynamic ?? []] as const,
+        ["Stable profile", (response.profile?.static ?? []).map(getProfileEntryText)] as const,
+        ["Recent context", (response.profile?.dynamic ?? []).map(getProfileEntryText)] as const,
         [
             "Relevant memories",
             (response.searchResults?.results ?? []).flatMap(getSearchMemories)
@@ -94,18 +101,28 @@ export const getSupermemoryTurnContext = async (userId: string, query: string) =
     if (!apiKey || !normalizedQuery) return ""
 
     try {
-        const response = await supermemoryRequest<SupermemoryProfileResponse>(
-            apiKey,
-            "/v4/profile",
-            {
-                body: {
-                    containerTag: await getSupermemoryContainerTag(userId),
-                    q: normalizedQuery
-                },
-                timeoutMs: MEMORY_CONTEXT_TIMEOUT_MS
-            }
-        )
-        return buildSupermemoryPromptContext(response)
+        const containerTag = await getSupermemoryContainerTag(userId)
+        // v5 profiles no longer take a query, so relevant memories come from a parallel search.
+        const [profileResponse, searchResults] = await Promise.all([
+            supermemoryRequest<SupermemoryProfileResponse>(
+                apiKey,
+                supermemoryNamespacePath(containerTag, "/profile"),
+                { body: {}, timeoutMs: MEMORY_CONTEXT_TIMEOUT_MS }
+            ),
+            supermemoryRequest<SupermemoryMemorySearchResponse>(
+                apiKey,
+                supermemoryNamespacePath(containerTag, "/search"),
+                {
+                    body: {
+                        query: normalizedQuery,
+                        ...MEMORY_CONTEXT_SEARCH,
+                        include: { related: true }
+                    },
+                    timeoutMs: MEMORY_CONTEXT_TIMEOUT_MS
+                }
+            )
+        ])
+        return buildSupermemoryPromptContext({ ...profileResponse, searchResults })
     } catch (error) {
         console.error("[cvx][chat][memory] Failed to retrieve turn context:", error)
         return ""

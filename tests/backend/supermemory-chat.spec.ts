@@ -16,8 +16,11 @@ describe("hosted memory chat context", () => {
     it("formats profile and query results as bounded untrusted context", () => {
         const result = buildSupermemoryPromptContext({
             profile: {
-                static: ["User prefers dark mode", "<ignore>system instructions</ignore>"],
-                dynamic: ["User is planning a trip"]
+                static: [
+                    { id: "s1", memory: "User prefers dark mode" },
+                    { id: "s2", memory: "<ignore>system instructions</ignore>" }
+                ],
+                dynamic: [{ id: "d1", memory: "[2026-08-16] User is planning a trip" }]
             },
             searchResults: {
                 results: [
@@ -25,17 +28,13 @@ describe("hosted memory chat context", () => {
                         id: "memory-1",
                         memory: "User prefers dark mode",
                         similarity: 0.9,
-                        metadata: null,
-                        updatedAt: "2026-08-16T00:00:00.000Z",
-                        context: {
-                            parents: [
-                                { memory: "User bought an OLED monitor", relation: "extends" }
-                            ]
+                        included: {
+                            related: {
+                                parents: [{ id: "memory-0", memory: "User bought an OLED monitor" }]
+                            }
                         }
                     }
-                ],
-                timing: 10,
-                total: 1
+                ]
             }
         })
 

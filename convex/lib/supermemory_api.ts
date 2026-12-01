@@ -98,42 +98,49 @@ export const supermemoryRequest = async <T>(
     return (await response.json()) as T
 }
 
-export type SupermemoryMemorySearchResult = {
-    id: string
-    memory?: string
-    similarity: number
-    metadata: Record<string, unknown> | null
-    updatedAt: string
-    context?: {
-        parents?: SupermemoryRelatedMemory[]
-        children?: SupermemoryRelatedMemory[]
-    }
-}
+// Supermemory's v5 routes scope every request to one namespace in the path. Existing
+// container tags resolve unchanged as namespaces.
+export const supermemoryNamespacePath = (namespace: string, path = "") =>
+    `/ns/${encodeURIComponent(namespace)}${path}`
+
+export const createSupermemoryNoteId = () => `${getContainerPrefix()}:note:${crypto.randomUUID()}`
 
 export type SupermemoryRelatedMemory = {
     id?: string
     memory?: string
-    relation?: string
+}
+
+export type SupermemoryMemorySearchResult = {
+    id: string
+    memory?: string
+    similarity?: number
+    metadata?: Record<string, unknown> | null
+    updatedAt?: string
+    system?: { createdAt?: string; updatedAt?: string }
+    included?: {
+        related?: {
+            parents?: SupermemoryRelatedMemory[]
+            children?: SupermemoryRelatedMemory[]
+            siblings?: SupermemoryRelatedMemory[]
+        }
+    }
 }
 
 export type SupermemoryMemorySearchResponse = {
     results: SupermemoryMemorySearchResult[]
-    timing: number
-    total: number
 }
+
+export type SupermemoryProfileEntry = string | { id?: string; memory?: string }
 
 export type SupermemoryProfileResponse = {
     profile: {
-        static: string[]
-        dynamic: string[]
+        static?: SupermemoryProfileEntry[]
+        dynamic?: SupermemoryProfileEntry[]
     }
-    searchResults?: SupermemoryMemorySearchResponse
 }
 
-export type SupermemoryMutationResponse = {
-    id?: string
-    status?: string
-}
+export const getProfileEntryText = (entry: SupermemoryProfileEntry) =>
+    typeof entry === "string" ? entry : (entry.memory ?? "")
 
 export type SupermemoryMemoryEntry = {
     id: string
@@ -145,11 +152,6 @@ export type SupermemoryMemoryEntry = {
     isInference: boolean
     createdAt: string
     updatedAt: string
-    sourceCount: number
-    parentMemoryId?: string | null
-    rootMemoryId?: string | null
-    forgetAfter?: string | null
-    forgetReason?: string | null
     metadata?: Record<string, unknown> | null
 }
 
@@ -163,6 +165,135 @@ export type SupermemoryMemoryListResponse = {
     }
 }
 
+type SupermemoryV5MemoryRecord = Partial<Omit<SupermemoryMemoryEntry, "id" | "memory">> & {
+    id: string
+    memory?: string
+    system?: { createdAt?: string; updatedAt?: string }
+}
+
+type SupermemoryV5MemoryListResponse = {
+    memories?: SupermemoryV5MemoryRecord[]
+    pagination?: Partial<SupermemoryMemoryListResponse["pagination"]>
+}
+
+const normalizeMemoryEntry = (record: SupermemoryV5MemoryRecord): SupermemoryMemoryEntry => {
+    const createdAt = record.createdAt ?? record.system?.createdAt ?? ""
+    return {
+        id: record.id,
+        memory: record.memory ?? "",
+        version: record.version ?? 1,
+        isLatest: record.isLatest ?? true,
+        isForgotten: record.isForgotten ?? false,
+        isStatic: record.isStatic ?? false,
+        isInference: record.isInference ?? false,
+        createdAt,
+        updatedAt: record.updatedAt ?? record.system?.updatedAt ?? createdAt,
+        metadata: record.metadata ?? null
+    }
+}
+
+// v5 lists already hide forgotten and superseded memories. The response is normalized to
+// the entry shape the settings page and account export were built on.
+export const listSupermemoryMemoryPage = async ({
+    apiKey,
+    containerTag,
+    page,
+    limit
+}: {
+    apiKey: string
+    containerTag: string
+    page: number
+    limit: number
+}): Promise<SupermemoryMemoryListResponse> => {
+    const query = new URLSearchParams({
+        page: String(page),
+        limit: String(limit),
+        sort: "updatedAt",
+        order: "desc"
+    })
+    const result = await supermemoryRequest<SupermemoryV5MemoryListResponse>(
+        apiKey,
+        supermemoryNamespacePath(containerTag, `/list/memories?${query}`),
+        { body: {} }
+    )
+    return {
+        memoryEntries: (result.memories ?? []).map(normalizeMemoryEntry),
+        pagination: {
+            currentPage: result.pagination?.currentPage ?? page,
+            limit: result.pagination?.limit ?? limit,
+            totalItems: result.pagination?.totalItems ?? 0,
+            totalPages: result.pagination?.totalPages ?? 0
+        }
+    }
+}
+
+type SupermemoryNoteMetadata = Record<string, string | number | boolean | string[]>
+
+// v5 has no direct memory write: memories are extracted from source documents. A memory
+// the user saves becomes its own small document, processed immediately.
+export const addSupermemoryNote = async ({
+    apiKey,
+    containerTag,
+    content,
+    metadata
+}: {
+    apiKey: string
+    containerTag: string
+    content: string
+    metadata?: SupermemoryNoteMetadata
+}) =>
+    await supermemoryRequest<{ id: string; status: string }>(
+        apiKey,
+        supermemoryNamespacePath(containerTag, "/document"),
+        {
+            body: {
+                content,
+                id: createSupermemoryNoteId(),
+                metadata: { ...metadata, type: "note", source: "silkchat" },
+                dreaming: "instant"
+            }
+        }
+    )
+
+export const forgetSupermemoryMemory = async ({
+    apiKey,
+    containerTag,
+    memoryId
+}: {
+    apiKey: string
+    containerTag: string
+    memoryId: string
+}) => {
+    const result = await supermemoryRequest<{ count?: number; errors?: unknown[] }>(
+        apiKey,
+        supermemoryNamespacePath(containerTag, "/memories"),
+        { method: "DELETE", body: { ids: [memoryId] } }
+    )
+    if (!result.count && result.errors?.length) {
+        throw new Error("Could not forget this memory.")
+    }
+    return { id: memoryId, forgotten: true }
+}
+
+// v5 cannot edit a memory in place, so an edit saves the corrected text first and then
+// forgets the original. A failure part-way never loses the original.
+export const replaceSupermemoryMemory = async ({
+    apiKey,
+    containerTag,
+    memoryId,
+    content,
+    metadata
+}: {
+    apiKey: string
+    containerTag: string
+    memoryId: string
+    content: string
+    metadata?: SupermemoryNoteMetadata
+}) => {
+    await addSupermemoryNote({ apiKey, containerTag, content, metadata })
+    return await forgetSupermemoryMemory({ apiKey, containerTag, memoryId })
+}
+
 export const listAllSupermemoryMemories = async (userId: string) => {
     const apiKey = getSupermemoryApiKey()
     if (!apiKey) {
@@ -174,19 +305,7 @@ export const listAllSupermemoryMemories = async (userId: string) => {
     let page = 1
 
     while (page <= 500) {
-        const result = await supermemoryRequest<SupermemoryMemoryListResponse>(
-            apiKey,
-            "/v4/memories/list",
-            {
-                body: {
-                    containerTags: [containerTag],
-                    page,
-                    limit: 50,
-                    order: "desc",
-                    sort: "updatedAt"
-                }
-            }
-        )
+        const result = await listSupermemoryMemoryPage({ apiKey, containerTag, page, limit: 100 })
         memories.push(...result.memoryEntries.filter((memory) => !memory.isForgotten))
         if (page >= result.pagination.totalPages) break
         page += 1
@@ -203,9 +322,10 @@ export const deleteSupermemoryContainer = async (userId: string) => {
 
     const containerTag = await getSupermemoryContainerTag(userId)
     try {
-        await supermemoryRequest<{ success: boolean }>(
+        // Never send a body: v5 ignores it, so a body `moveTo` would delete instead of move.
+        await supermemoryRequest<{ status: string }>(
             apiKey,
-            `/v3/container-tags/${encodeURIComponent(containerTag)}`,
+            supermemoryNamespacePath(containerTag),
             { method: "DELETE" }
         )
     } catch (error) {
