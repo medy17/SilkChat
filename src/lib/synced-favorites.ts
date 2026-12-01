@@ -63,6 +63,39 @@ export const getNextFavoriteIds = ({
     return [...currentIds, id]
 }
 
+/**
+ * Reorders the current synced list to match `orderedIds` (in stored order, oldest-first).
+ * Unknown IDs are ignored so reordering cannot add new favorites; any existing IDs omitted
+ * from `orderedIds` (for example a temporarily hidden custom model) are kept ahead of the
+ * reordered subset so they stay at the bottom of the reversed picker view instead of being lost.
+ */
+export const getReorderedFavoriteIds = ({
+    storedIds,
+    seed,
+    replacements,
+    orderedIds
+}: {
+    storedIds: readonly string[] | undefined
+    seed: readonly string[]
+    replacements: readonly FavoriteReplacement[]
+    orderedIds: readonly string[]
+}) => {
+    const currentIds = applyFavoriteReplacements(storedIds ?? seed, replacements)
+    const currentSet = new Set(currentIds)
+    const reorderedSubset: string[] = []
+    const seen = new Set<string>()
+
+    for (const id of orderedIds) {
+        if (currentSet.has(id) && !seen.has(id)) {
+            seen.add(id)
+            reorderedSubset.push(id)
+        }
+    }
+
+    const unseenCurrentIds = currentIds.filter((id) => !seen.has(id))
+    return [...unseenCurrentIds, ...reorderedSubset]
+}
+
 // Appends unseen IDs in their local order. Imports keep everything, even past the cap.
 export const mergeImportedFavoriteIds = (
     storedIds: readonly string[] | undefined,

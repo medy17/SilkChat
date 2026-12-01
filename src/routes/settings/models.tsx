@@ -1,5 +1,12 @@
 import { OllamaIcon, OpenRouterIcon } from "@/components/brand-icons"
+import { ModelCostIndicator } from "@/components/model-cost-indicator"
 import { ModelExpiryBadge } from "@/components/model-expiry-badge"
+import { getProviderIcon } from "@/components/model-picker-icons"
+import {
+    type ReorderableFavoriteItem,
+    ReorderableFavoritesList,
+    SettingsFavoriteStarButton
+} from "@/components/settings/reorderable-favorites-list"
 import {
     SettingsFormActions,
     SettingsSectionHeader,
@@ -41,6 +48,7 @@ import {
 import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
 import { api } from "@/convex/_generated/api"
+import { type SharedModel, isChatModel } from "@/convex/lib/models"
 import {
     DEFAULT_OLLAMA_CONTEXT_LENGTH,
     OLLAMA_PROVIDER_ID,
@@ -48,6 +56,9 @@ import {
 } from "@/convex/lib/ollama"
 import type { ModelAbility, StoredModelAbility } from "@/convex/schema/settings"
 import { useSession } from "@/hooks/auth-hooks"
+import { useCapAlignedIcon } from "@/hooks/use-cap-aligned-icon"
+import { useModelFavorites } from "@/hooks/use-model-favorites"
+import { getFavoriteModelIdsByRecentlyAdded } from "@/lib/model-favorites"
 import {
     type CustomModelFormData,
     type DisplayModel,
@@ -61,6 +72,8 @@ import {
     useAvailableModels
 } from "@/lib/models-providers-shared"
 import type { ReasoningEffort } from "@/lib/model-store"
+import { useSharedModels } from "@/lib/shared-models"
+import { MAX_FAVORITES } from "@/lib/synced-favorites"
 import { cn } from "@/lib/utils"
 import { sortReasoningEfforts } from "@/convex/lib/models/reasoning"
 import { useConvexQuery } from "@convex-dev/react-query"
@@ -68,13 +81,37 @@ import { Link, createFileRoute, useNavigate } from "@tanstack/react-router"
 import { useAction, useMutation, useQuery } from "convex/react"
 import type { FunctionReturnType } from "convex/server"
 import { ConvexError } from "convex/values"
-import { Check, ChevronsUpDown, Image, Pencil, Plus, Trash2 } from "lucide-react"
-import { type ReactNode, useEffect, useRef, useState } from "react"
+import {
+    ArrowLeft,
+    Boxes,
+    Check,
+    ChevronRight,
+    ChevronsUpDown,
+    CircleOff,
+    Image,
+    type LucideIcon,
+    Pencil,
+    Plus,
+    Puzzle,
+    Star,
+    Trash2
+} from "lucide-react"
+import { AnimatePresence, motion } from "motion/react"
+import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { toast } from "sonner"
 
 export const Route = createFileRoute("/settings/models")({
     component: LegacyModelsRedirect
 })
+
+export const MODEL_SETTINGS_SECTIONS = ["favorites", "custom", "built-in", "unavailable"] as const
+export type ModelSettingsSection = (typeof MODEL_SETTINGS_SECTIONS)[number]
+
+export const isModelSettingsSection = (value: unknown): value is ModelSettingsSection =>
+    MODEL_SETTINGS_SECTIONS.includes(value as ModelSettingsSection)
+
+// How many favorite names the overview row spells out before summarizing the rest.
+const FAVORITE_PREVIEW_NAMES = 3
 
 const CUSTOM_MODEL_ABILITIES = [
     "vision",
@@ -191,10 +228,12 @@ function ModelRow({
 function SharedModelRow({
     model,
     meta,
+    actions,
     dimmed = false
 }: {
     model: DisplayModel
     meta?: ReactNode
+    actions?: ReactNode
     dimmed?: boolean
 }) {
     return (
@@ -203,10 +242,82 @@ function SharedModelRow({
             abilities={normalizeAbilities(model.abilities)}
             imageGeneration={isImageGenerationCapableModel(model)}
             meta={meta}
+            actions={actions}
             dimmed={dimmed}
         />
     )
 }
+
+// One line per section on the overview: what it holds, then the section takes the tab.
+function SectionNavRow({
+    icon: Icon,
+    title,
+    meta,
+    onOpen
+}: {
+    icon: LucideIcon
+    title: string
+    meta: ReactNode
+    onOpen: () => void
+}) {
+    const { iconRef, textRef, marginTop } = useCapAlignedIcon<HTMLParagraphElement>(Icon)
+
+    return (
+        <li className="border-t first:border-t-0">
+            <button
+                type="button"
+                onClick={onOpen}
+                className="flex w-full items-start gap-3 px-4 py-3 text-left outline-none transition-colors hover:bg-muted/40 focus-visible:bg-muted/40"
+            >
+                <Icon
+                    ref={iconRef}
+                    className="size-4 shrink-0 text-muted-foreground"
+                    style={{ marginTop }}
+                />
+                <div className="min-w-0 flex-1">
+                    <p ref={textRef} className="truncate font-medium text-sm leading-5">
+                        {title}
+                    </p>
+                    <p className="truncate text-muted-foreground text-xs">{meta}</p>
+                </div>
+                <ChevronRight className="size-4 shrink-0 self-center text-muted-foreground" />
+            </button>
+        </li>
+    )
+}
+
+function SectionView({
+    title,
+    description,
+    action,
+    onBack,
+    children
+}: {
+    title: string
+    description?: ReactNode
+    action?: ReactNode
+    onBack: () => void
+    children: ReactNode
+}) {
+    return (
+        <section className="space-y-3">
+            <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="gap-2 text-muted-foreground hover:text-foreground"
+                onClick={onBack}
+            >
+                <ArrowLeft className="size-4" />
+                Models
+            </Button>
+            <SettingsSectionHeader title={title} description={description} action={action} />
+            {children}
+        </section>
+    )
+}
+
+const countModels = (count: number) => `${count} ${count === 1 ? "model" : "models"}`
 
 const formatTokens = (value: number) =>
     new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 }).format(value)
@@ -754,8 +865,15 @@ function CustomModelForm({
     )
 }
 
-export function ModelsSettingsContent() {
+export function ModelsSettingsContent({
+    section,
+    onSectionChange
+}: {
+    section: ModelSettingsSection | undefined
+    onSectionChange: (section: ModelSettingsSection | undefined) => void
+}) {
     const session = useSession()
+    const rootRef = useRef<HTMLDivElement>(null)
     const userSettings = useConvexQuery(
         api.settings.getUserSettings,
         session.user?.id ? {} : "skip"
@@ -766,11 +884,79 @@ export function ModelsSettingsContent() {
     const isAdding = addingProviderId !== null
     const [editingId, setEditingId] = useState<string | null>(null)
 
-    const { availableModels, unavailableModels, currentProviders } =
+    const { availableModels, unavailableModels, pickerModels, currentProviders } =
         useAvailableModels(userSettings)
+    const { models: sharedModels, isPending: sharedModelsPending } = useSharedModels()
+    const { favoriteModelIds, canAddFavorite, toggleFavorite, reorderFavorites } =
+        useModelFavorites(session.user?.id, pickerModels, sharedModels)
 
-    if (!userSettings || "error" in userSettings) {
-        return <ModelListSkeleton />
+    const favoriteModelIdSet = useMemo(() => new Set(favoriteModelIds), [favoriteModelIds])
+    const pickerChatModelsById = useMemo(
+        () =>
+            new Map(
+                pickerModels.filter((model) => isChatModel(model)).map((model) => [model.id, model])
+            ),
+        [pickerModels]
+    )
+    const favoriteModelItems = useMemo<ReorderableFavoriteItem[]>(
+        () =>
+            getFavoriteModelIdsByRecentlyAdded(favoriteModelIds).flatMap((modelId) => {
+                const model = pickerChatModelsById.get(modelId)
+                if (!model) return []
+                const isCustom = isCustomDisplayModel(model)
+                const dimmed =
+                    Boolean(getModelRoutingDisabledReason(model)) ||
+                    (isCustom && Boolean(model.unavailableReason))
+
+                return [
+                    {
+                        id: model.id,
+                        label: model.name,
+                        dimmed,
+                        leading: (
+                            <span
+                                className="flex size-5 items-center justify-center text-muted-foreground"
+                                aria-hidden="true"
+                            >
+                                {getProviderIcon(model, isCustom)}
+                            </span>
+                        ),
+                        badges: (
+                            <>
+                                {!isCustom && <ModelCostIndicator model={model as SharedModel} />}
+                                {isCustom && (
+                                    <Badge
+                                        variant="secondary"
+                                        className="text-[0.625rem] uppercase tracking-wide"
+                                    >
+                                        Custom
+                                    </Badge>
+                                )}
+                            </>
+                        )
+                    }
+                ]
+            }),
+        [favoriteModelIds, pickerChatModelsById]
+    )
+
+    // Any section change, the browser's Back included, drops an open add or edit form, and a
+    // long section leaves the page scrolled past the shorter view that replaces it.
+    // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the section changes.
+    useLayoutEffect(() => {
+        setAddingProviderId(null)
+        setEditingId(null)
+        const root = rootRef.current
+        if (root && root.getBoundingClientRect().top < 0) root.scrollIntoView({ block: "start" })
+    }, [section])
+
+    // The favorites list resolves against the catalogue, so it waits for both.
+    if (!userSettings || "error" in userSettings || sharedModelsPending) {
+        return (
+            <ModelListSkeleton
+                view={!section ? "overview" : section === "favorites" ? "favorites" : "list"}
+            />
+        )
     }
 
     const builtInModels = availableModels.filter((model) => !isCustomDisplayModel(model))
@@ -873,196 +1059,315 @@ export function ModelsSettingsContent() {
         </div>
     )
 
-    return (
-        <div className="space-y-8">
-            <section className="space-y-3">
-                <SettingsSectionHeader title="Custom" action={customAction} />
+    // Unavailable only exists while something is; a stale link lands on the overview.
+    const view = section === "unavailable" && unavailableBuiltIns.length === 0 ? undefined : section
+    const openSection = onSectionChange
+    const toOverview = () => onSectionChange(undefined)
 
-                {customModels.length === 0 && !isAdding && (
-                    <p className="text-muted-foreground text-sm">
-                        {hasOpenRouter
-                            ? "Add any model from OpenRouter's catalog."
-                            : "Set up OpenRouter BYOK to add any model from its catalog."}
-                    </p>
+    const favoriteNames = favoriteModelItems.map((item) => item.label)
+    const favoritesMeta =
+        favoriteNames.length === 0
+            ? "Star models to pin them to the top of the model picker"
+            : favoriteNames.length > FAVORITE_PREVIEW_NAMES
+              ? `${favoriteNames.slice(0, FAVORITE_PREVIEW_NAMES).join(", ")} and ${
+                    favoriteNames.length - FAVORITE_PREVIEW_NAMES
+                } more`
+              : favoriteNames.join(", ")
+    const customMeta =
+        customModels.length > 0
+            ? countModels(customModels.length)
+            : hasOpenRouter
+              ? "Add any model from OpenRouter's catalog"
+              : "Set up OpenRouter BYOK to add any model from its catalog"
+    const builtInMeta = builtInDescription
+        ? `${countModels(builtInModels.length)} · ${builtInDescription}`
+        : countModels(builtInModels.length)
+    const unavailableMeta = sharedUnavailableReason
+        ? `${countModels(unavailableBuiltIns.length)} · ${sharedUnavailableReason}`
+        : countModels(unavailableBuiltIns.length)
+
+    const overview = (
+        <Card className="gap-0 overflow-hidden py-0 shadow-none">
+            <ul>
+                <SectionNavRow
+                    icon={Star}
+                    title="Favorites"
+                    meta={favoritesMeta}
+                    onOpen={() => openSection("favorites")}
+                />
+                <SectionNavRow
+                    icon={Puzzle}
+                    title="Custom"
+                    meta={customMeta}
+                    onOpen={() => openSection("custom")}
+                />
+                <SectionNavRow
+                    icon={Boxes}
+                    title="Built-in"
+                    meta={builtInMeta}
+                    onOpen={() => openSection("built-in")}
+                />
+                {unavailableBuiltIns.length > 0 && (
+                    <SectionNavRow
+                        icon={CircleOff}
+                        title="Unavailable"
+                        meta={unavailableMeta}
+                        onOpen={() => openSection("unavailable")}
+                    />
                 )}
+            </ul>
+        </Card>
+    )
 
-                {customModels.map(([id, model]) => {
-                    const name = model.name || model.modelId
+    const favoritesSection = (
+        <SectionView
+            title="Favorites"
+            description="Drag to set the order models appear in the model picker."
+            onBack={toOverview}
+        >
+            <ReorderableFavoritesList
+                items={favoriteModelItems}
+                emptyMessage="No favorite models yet. Star one in Built-in, Custom, or the model picker."
+                onReorder={(nextDisplayIds) => reorderFavorites([...nextDisplayIds].reverse())}
+                onRemove={toggleFavorite}
+            />
+        </SectionView>
+    )
 
-                    if (editingId === id) {
-                        return (
-                            <Card key={id} className="gap-4 p-4 shadow-xs">
-                                <h4 className="font-semibold text-sm">{name}</h4>
-                                <CustomModelForm
-                                    idPrefix={id}
-                                    initial={{
-                                        name: model.name || "",
-                                        modelId: model.modelId,
-                                        providerId: model.providerId,
-                                        contextLength: model.contextLength,
-                                        maxTokens: model.maxTokens,
-                                        abilities: normalizeAbilities(model.abilities),
-                                        enabled: model.enabled,
-                                        description: model.description,
-                                        reasoningEfforts: model.reasoningEfforts,
-                                        defaultReasoningEffort: model.defaultReasoningEffort
-                                    }}
-                                    providerOptions={providerOptions}
-                                    currentProviders={currentProviders}
-                                    onSave={async (data) => {
-                                        await saveCustomModel(id, data, "updated")
-                                        setEditingId(null)
-                                    }}
-                                    onCancel={() => setEditingId(null)}
+    const customSection = (
+        <SectionView title="Custom" action={customAction} onBack={toOverview}>
+            {customModels.length === 0 && !isAdding && (
+                <p className="text-muted-foreground text-sm">
+                    {hasOpenRouter
+                        ? "Add any model from OpenRouter's catalog."
+                        : "Set up OpenRouter BYOK to add any model from its catalog."}
+                </p>
+            )}
+
+            {customModels.map(([id, model]) => {
+                const name = model.name || model.modelId
+
+                if (editingId === id) {
+                    return (
+                        <Card key={id} className="gap-4 p-4 shadow-xs">
+                            <h4 className="font-semibold text-sm">{name}</h4>
+                            <CustomModelForm
+                                idPrefix={id}
+                                initial={{
+                                    name: model.name || "",
+                                    modelId: model.modelId,
+                                    providerId: model.providerId,
+                                    contextLength: model.contextLength,
+                                    maxTokens: model.maxTokens,
+                                    abilities: normalizeAbilities(model.abilities),
+                                    enabled: model.enabled,
+                                    description: model.description,
+                                    reasoningEfforts: model.reasoningEfforts,
+                                    defaultReasoningEffort: model.defaultReasoningEffort
+                                }}
+                                providerOptions={providerOptions}
+                                currentProviders={currentProviders}
+                                onSave={async (data) => {
+                                    await saveCustomModel(id, data, "updated")
+                                    setEditingId(null)
+                                }}
+                                onCancel={() => setEditingId(null)}
+                            />
+                        </Card>
+                    )
+                }
+
+                const providerAvailable = isCustomModelProviderAvailable(
+                    model.providerId,
+                    currentProviders
+                )
+                const catalogStatus = userSettings.customModelCatalog?.[id]
+
+                return (
+                    <ModelRow
+                        key={id}
+                        name={name}
+                        badges={
+                            catalogStatus?.expirationDate && !catalogStatus.unavailableReason ? (
+                                <ModelExpiryBadge
+                                    expirationDate={catalogStatus.expirationDate}
+                                    className="px-1.5 text-xs"
                                 />
-                            </Card>
+                            ) : undefined
+                        }
+                        abilities={normalizeAbilities(model.abilities)}
+                        dimmed={
+                            !model.enabled ||
+                            !providerAvailable ||
+                            Boolean(catalogStatus?.unavailableReason)
+                        }
+                        meta={
+                            catalogStatus?.unavailableReason ? (
+                                <span className="text-muted-foreground text-xs">
+                                    {catalogStatus.unavailableReason}
+                                </span>
+                            ) : model.enabled ? (
+                                <span
+                                    className={cn(
+                                        "text-xs",
+                                        providerAvailable
+                                            ? "text-foreground"
+                                            : "text-muted-foreground"
+                                    )}
+                                >
+                                    {providerAvailable
+                                        ? getProviderLabel(model.providerId)
+                                        : `${getProviderLabel(model.providerId)} is off`}
+                                </span>
+                            ) : (
+                                <StatusDot active={false} label="Hidden" />
+                            )
+                        }
+                        actions={
+                            <>
+                                {(favoriteModelIdSet.has(id) ||
+                                    (model.enabled &&
+                                        providerAvailable &&
+                                        !catalogStatus?.unavailableReason &&
+                                        pickerChatModelsById.has(id))) && (
+                                    <SettingsFavoriteStarButton
+                                        name={name}
+                                        isFavorite={favoriteModelIdSet.has(id)}
+                                        canAddFavorite={canAddFavorite}
+                                        maxFavorites={MAX_FAVORITES.model}
+                                        onToggle={() => toggleFavorite(id)}
+                                    />
+                                )}
+                                <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    aria-label={`Edit ${name}`}
+                                    onClick={() => {
+                                        setAddingProviderId(null)
+                                        setEditingId(id)
+                                    }}
+                                >
+                                    <Pencil className="size-4" />
+                                </Button>
+                                <AlertDialog>
+                                    <AlertDialogTrigger asChild>
+                                        <Button
+                                            variant="ghost"
+                                            size="icon"
+                                            aria-label={`Delete ${name}`}
+                                            className="text-destructive hover:text-destructive"
+                                        >
+                                            <Trash2 className="size-4" />
+                                        </Button>
+                                    </AlertDialogTrigger>
+                                    <AlertDialogContent>
+                                        <AlertDialogHeader>
+                                            <AlertDialogTitle>Delete {name}?</AlertDialogTitle>
+                                            <AlertDialogDescription>
+                                                This can't be undone.
+                                            </AlertDialogDescription>
+                                        </AlertDialogHeader>
+                                        <AlertDialogFooter>
+                                            <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                            <AlertDialogAction
+                                                onClick={() => void handleDeleteCustomModel(id)}
+                                                variant="destructive"
+                                            >
+                                                Delete
+                                            </AlertDialogAction>
+                                        </AlertDialogFooter>
+                                    </AlertDialogContent>
+                                </AlertDialog>
+                            </>
+                        }
+                    />
+                )
+            })}
+
+            {isAdding && (
+                <Card className="gap-4 p-4 shadow-xs">
+                    <h4 className="font-semibold text-sm">New model</h4>
+                    <CustomModelForm
+                        idPrefix="new-custom-model"
+                        initial={{ ...EMPTY_CUSTOM_MODEL, providerId: addingProviderId }}
+                        providerOptions={providerOptions}
+                        currentProviders={currentProviders}
+                        saveLabel="Add model"
+                        savingLabel="Adding..."
+                        onSave={async (data) => {
+                            await saveCustomModel(`custom-${Date.now()}`, data, "added")
+                            setAddingProviderId(null)
+                        }}
+                        onCancel={() => setAddingProviderId(null)}
+                    />
+                </Card>
+            )}
+        </SectionView>
+    )
+
+    const builtInSection = (
+        <SectionView title="Built-in" description={builtInDescription} onBack={toOverview}>
+            {builtInModels.map((model) => (
+                <SharedModelRow
+                    key={model.id}
+                    model={model}
+                    actions={
+                        isChatModel(model) ? (
+                            <SettingsFavoriteStarButton
+                                name={model.name}
+                                isFavorite={favoriteModelIdSet.has(model.id)}
+                                canAddFavorite={canAddFavorite}
+                                maxFavorites={MAX_FAVORITES.model}
+                                onToggle={() => toggleFavorite(model.id)}
+                            />
+                        ) : undefined
+                    }
+                />
+            ))}
+        </SectionView>
+    )
+
+    const unavailableSection = (
+        <SectionView title="Unavailable" description={sharedUnavailableReason} onBack={toOverview}>
+            {unavailableBuiltIns.map((model) => (
+                <SharedModelRow
+                    key={model.id}
+                    model={model}
+                    dimmed
+                    meta={
+                        sharedUnavailableReason ? undefined : (
+                            <span className="text-muted-foreground text-xs">
+                                {getUnavailableReason(model)}
+                            </span>
                         )
                     }
+                />
+            ))}
+        </SectionView>
+    )
 
-                    const providerAvailable = isCustomModelProviderAvailable(
-                        model.providerId,
-                        currentProviders
-                    )
-                    const catalogStatus = userSettings.customModelCatalog?.[id]
-
-                    return (
-                        <ModelRow
-                            key={id}
-                            name={name}
-                            badges={
-                                catalogStatus?.expirationDate &&
-                                !catalogStatus.unavailableReason ? (
-                                    <ModelExpiryBadge
-                                        expirationDate={catalogStatus.expirationDate}
-                                        className="px-1.5 text-xs"
-                                    />
-                                ) : undefined
-                            }
-                            abilities={normalizeAbilities(model.abilities)}
-                            dimmed={
-                                !model.enabled ||
-                                !providerAvailable ||
-                                Boolean(catalogStatus?.unavailableReason)
-                            }
-                            meta={
-                                catalogStatus?.unavailableReason ? (
-                                    <span className="text-muted-foreground text-xs">
-                                        {catalogStatus.unavailableReason}
-                                    </span>
-                                ) : model.enabled ? (
-                                    <span
-                                        className={cn(
-                                            "text-xs",
-                                            providerAvailable
-                                                ? "text-foreground"
-                                                : "text-muted-foreground"
-                                        )}
-                                    >
-                                        {providerAvailable
-                                            ? getProviderLabel(model.providerId)
-                                            : `${getProviderLabel(model.providerId)} is off`}
-                                    </span>
-                                ) : (
-                                    <StatusDot active={false} label="Hidden" />
-                                )
-                            }
-                            actions={
-                                <>
-                                    <Button
-                                        variant="ghost"
-                                        size="icon"
-                                        aria-label={`Edit ${name}`}
-                                        onClick={() => {
-                                            setAddingProviderId(null)
-                                            setEditingId(id)
-                                        }}
-                                    >
-                                        <Pencil className="size-4" />
-                                    </Button>
-                                    <AlertDialog>
-                                        <AlertDialogTrigger asChild>
-                                            <Button
-                                                variant="ghost"
-                                                size="icon"
-                                                aria-label={`Delete ${name}`}
-                                                className="text-destructive hover:text-destructive"
-                                            >
-                                                <Trash2 className="size-4" />
-                                            </Button>
-                                        </AlertDialogTrigger>
-                                        <AlertDialogContent>
-                                            <AlertDialogHeader>
-                                                <AlertDialogTitle>Delete {name}?</AlertDialogTitle>
-                                                <AlertDialogDescription>
-                                                    This can't be undone.
-                                                </AlertDialogDescription>
-                                            </AlertDialogHeader>
-                                            <AlertDialogFooter>
-                                                <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                                <AlertDialogAction
-                                                    onClick={() => void handleDeleteCustomModel(id)}
-                                                    variant="destructive"
-                                                >
-                                                    Delete
-                                                </AlertDialogAction>
-                                            </AlertDialogFooter>
-                                        </AlertDialogContent>
-                                    </AlertDialog>
-                                </>
-                            }
-                        />
-                    )
-                })}
-
-                {isAdding && (
-                    <Card className="gap-4 p-4 shadow-xs">
-                        <h4 className="font-semibold text-sm">New model</h4>
-                        <CustomModelForm
-                            idPrefix="new-custom-model"
-                            initial={{ ...EMPTY_CUSTOM_MODEL, providerId: addingProviderId }}
-                            providerOptions={providerOptions}
-                            currentProviders={currentProviders}
-                            saveLabel="Add model"
-                            savingLabel="Adding..."
-                            onSave={async (data) => {
-                                await saveCustomModel(`custom-${Date.now()}`, data, "added")
-                                setAddingProviderId(null)
-                            }}
-                            onCancel={() => setAddingProviderId(null)}
-                        />
-                    </Card>
-                )}
-            </section>
-
-            <section className="space-y-3">
-                <SettingsSectionHeader title="Built-in" description={builtInDescription} />
-                {builtInModels.map((model) => (
-                    <SharedModelRow key={model.id} model={model} />
-                ))}
-            </section>
-
-            {unavailableBuiltIns.length > 0 && (
-                <section className="space-y-3">
-                    <SettingsSectionHeader
-                        title="Unavailable"
-                        description={sharedUnavailableReason}
-                    />
-                    {unavailableBuiltIns.map((model) => (
-                        <SharedModelRow
-                            key={model.id}
-                            model={model}
-                            dimmed
-                            meta={
-                                sharedUnavailableReason ? undefined : (
-                                    <span className="text-muted-foreground text-xs">
-                                        {getUnavailableReason(model)}
-                                    </span>
-                                )
-                            }
-                        />
-                    ))}
-                </section>
-            )}
+    return (
+        // One section at a time, swapped in place like moderation's account steps.
+        <div ref={rootRef} className="scroll-mt-4">
+            <AnimatePresence mode="wait" initial={false}>
+                <motion.div
+                    key={view ?? "overview"}
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    transition={{ duration: 0.15 }}
+                >
+                    {view === "favorites"
+                        ? favoritesSection
+                        : view === "custom"
+                          ? customSection
+                          : view === "built-in"
+                            ? builtInSection
+                            : view === "unavailable"
+                              ? unavailableSection
+                              : overview}
+                </motion.div>
+            </AnimatePresence>
         </div>
     )
 }

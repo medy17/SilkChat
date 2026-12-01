@@ -1,6 +1,7 @@
 import {
     MAX_FAVORITES,
     getNextFavoriteIds,
+    getReorderedFavoriteIds,
     isUntouchedDefaultFavoriteList,
     mergeImportedFavoriteIds,
     parseLegacyFavoriteIds
@@ -86,5 +87,27 @@ describe("synced favorites", () => {
         ).toBe(true)
         expect(isUntouchedDefaultFavoriteList(["other"], defaultLists, reconcile)).toBe(false)
         expect(isUntouchedDefaultFavoriteList([], defaultLists, reconcile)).toBe(false)
+    })
+
+    it("reorders existing favorites while ignoring unknown IDs and keeping hidden ones", () => {
+        expect(
+            getReorderedFavoriteIds({
+                storedIds: ["hidden", "a", "b", "c"],
+                seed: [],
+                replacements: [],
+                orderedIds: ["c", "a", "unknown", "c", "b"]
+            })
+        ).toEqual(["hidden", "c", "a", "b"])
+    })
+
+    it("seeds from shown defaults and applies replacements when reordering", () => {
+        expect(
+            getReorderedFavoriteIds({
+                storedIds: undefined,
+                seed: ["retired", "keep-a", "keep-b"],
+                replacements: [{ from: "retired", to: "replacement" }],
+                orderedIds: ["keep-b", "replacement", "keep-a"]
+            })
+        ).toEqual(["keep-b", "replacement", "keep-a"])
     })
 })

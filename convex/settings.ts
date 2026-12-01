@@ -6,6 +6,7 @@ import {
     MAX_FAVORITES,
     assertFavoritePayload,
     getNextFavoriteIds,
+    getReorderedFavoriteIds,
     mergeImportedFavoriteIds
 } from "@/lib/synced-favorites"
 import { getBuiltInThemeUrl, normalizeThemeImportUrl } from "@/lib/theme-utils"
@@ -612,6 +613,47 @@ export const setFavorite = mutation({
             throw new Error(
                 `You can favorite up to ${MAX_FAVORITES[args.kind]} ${args.kind}s. Remove one to add another.`
             )
+        }
+
+        const newSettings: Infer<typeof UserSettings> = { ...settings, [field]: nextIds }
+        if (settings._id) {
+            await ctx.db.patch(settings._id, newSettings)
+        } else {
+            await ctx.db.insert("settings", newSettings)
+        }
+    }
+})
+
+export const reorderFavorites = mutation({
+    args: {
+        kind: FavoriteKindSchema,
+        orderedIds: v.array(v.string()),
+        seed: v.array(v.string()),
+        replacements: v.array(v.object({ from: v.string(), to: v.union(v.string(), v.null()) }))
+    },
+    handler: async (ctx, args) => {
+        const user = await getUserIdentity(ctx.auth, { allowAnons: false })
+        if ("error" in user) throw new Error("Unauthorized")
+        await assertAccountNotDeleting(ctx, user.id)
+        assertFavoritePayload(args.orderedIds)
+        assertFavoritePayload(args.seed)
+        assertFavoritePayload(args.replacements.flatMap(({ from, to }) => [from, to ?? from]))
+
+        const settings = await getSettings(ctx, user.id)
+        const field = FAVORITE_SETTINGS_FIELDS[args.kind]
+        const storedIds = settings[field]
+        const nextIds = getReorderedFavoriteIds({
+            storedIds,
+            seed: args.seed,
+            replacements: args.replacements,
+            orderedIds: args.orderedIds
+        })
+        if (
+            storedIds &&
+            storedIds.length === nextIds.length &&
+            storedIds.every((id, index) => id === nextIds[index])
+        ) {
+            return
         }
 
         const newSettings: Infer<typeof UserSettings> = { ...settings, [field]: nextIds }

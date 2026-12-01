@@ -17,6 +17,8 @@ export const getDefaultFavoritePersonaKeys = (userPersonaKeys: readonly string[]
 
 export const DEFAULT_FAVORITE_PERSONA_KEYS = getDefaultFavoritePersonaKeys([])
 
+export const getBuiltInPersonaFavoriteKey = (personaId: string) => `builtin:${personaId}`
+
 export const getUserPersonaFavoriteKey = (personaId: string) => `user:${personaId}`
 
 /** Pre-sync localStorage key, read once per browser to import into synced settings. */

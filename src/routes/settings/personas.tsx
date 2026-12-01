@@ -11,7 +11,13 @@ import { MemoizedMarkdown } from "@/components/memoized-markdown"
 import { USER_MESSAGE_BUBBLE_CLASS } from "@/components/message-presentation"
 import { PersonaAvatar } from "@/components/persona-avatar"
 import { RoleplayPersonaProvider } from "@/components/roleplay-persona-context"
+import {
+    type ReorderableFavoriteItem,
+    ReorderableFavoritesList,
+    SettingsFavoriteStarButton
+} from "@/components/settings/reorderable-favorites-list"
 import { SettingsLayout } from "@/components/settings/settings-layout"
+import { SettingsSectionHeader } from "@/components/settings/settings-section"
 import { PersonasSettingsSkeleton } from "@/components/settings/settings-skeletons"
 import {
     AlertDialog,
@@ -55,11 +61,17 @@ import {
     notifyModelReplacement,
     resolveAvailableModelReplacement
 } from "@/hooks/use-model-lifecycle-migration"
+import { usePersonaFavorites } from "@/hooks/use-persona-favorites"
 import { resolveJwtToken } from "@/lib/auth-token"
 import { browserEnv } from "@/lib/browser-env"
 import { uploadFileDirect } from "@/lib/direct-upload"
 import { estimateTokenCount } from "@/lib/file_constants"
 import { useAvailableModels } from "@/lib/models-providers-shared"
+import {
+    getBuiltInPersonaFavoriteKey,
+    getFavoritePersonaKeysByRecentlyAdded,
+    getUserPersonaFavoriteKey
+} from "@/lib/persona-favorites"
 import {
     MAX_PERSONA_KNOWLEDGE_DOCS,
     MAX_PERSONA_OPENINGS,
@@ -69,6 +81,7 @@ import {
     MIN_PERSONA_STARTERS
 } from "@/lib/personas/builtins"
 import { useSharedModels } from "@/lib/shared-models"
+import { MAX_FAVORITES } from "@/lib/synced-favorites"
 import { cn } from "@/lib/utils"
 import { useConvexAuth, useConvexMutation, useConvexQuery } from "@convex-dev/react-query"
 import { createFileRoute } from "@tanstack/react-router"
@@ -1273,6 +1286,59 @@ function PersonasSettings() {
         [availableModels]
     )
 
+    const userPersonaKeys = useMemo(
+        () => (userPersonas ?? []).map((persona) => getUserPersonaFavoriteKey(persona._id)),
+        [userPersonas]
+    )
+    const availablePersonaKeys = useMemo(
+        () => [
+            ...(builtIns ?? []).map((persona) => getBuiltInPersonaFavoriteKey(persona.id)),
+            ...userPersonaKeys
+        ],
+        [builtIns, userPersonaKeys]
+    )
+    const { favoritePersonaKeys, canAddFavorite, toggleFavorite, reorderFavorites } =
+        usePersonaFavorites(session.user?.id, availablePersonaKeys, userPersonaKeys)
+    const favoritePersonaKeySet = useMemo(() => new Set(favoritePersonaKeys), [favoritePersonaKeys])
+    const favoritePersonaItems = useMemo<ReorderableFavoriteItem[]>(() => {
+        if (!builtIns || !userPersonas) return []
+        const byKey = new Map<string, ReorderableFavoriteItem>()
+        for (const persona of builtIns) {
+            const key = getBuiltInPersonaFavoriteKey(persona.id)
+            byKey.set(key, {
+                id: key,
+                label: persona.name,
+                leading: (
+                    <PersonaAvatar
+                        name={persona.name}
+                        avatarKind={persona.avatarKind}
+                        avatarValue={persona.avatarValue}
+                        className="size-7 [&_[data-slot=avatar-fallback]]:text-xs"
+                    />
+                )
+            })
+        }
+        for (const persona of userPersonas) {
+            const key = getUserPersonaFavoriteKey(persona._id)
+            byKey.set(key, {
+                id: key,
+                label: persona.name,
+                leading: (
+                    <PersonaAvatar
+                        name={persona.name}
+                        avatarKind={persona.avatarKey ? "r2" : undefined}
+                        avatarValue={persona.avatarKey}
+                        className="size-7 [&_[data-slot=avatar-fallback]]:text-xs"
+                    />
+                )
+            })
+        }
+        return getFavoritePersonaKeysByRecentlyAdded(favoritePersonaKeys).flatMap((key) => {
+            const item = byKey.get(key)
+            return item ? [item] : []
+        })
+    }, [builtIns, favoritePersonaKeys, userPersonas])
+
     const resolveModelName = useMemo(() => {
         const namesById = new Map<string, string>()
         for (const model of sharedModels) namesById.set(model.id, model.name)
@@ -1630,6 +1696,21 @@ function PersonasSettings() {
     return (
         <SettingsLayout title="Personas" description="Create reusable prompt personas">
             <div className="space-y-8">
+                <section id="favorites" className="space-y-3">
+                    <SettingsSectionHeader
+                        title="Favorites"
+                        description="Drag to set the order personas appear in the persona picker."
+                    />
+                    <ReorderableFavoritesList
+                        items={favoritePersonaItems}
+                        emptyMessage="No favorite personas yet. Star a persona below or in the persona picker."
+                        onReorder={(nextDisplayKeys) =>
+                            reorderFavorites([...nextDisplayKeys].reverse())
+                        }
+                        onRemove={toggleFavorite}
+                    />
+                </section>
+
                 <div className="space-y-4">
                     <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
                         <div>
@@ -1697,6 +1778,19 @@ function PersonasSettings() {
                                             </div>
                                         </div>
                                         <div className="flex shrink-0 items-center gap-2 self-end md:self-center">
+                                            <SettingsFavoriteStarButton
+                                                name={persona.name}
+                                                isFavorite={favoritePersonaKeySet.has(
+                                                    getUserPersonaFavoriteKey(persona._id)
+                                                )}
+                                                canAddFavorite={canAddFavorite}
+                                                maxFavorites={MAX_FAVORITES.persona}
+                                                onToggle={() =>
+                                                    toggleFavorite(
+                                                        getUserPersonaFavoriteKey(persona._id)
+                                                    )
+                                                }
+                                            />
                                             <Button
                                                 variant="outline"
                                                 size="sm"
@@ -1738,16 +1832,29 @@ function PersonasSettings() {
                                 key={persona.id}
                                 className="min-w-0 gap-3 rounded-[var(--radius-xl)] p-4 shadow-none"
                             >
-                                <div className="flex items-center gap-3">
-                                    <PersonaAvatar
+                                <div className="flex items-center justify-between gap-3">
+                                    <div className="flex min-w-0 items-center gap-3">
+                                        <PersonaAvatar
+                                            name={persona.name}
+                                            avatarKind={persona.avatarKind}
+                                            avatarValue={persona.avatarValue}
+                                            className="size-10 shrink-0 [&_[data-slot=avatar-fallback]]:text-sm"
+                                        />
+                                        <h4 className="min-w-0 font-medium [overflow-wrap:anywhere]">
+                                            {persona.name}
+                                        </h4>
+                                    </div>
+                                    <SettingsFavoriteStarButton
                                         name={persona.name}
-                                        avatarKind={persona.avatarKind}
-                                        avatarValue={persona.avatarValue}
-                                        className="size-10 shrink-0 [&_[data-slot=avatar-fallback]]:text-sm"
+                                        isFavorite={favoritePersonaKeySet.has(
+                                            getBuiltInPersonaFavoriteKey(persona.id)
+                                        )}
+                                        canAddFavorite={canAddFavorite}
+                                        maxFavorites={MAX_FAVORITES.persona}
+                                        onToggle={() =>
+                                            toggleFavorite(getBuiltInPersonaFavoriteKey(persona.id))
+                                        }
                                     />
-                                    <h4 className="min-w-0 font-medium [overflow-wrap:anywhere]">
-                                        {persona.name}
-                                    </h4>
                                 </div>
                                 <p className="text-muted-foreground text-sm leading-relaxed [overflow-wrap:anywhere]">
                                     {persona.description}

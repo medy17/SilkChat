@@ -11,6 +11,7 @@ import {
     MAX_FAVORITES,
     applyFavoriteReplacements,
     getNextFavoriteIds,
+    getReorderedFavoriteIds,
     isUntouchedDefaultFavoriteList,
     parseLegacyFavoriteIds
 } from "@/lib/synced-favorites"
@@ -154,6 +155,28 @@ export function useSyncedFavorites({
         }
     )
 
+    const reorderFavoritesMutation = useMutation(
+        api.settings.reorderFavorites
+    ).withOptimisticUpdate((localStore, args) => {
+        const settings = localStore.getQuery(api.settings.getUserSettings, {})
+        if (!settings) return
+        const field = FAVORITE_SETTINGS_FIELDS[args.kind]
+        const nextIds = getReorderedFavoriteIds({
+            storedIds: settings[field],
+            seed: args.seed,
+            replacements: args.replacements,
+            orderedIds: args.orderedIds
+        })
+        localStore.setQuery(
+            api.settings.getUserSettings,
+            {},
+            {
+                ...settings,
+                [field]: nextIds
+            }
+        )
+    })
+
     const canAddFavorite = favoriteIds.length < MAX_FAVORITES[kind]
 
     const toggleFavorite = useCallback(
@@ -172,5 +195,32 @@ export function useSyncedFavorites({
         [canAddFavorite, canSync, favoriteIds, kind, resolveId, savedIds, setFavorite]
     )
 
-    return { favoriteIds, canAddFavorite, toggleFavorite }
+    const reorderFavorites = useCallback(
+        (orderedIds: readonly string[]) => {
+            if (!canSync) return
+            const replacements = resolveId ? getFavoriteReplacements(savedIds, resolveId) : []
+            const nextIds = getReorderedFavoriteIds({
+                storedIds: savedIds,
+                seed: favoriteIds,
+                replacements,
+                orderedIds
+            })
+            if (
+                storedIds &&
+                nextIds.length === favoriteIds.length &&
+                nextIds.every((id, index) => id === favoriteIds[index])
+            ) {
+                return
+            }
+            reorderFavoritesMutation({
+                kind,
+                orderedIds: [...orderedIds],
+                seed: favoriteIds,
+                replacements
+            }).catch(() => toast.error("Couldn't reorder favorites"))
+        },
+        [canSync, favoriteIds, kind, reorderFavoritesMutation, resolveId, savedIds, storedIds]
+    )
+
+    return { favoriteIds, canAddFavorite, toggleFavorite, reorderFavorites }
 }

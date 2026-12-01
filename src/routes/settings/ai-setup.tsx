@@ -1,18 +1,22 @@
 import { SettingsLayout } from "@/components/settings/settings-layout"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { createFileRoute, useNavigate } from "@tanstack/react-router"
-import { ModelsSettingsContent } from "./models"
+import { ModelsSettingsContent, type ModelSettingsSection, isModelSettingsSection } from "./models"
 import { ProvidersSettingsContent } from "./providers"
 
 type AISetupTab = "providers" | "models"
 
+type AISetupSearch = { tab: AISetupTab; section?: ModelSettingsSection }
+
 export const Route = createFileRoute("/settings/ai-setup")({
-    validateSearch: (search: Record<string, unknown>) => ({
-        tab:
-            search.tab === "models" || search.tab === "providers"
-                ? (search.tab as AISetupTab)
-                : "providers"
-    }),
+    validateSearch: (search: Record<string, unknown>): AISetupSearch => {
+        const tab: AISetupTab =
+            search.tab === "models" || search.tab === "providers" ? search.tab : "providers"
+        // Sections only belong to the Models tab.
+        return tab === "models" && isModelSettingsSection(search.section)
+            ? { tab, section: search.section }
+            : { tab }
+    },
     component: AISetupSettingsRoute
 })
 
@@ -26,10 +30,7 @@ function AISetupSettingsRoute() {
                 value={search.tab}
                 onValueChange={(value) =>
                     navigate({
-                        search: (prev) => ({
-                            ...prev,
-                            tab: value as AISetupTab
-                        }),
+                        search: { tab: value as AISetupTab },
                         replace: true
                     })
                 }
@@ -51,7 +52,14 @@ function AISetupSettingsRoute() {
                 </TabsContent>
 
                 <TabsContent value="models">
-                    <ModelsSettingsContent />
+                    <ModelsSettingsContent
+                        section={search.section}
+                        // Pushed like moderation's open account, so the browser's Back
+                        // returns to the overview.
+                        onSectionChange={(section) =>
+                            navigate({ search: { tab: "models", section } })
+                        }
+                    />
                 </TabsContent>
             </Tabs>
         </SettingsLayout>

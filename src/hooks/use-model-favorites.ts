@@ -20,7 +20,7 @@ export function useModelFavorites(
         return (modelId: string) =>
             resolveFavoriteModelId({ modelId, sharedModels, availableModelIds })
     }, [availableModels, sharedModels])
-    const { favoriteIds, canAddFavorite, toggleFavorite } = useSyncedFavorites({
+    const { favoriteIds, canAddFavorite, toggleFavorite, reorderFavorites } = useSyncedFavorites({
         kind: "model",
         userId,
         legacyStorageKey: userId ? getModelFavoritesStorageKey(userId) : null,
@@ -29,5 +29,5 @@ export function useModelFavorites(
         resolveId
     })
 
-    return { favoriteModelIds: favoriteIds, canAddFavorite, toggleFavorite }
+    return { favoriteModelIds: favoriteIds, canAddFavorite, toggleFavorite, reorderFavorites }
 }

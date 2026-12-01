@@ -65,9 +65,10 @@ import { TELEMETRY_EVENTS } from "@/lib/telemetry/events"
 import { cn } from "@/lib/utils"
 import { useConvexAuth } from "@convex-dev/react-query"
 import { useQuery } from "convex/react"
-import { Link } from "@tanstack/react-router"
+import { Link, useNavigate } from "@tanstack/react-router"
 import {
     Archive,
+    ArrowUpDown,
     Bot,
     Building2,
     CalendarPlus,
@@ -1149,6 +1150,7 @@ export function ModelSelector({
     const auth = useConvexAuth()
     const session = useSession()
     const isMobile = useIsMobile()
+    const navigate = useNavigate()
     const userSettings = useCurrentUserSettings(session.user?.id, auth.isLoading)
 
     const [internalOpen, setOpenState] = React.useState(false)
@@ -1687,6 +1689,58 @@ export function ModelSelector({
         </span>
     )
 
+    const showReorderFavoritesLink =
+        Boolean(session.user?.id) &&
+        telemetrySurface !== "persona_settings" &&
+        visibleSection?.id === FAVORITES_SECTION_ID &&
+        !searchValue.trim() &&
+        favoriteModelIds.length >= 2
+
+    const handleOpenReorderFavorites = React.useCallback(() => {
+        setOpen(false)
+
+        let didNavigate = false
+        let fallbackTimeoutId: number | null = null
+        const doNavigate = () => {
+            if (didNavigate) return
+            didNavigate = true
+            window.removeEventListener("popstate", doNavigate)
+            if (fallbackTimeoutId !== null) {
+                window.clearTimeout(fallbackTimeoutId)
+                fallbackTimeoutId = null
+            }
+            void navigate({
+                to: "/settings/ai-setup",
+                search: { tab: "models", section: "favorites" }
+            })
+        }
+
+        if (isMobile) {
+            window.addEventListener("popstate", doNavigate, { once: true })
+            fallbackTimeoutId = window.setTimeout(doNavigate, 150)
+        } else {
+            doNavigate()
+        }
+    }, [isMobile, navigate, setOpen])
+
+    const reorderFavoritesButton = (
+        <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            tabIndex={showReorderFavoritesLink ? 0 : -1}
+            aria-hidden={!showReorderFavoritesLink}
+            aria-label="Reorder favorites"
+            onClick={handleOpenReorderFavorites}
+            className={cn(
+                "absolute top-1/2 right-1.5 size-7 -translate-y-1/2 rounded-[var(--radius-md)] text-muted-foreground transition-opacity duration-150 hover:bg-background/60 hover:text-foreground",
+                showReorderFavoritesLink ? "opacity-100" : "pointer-events-none opacity-0"
+            )}
+        >
+            <ArrowUpDown className="size-4" />
+        </Button>
+    )
+
     const selectorContent = (
         <>
             {creditPlan === "free" && (
@@ -1710,8 +1764,9 @@ export function ModelSelector({
                             value={searchValue}
                             onChange={(event) => setSearchValue(event.target.value)}
                             placeholder="Search models..."
-                            className="h-10 border-0 bg-secondary/60 pl-9 shadow-none focus-visible:ring-2"
+                            className="h-10 border-0 bg-secondary/60 pr-10 pl-9 shadow-none focus-visible:ring-2"
                         />
+                        {reorderFavoritesButton}
                     </div>
                 </div>
             ) : (
@@ -1728,8 +1783,12 @@ export function ModelSelector({
                             value={searchValue}
                             onChange={(event) => setSearchValue(event.target.value)}
                             placeholder="Search models..."
-                            className="h-10 border-0 bg-secondary/60 pl-9 shadow-none focus-visible:ring-2"
+                            className="h-10 border-0 bg-secondary/60 pr-10 pl-9 shadow-none focus-visible:ring-2"
                         />
+                        <Tooltip delayDuration={DETAIL_TOOLTIP_DELAY_MS}>
+                            <TooltipTrigger asChild>{reorderFavoritesButton}</TooltipTrigger>
+                            <TooltipContent side="top">Reorder favorites</TooltipContent>
+                        </Tooltip>
                     </div>
                 </div>
             )}

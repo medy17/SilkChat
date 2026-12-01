@@ -123,6 +123,7 @@ import {
     getSharedModels,
     getUserRegistryInternal,
     importLocalFavorites,
+    reorderFavorites,
     setFavorite,
     updateUserSettings,
     updateUserSettingsPartial
@@ -148,6 +149,9 @@ const deleteUserThemeHandler = deleteUserTheme as unknown as {
 }
 
 const setFavoriteHandler = setFavorite as unknown as {
+    handler: (ctx: any, args: any) => Promise<any>
+}
+const reorderFavoritesHandler = reorderFavorites as unknown as {
     handler: (ctx: any, args: any) => Promise<any>
 }
 const importLocalFavoritesHandler = importLocalFavorites as unknown as {
@@ -1059,6 +1063,53 @@ describe("settings", () => {
         expect(ctx.db.patch).toHaveBeenCalledWith(
             "settings-id",
             expect.objectContaining({ favoriteModelIds: ["model-new"] })
+        )
+    })
+
+    it("reorders synced favorites, ignores unknown IDs, and skips unchanged writes", async () => {
+        const ctx = createCtx({
+            _id: "settings-id",
+            userId: "user-1",
+            customModels: {},
+            favoriteModelIds: ["hidden", "a", "b"]
+        })
+
+        await reorderFavoritesHandler.handler(ctx, {
+            kind: "model",
+            orderedIds: ["b", "unknown", "a"],
+            seed: [],
+            replacements: []
+        })
+        expect(ctx.db.patch).toHaveBeenCalledWith(
+            "settings-id",
+            expect.objectContaining({ favoriteModelIds: ["hidden", "b", "a"] })
+        )
+
+        vi.mocked(ctx.db.patch).mockClear()
+        await reorderFavoritesHandler.handler(ctx, {
+            kind: "model",
+            orderedIds: ["a", "b"],
+            seed: [],
+            replacements: []
+        })
+        expect(ctx.db.patch).not.toHaveBeenCalled()
+    })
+
+    it("seeds persona favorites from defaults on the first reorder", async () => {
+        const ctx = createCtx({ _id: "settings-id", userId: "user-1", customModels: {} })
+
+        await reorderFavoritesHandler.handler(ctx, {
+            kind: "persona",
+            orderedIds: ["builtin:second", "builtin:first"],
+            seed: ["builtin:first", "builtin:second"],
+            replacements: []
+        })
+
+        expect(ctx.db.patch).toHaveBeenCalledWith(
+            "settings-id",
+            expect.objectContaining({
+                favoritePersonaKeys: ["builtin:second", "builtin:first"]
+            })
         )
     })
 })

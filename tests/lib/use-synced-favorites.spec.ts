@@ -2,8 +2,9 @@
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-const { importLocalFavorites, setFavorite, settingsState } = vi.hoisted(() => ({
+const { importLocalFavorites, reorderFavorites, setFavorite, settingsState } = vi.hoisted(() => ({
     importLocalFavorites: vi.fn(),
+    reorderFavorites: vi.fn(),
     setFavorite: vi.fn(),
     settingsState: { current: {} as Record<string, unknown> }
 }))
@@ -13,15 +14,21 @@ vi.mock("@/convex/_generated/api", () => ({
         settings: {
             getUserSettings: "getUserSettings",
             importLocalFavorites: "importLocalFavorites",
+            reorderFavorites: "reorderFavorites",
             setFavorite: "setFavorite"
         }
     }
 }))
 vi.mock("convex/react", () => ({
-    useMutation: (reference: string) =>
-        reference === "importLocalFavorites"
-            ? importLocalFavorites
-            : Object.assign(setFavorite, { withOptimisticUpdate: () => setFavorite })
+    useMutation: (reference: string) => {
+        if (reference === "importLocalFavorites") return importLocalFavorites
+        if (reference === "reorderFavorites") {
+            return Object.assign(reorderFavorites, {
+                withOptimisticUpdate: () => reorderFavorites
+            })
+        }
+        return Object.assign(setFavorite, { withOptimisticUpdate: () => setFavorite })
+    }
 }))
 vi.mock("@convex-dev/react-query", () => ({
     useConvexAuth: () => ({ isLoading: false, isAuthenticated: true })
@@ -51,6 +58,7 @@ describe("synced favorites hook", () => {
         window.localStorage.clear()
         settingsState.current = {}
         importLocalFavorites.mockReset().mockResolvedValue(null)
+        reorderFavorites.mockReset().mockResolvedValue(null)
         setFavorite.mockReset().mockResolvedValue(null)
     })
     afterEach(cleanup)
@@ -116,5 +124,21 @@ describe("synced favorites hook", () => {
 
         expect(hook.result.current.canAddFavorite).toBe(false)
         expect(setFavorite).not.toHaveBeenCalled()
+    })
+
+    it("persists a manual reorder and skips no-op reorders", () => {
+        settingsState.current = { favoriteModelIds: ["first", "second", "third"] }
+
+        const hook = renderFavorites("six")
+        act(() => hook.result.current.reorderFavorites(["first", "second", "third"]))
+        expect(reorderFavorites).not.toHaveBeenCalled()
+
+        act(() => hook.result.current.reorderFavorites(["third", "first", "second"]))
+        expect(reorderFavorites).toHaveBeenCalledWith({
+            kind: "model",
+            orderedIds: ["third", "first", "second"],
+            seed: ["first", "second", "third"],
+            replacements: []
+        })
     })
 })

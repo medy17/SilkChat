@@ -235,6 +235,7 @@ export function PrivacySettingsSkeleton() {
 export function PersonasSettingsSkeleton() {
     return (
         <SettingsSkeleton label="Loading personas" className="space-y-8">
+            <SkeletonFavoritesSection leading="avatar" />
             <div className="space-y-4">
                 <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
                     <SkeletonSectionHeading description />
@@ -316,19 +317,79 @@ export function ProviderListSkeleton() {
     )
 }
 
-export function ModelListSkeleton() {
+// Mirrors ReorderableFavoritesList's rows: grip, leading mark, name, star.
+function SkeletonFavoriteRow({ leading }: { leading: "icon" | "avatar" }) {
     return (
-        <SettingsSkeleton label="Loading models" className="space-y-8">
-            <div className="space-y-3">
-                <SkeletonSectionHeaderWithAction />
-                <Skeleton className="h-4 w-72 max-w-full" />
+        <Card className="flex-row items-center gap-2.5 rounded-[var(--radius-xl)] px-3 py-2.5 shadow-none">
+            <Skeleton className="size-7 shrink-0" />
+            {leading === "avatar" ? (
+                <Skeleton className="size-7 shrink-0 rounded-full" />
+            ) : (
+                <Skeleton className="size-5 shrink-0" />
+            )}
+            <Skeleton className="h-4 w-36 max-w-full" />
+            <Skeleton className="ml-auto size-7 shrink-0" />
+        </Card>
+    )
+}
+
+function SkeletonFavoritesSection({ leading }: { leading: "icon" | "avatar" }) {
+    return (
+        <div className="space-y-3">
+            <SkeletonSectionHeading description />
+            <div className="space-y-2">
+                {[0, 1, 2].map((index) => (
+                    <SkeletonFavoriteRow key={index} leading={leading} />
+                ))}
             </div>
-            <div className="space-y-3">
-                <SkeletonSectionHeading />
-                <SkeletonRows count={5}>
-                    <SkeletonCardRow leading="none" />
-                </SkeletonRows>
-            </div>
+        </div>
+    )
+}
+
+/**
+ * The Models tab shows one view at a time: the section overview, Favorites, or a list section.
+ * Each skeleton mirrors the view the URL is about to show.
+ */
+export function ModelListSkeleton({
+    view = "overview"
+}: {
+    view?: "overview" | "favorites" | "list"
+}) {
+    if (view === "overview") {
+        return (
+            <SettingsSkeleton label="Loading models">
+                <Card className="gap-0 overflow-hidden py-0 shadow-none">
+                    {[0, 1, 2].map((index) => (
+                        <div
+                            key={index}
+                            className="flex items-center gap-3 border-t px-4 py-3 first:border-t-0"
+                        >
+                            <Skeleton className="size-4 shrink-0" />
+                            <div className="min-w-0 flex-1 space-y-1.5 py-0.5">
+                                <Skeleton className="h-4 w-24" />
+                                <Skeleton className="h-3 w-64 max-w-full" />
+                            </div>
+                            <Skeleton className="size-4 shrink-0" />
+                        </div>
+                    ))}
+                </Card>
+            </SettingsSkeleton>
+        )
+    }
+
+    return (
+        <SettingsSkeleton label="Loading models" className="space-y-3">
+            <Skeleton className="h-8 w-24" />
+            {view === "favorites" ? (
+                <SkeletonFavoritesSection leading="icon" />
+            ) : (
+                <div className="space-y-3">
+                    <SkeletonSectionHeading />
+                    <SkeletonRows count={5}>
+                        <SkeletonCardRow leading="none" />
+                    </SkeletonRows>
+                </div>
+            )}
         </SettingsSkeleton>
     )
 }

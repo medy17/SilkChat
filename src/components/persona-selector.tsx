@@ -12,13 +12,18 @@ import {
     ResponsivePopoverTrigger
 } from "@/components/ui/responsive-popover"
 import { ScrollArea } from "@/components/ui/scroll-area"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import {
+    DETAIL_TOOLTIP_DELAY_MS,
+    Tooltip,
+    TooltipContent,
+    TooltipTrigger
+} from "@/components/ui/tooltip"
 import { api } from "@/convex/_generated/api"
 import type { Id } from "@/convex/_generated/dataModel"
 import { useSession } from "@/hooks/auth-hooks"
 import { useIsMobile } from "@/hooks/use-mobile"
 import { useAvatarAccent } from "@/hooks/use-avatar-accent"
-import { useSyncedFavorites } from "@/hooks/use-synced-favorites"
+import { usePersonaFavorites } from "@/hooks/use-persona-favorites"
 import {
     notifyModelReplacement,
     resolveAvailableModelReplacement
@@ -32,9 +37,7 @@ import { clearPersonaOnboardingHandoff } from "@/lib/persona-onboarding"
 import { SYNTHETIC_PERSONA_OPENING_ID } from "@/lib/personas/builtins"
 import {
     PERSONA_FAVORITES_SECTION_ID,
-    getDefaultFavoritePersonaKeys,
-    getFavoritePersonaKeysByRecentlyAdded,
-    getPersonaFavoritesStorageKey
+    getFavoritePersonaKeysByRecentlyAdded
 } from "@/lib/persona-favorites"
 import { useSharedModels } from "@/lib/shared-models"
 import { COMPOSER_SHAPE_CLASS, ComposerMorph } from "@/components/composer/morph"
@@ -43,6 +46,7 @@ import { useConvexAuth } from "@convex-dev/react-query"
 import { useNavigate } from "@tanstack/react-router"
 import { useQuery } from "convex-helpers/react/cache"
 import {
+    ArrowUpDown,
     Bot,
     CheckCircle,
     ChevronDown,
@@ -777,33 +781,22 @@ export function PersonaSelector({
         if (!resolvedPickerOptions) return []
         return [...resolvedPickerOptions.builtIns, ...resolvedPickerOptions.userPersonas]
     }, [resolvedPickerOptions])
-    const defaultFavoritePersonaKeys = useMemo(
+    const userPersonaKeys = useMemo(
         () =>
-            getDefaultFavoritePersonaKeys(
-                (resolvedPickerOptions?.userPersonas ?? []).map((persona) =>
-                    getSelectValue("user", persona.id)
-                )
+            (resolvedPickerOptions?.userPersonas ?? []).map((persona) =>
+                getSelectValue("user", persona.id)
             ),
         [resolvedPickerOptions]
     )
-    const resolvePersonaFavoriteKey = useMemo(() => {
-        if (allOptions.length === 0) return undefined
-        const availablePersonaKeys = new Set(
-            allOptions.map((persona) => getSelectValue(persona.source, persona.id))
-        )
-        return (personaKey: string) => (availablePersonaKeys.has(personaKey) ? personaKey : null)
-    }, [allOptions])
-    const {
-        favoriteIds: favoritePersonaKeys,
-        canAddFavorite,
-        toggleFavorite
-    } = useSyncedFavorites({
-        kind: "persona",
-        userId: session.user?.id,
-        legacyStorageKey: session.user?.id ? getPersonaFavoritesStorageKey(session.user.id) : null,
-        defaultIds: defaultFavoritePersonaKeys,
-        resolveId: resolvePersonaFavoriteKey
-    })
+    const availablePersonaKeys = useMemo(
+        () => allOptions.map((persona) => getSelectValue(persona.source, persona.id)),
+        [allOptions]
+    )
+    const { favoritePersonaKeys, canAddFavorite, toggleFavorite } = usePersonaFavorites(
+        session.user?.id,
+        availablePersonaKeys,
+        userPersonaKeys
+    )
 
     const modelNamesById = useMemo(() => {
         const models = [...sharedModels, ...availableModels]
@@ -1072,6 +1065,54 @@ export function PersonaSelector({
             </div>
         )
 
+    const showReorderFavoritesLink =
+        Boolean(session.user?.id) &&
+        activeSection === PERSONA_FAVORITES_SECTION_ID &&
+        !searchValue.trim() &&
+        favoritePersonaKeys.length >= 2
+
+    const navigateToPersonaSettings = useCallback(() => {
+        setIsPickerOpen(false)
+
+        let didNavigate = false
+        let fallbackTimeoutId: number | null = null
+        const doNavigate = () => {
+            if (didNavigate) return
+            didNavigate = true
+            window.removeEventListener("popstate", doNavigate)
+            if (fallbackTimeoutId !== null) {
+                window.clearTimeout(fallbackTimeoutId)
+                fallbackTimeoutId = null
+            }
+            void navigate({ to: "/settings/personas" })
+        }
+
+        if (isMobile) {
+            window.addEventListener("popstate", doNavigate, { once: true })
+            fallbackTimeoutId = window.setTimeout(doNavigate, 150)
+        } else {
+            doNavigate()
+        }
+    }, [isMobile, navigate, setIsPickerOpen])
+
+    const reorderFavoritesButton = (
+        <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            tabIndex={showReorderFavoritesLink ? 0 : -1}
+            aria-hidden={!showReorderFavoritesLink}
+            aria-label="Reorder favorites"
+            onClick={navigateToPersonaSettings}
+            className={cn(
+                "absolute top-1/2 right-1.5 size-7 -translate-y-1/2 rounded-[var(--radius-md)] text-muted-foreground transition-opacity duration-150 hover:bg-background/60 hover:text-foreground",
+                showReorderFavoritesLink ? "opacity-100" : "pointer-events-none opacity-0"
+            )}
+        >
+            <ArrowUpDown className="size-4" />
+        </Button>
+    )
+
     const slotKey = !threadId
         ? "persona-picker"
         : lockedPersonaName
@@ -1145,40 +1186,25 @@ export function PersonaSelector({
                                             value={searchValue}
                                             onChange={(event) => setSearchValue(event.target.value)}
                                             placeholder="Search personas..."
-                                            className="h-10 border-0 bg-secondary/60 pl-9 shadow-none focus-visible:ring-2"
+                                            className="h-10 border-0 bg-secondary/60 pr-10 pl-9 shadow-none focus-visible:ring-2"
                                         />
+                                        {isMobile ? (
+                                            reorderFavoritesButton
+                                        ) : (
+                                            <Tooltip delayDuration={DETAIL_TOOLTIP_DELAY_MS}>
+                                                <TooltipTrigger asChild>
+                                                    {reorderFavoritesButton}
+                                                </TooltipTrigger>
+                                                <TooltipContent side="top" className="z-[90]">
+                                                    Reorder favorites
+                                                </TooltipContent>
+                                            </Tooltip>
+                                        )}
                                     </div>
                                     <button
                                         type="button"
                                         className="inline-flex h-10 shrink-0 items-center gap-2 rounded-[var(--radius-md)] border border-border bg-secondary/60 px-3 font-medium text-foreground text-sm transition-colors hover:bg-secondary/80"
-                                        onClick={() => {
-                                            setIsPickerOpen(false)
-
-                                            let didNavigate = false
-                                            let fallbackTimeoutId: number | null = null
-                                            const doNavigate = () => {
-                                                if (didNavigate) return
-                                                didNavigate = true
-                                                window.removeEventListener("popstate", doNavigate)
-                                                if (fallbackTimeoutId !== null) {
-                                                    window.clearTimeout(fallbackTimeoutId)
-                                                    fallbackTimeoutId = null
-                                                }
-                                                void navigate({ to: "/settings/personas" })
-                                            }
-
-                                            if (isMobile) {
-                                                window.addEventListener("popstate", doNavigate, {
-                                                    once: true
-                                                })
-                                                fallbackTimeoutId = window.setTimeout(
-                                                    doNavigate,
-                                                    150
-                                                )
-                                            } else {
-                                                doNavigate()
-                                            }
-                                        }}
+                                        onClick={navigateToPersonaSettings}
                                     >
                                         <Plus className="size-4" />
                                         <span className="hidden sm:inline">Create persona</span>
