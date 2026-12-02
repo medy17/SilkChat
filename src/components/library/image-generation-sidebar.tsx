@@ -19,7 +19,6 @@ import { Input } from "@/components/ui/input"
 import { Slider } from "@/components/ui/slider"
 import { Switch } from "@/components/ui/switch"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { Textarea } from "@/components/ui/textarea"
 import { api } from "@/convex/_generated/api"
 import type {
     ImageQuality,
@@ -29,7 +28,19 @@ import type {
 } from "@/convex/lib/models"
 import { describeImageSizeFailure, resolveImageSizeForModel } from "@/convex/lib/models/fal"
 import { isModelSunset } from "@/convex/lib/models/lifecycle"
+import {
+    IMAGE_PROMPT_HIGHLIGHT_MAX_CHARS,
+    IMAGE_PROMPT_HIGHLIGHT_MIN_CHARS,
+    type PromptHighlightJumpTarget,
+    type PromptHighlightSpan,
+    getNextRange,
+    getNextSpanForCategory,
+    getPromptHighlightCategorySummaries
+} from "@/convex/lib/image_prompt_highlights"
+import { IMAGE_PROMPT_SHORTEN_MAX_CHARS } from "@/convex/lib/image_prompt_remix"
+import type { ImagePromptRange } from "@/convex/lib/image_prompt_spans"
 import { useSession, useToken } from "@/hooks/auth-hooks"
+import { useImagePromptHighlights } from "@/hooks/use-image-prompt-highlights"
 import {
     notifyModelReplacement,
     resolveAvailableModelReplacement
@@ -61,10 +72,33 @@ import { useSharedModels } from "@/lib/shared-models"
 import { cn } from "@/lib/utils"
 import { useAction, useMutation } from "convex/react"
 import { ConvexError } from "convex/values"
-import { ArrowLeft, ChevronRight, ImagePlus, Loader2, Minus, Plus, Sparkles, X } from "lucide-react"
+import {
+    ArrowLeft,
+    ChevronRight,
+    PencilLine,
+    ImagePlus,
+    Loader2,
+    Minus,
+    Plus,
+    Sparkles,
+    X
+} from "lucide-react"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { toast } from "sonner"
 import { useGenerationStore } from "./generation-store"
+import {
+    ImagePromptEditor,
+    getPromptHighlightColor,
+    type ImagePromptEditorHandle,
+    type ImagePromptEditorIssue,
+    type ImagePromptSelectionTarget
+} from "./image-prompt-editor"
+import {
+    ImagePromptRecomposeRow,
+    ImagePromptRemixMenu,
+    ImagePromptSelectionToolbar,
+    usePromptToolOp
+} from "./image-prompt-remix"
 import {
     type LibraryReference,
     areReferencesStale,
@@ -211,6 +245,9 @@ const getFileSha256 = async (file: File) => {
         .map((byte) => byte.toString(16).padStart(2, "0"))
         .join("")
 }
+
+// How long a chip keeps its phrases lit before they fade out.
+const PROMPT_FLASH_HOLD_MS = 10_000
 
 export function ImageGenerationSidebar({ disabled = false }: { disabled?: boolean }) {
     const { token } = useToken()
@@ -372,7 +409,177 @@ export function ImageGenerationSidebar({ disabled = false }: { disabled?: boolea
     const [sessionRevealedLegacyModelIds, setSessionRevealedLegacyModelIds] = useState<Set<string>>(
         () => new Set()
     )
-    const promptTextareaRef = useRef<HTMLTextAreaElement>(null)
+    const promptEditorRef = useRef<ImagePromptEditorHandle>(null)
+    // Prompt tools (tagging, remixes, changes) are a Pro feature with no upsell yet, so other
+    // plans get the plain editor.
+    const canUsePromptTools = creditPlan === "pro"
+    const promptHighlightsOn = useGenerationStore((state) => state.promptHighlights)
+    const setPromptHighlights = useGenerationStore((state) => state.setPromptHighlights)
+    const promptHighlightsActive = canUsePromptTools && promptHighlightsOn
+    // Over the tools' limit only Shorten works, and tagging stops until the prompt is back under.
+    const promptOverToolLimit = prompt.length > IMAGE_PROMPT_HIGHLIGHT_MAX_CHARS
+    const {
+        spans: highlightSpans,
+        isAnalyzing: highlightsAnalyzing,
+        notice: highlightsNotice
+    } = useImagePromptHighlights({
+        prompt,
+        enabled: promptHighlightsActive && !promptOverToolLimit
+    })
+    const highlightsPausedMessage =
+        promptHighlightsActive && promptOverToolLimit
+            ? `Highlights are paused while the prompt is over ${IMAGE_PROMPT_HIGHLIGHT_MAX_CHARS.toLocaleString("en-US")} characters.`
+            : highlightsNotice
+              ? `Highlights are paused. ${highlightsNotice}`
+              : null
+    // Too short (or too long) to rewrite or change; the tools stay visible but disabled.
+    const promptLongEnough = prompt.trim().length >= IMAGE_PROMPT_HIGHLIGHT_MIN_CHARS
+    const promptReady = promptLongEnough && !promptOverToolLimit
+    const canShortenPrompt = promptLongEnough && prompt.length <= IMAGE_PROMPT_SHORTEN_MAX_CHARS
+    // A rewrite in flight holds off typing, which would throw its result away. Riff only
+    // fetches alternatives, so typing carries on.
+    const promptToolOp = usePromptToolOp()
+    const promptLocked = promptToolOp !== null && promptToolOp !== "riff"
+    // Touch screens dock the selection toolbar in the prompt card instead of floating it over
+    // the text, where the system selection menu sits.
+    const dockSelectionToolbar = canUsePromptTools && isTouchDevice
+    const [dockedSelection, setDockedSelection] = useState<ImagePromptSelectionTarget | null>(null)
+    useEffect(() => {
+        if (!dockSelectionToolbar || promptOverToolLimit) setDockedSelection(null)
+    }, [dockSelectionToolbar, promptOverToolLimit])
+    // The chip target whose phrases are lit. It holds, then clears so the marks fade out.
+    const [flashTarget, setFlashTarget] = useState<PromptHighlightJumpTarget | null>(null)
+    const flashTimerRef = useRef<number | undefined>(undefined)
+    const flashHighlights = (target: PromptHighlightJumpTarget) => {
+        window.clearTimeout(flashTimerRef.current)
+        setFlashTarget(target)
+        flashTimerRef.current = window.setTimeout(() => setFlashTarget(null), PROMPT_FLASH_HOLD_MS)
+    }
+    useEffect(() => () => window.clearTimeout(flashTimerRef.current), [])
+    // The editor's spans, mapped through edits since the last tagging result.
+    const [liveHighlightSpans, setLiveHighlightSpans] = useState<PromptHighlightSpan[]>([])
+    // Conflict and duplicate groups from the last on-demand check, mapped through edits.
+    const [promptIssues, setPromptIssues] = useState<ImagePromptEditorIssue[]>([])
+    const highlightJumpChips = useMemo(() => {
+        if (!promptHighlightsActive) return []
+        const chips: { id: PromptHighlightJumpTarget; label: string; color: string }[] =
+            getPromptHighlightCategorySummaries(liveHighlightSpans).map((summary) => ({
+                id: summary.id,
+                label: summary.shortLabel,
+                color: getPromptHighlightColor(summary.id)
+            }))
+        if (liveHighlightSpans.some((span) => span.risky)) {
+            chips.push({ id: "risky", label: "Flagged", color: "var(--destructive)" })
+        }
+        if (promptIssues.length > 0) {
+            chips.push({ id: "issues", label: "Issues", color: "var(--muted-foreground)" })
+        }
+        return chips
+    }, [liveHighlightSpans, promptHighlightsActive, promptIssues])
+    // The issue a selection belongs to: one of its ranges exactly, or, for a highlighted
+    // phrase, an overlapping range (tags and issue ranges can differ by a word).
+    const findSelectionIssue = (target: ImagePromptSelectionTarget) =>
+        promptIssues.find((issue) =>
+            issue.ranges.some((range) => range.from === target.from && range.to === target.to)
+        ) ??
+        (target.span
+            ? promptIssues.find((issue) =>
+                  issue.ranges.some((range) => target.from < range.to && target.to > range.from)
+              )
+            : undefined)
+    const renderSelectionToolbar = (
+        target: ImagePromptSelectionTarget,
+        placement: "above" | "below" | "docked"
+    ) => (
+        <ImagePromptSelectionToolbar
+            key={`${target.from}:${target.to}:${target.span?.category ?? ""}:${target.text}`}
+            target={target}
+            placement={placement}
+            editorRef={promptEditorRef}
+            issue={findSelectionIssue(target)}
+            onDescribeChange={() => openRecompose({ from: target.from, to: target.to })}
+            onClose={() => promptEditorRef.current?.clearSelection()}
+        />
+    )
+    // Issue marks belong to highlights: turning them off clears the marks and Resolve.
+    useEffect(() => {
+        if (!promptHighlightsActive) promptEditorRef.current?.setIssues([])
+    }, [promptHighlightsActive])
+    useEffect(() => {
+        if (flashTarget && !highlightJumpChips.some((chip) => chip.id === flashTarget)) {
+            setFlashTarget(null)
+        }
+    }, [flashTarget, highlightJumpChips])
+
+    const handleJumpToHighlightCategory = (target: PromptHighlightJumpTarget) => {
+        const editor = promptEditorRef.current
+        if (!editor) return
+        const next =
+            target === "issues"
+                ? getNextRange(
+                      // A phrase in two issues is one stop, or the jump would stall on it.
+                      [
+                          ...new Map(
+                              editor
+                                  .getIssues()
+                                  .flatMap((issue) => issue.ranges)
+                                  .map((range) => [`${range.from}:${range.to}`, range])
+                          ).values()
+                      ].sort((left, right) => left.from - right.from),
+                      editor.getSelection()
+                  )?.range
+                : getNextSpanForCategory(editor.getMappedSpans(), target, editor.getSelection())
+                      ?.span
+        if (!next) return
+        editor.jumpToRange(next.from, next.to)
+        flashHighlights(target)
+    }
+    // Prompt tools, flush right: describe a change, then the wand (which holds the highlights
+    // switch). The open field's send button takes the wand's place.
+    const renderPromptTools = () => (
+        <>
+            <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label="Describe a change"
+                // Disabled while another tool runs, whose spinner this row would hide.
+                disabled={generationPanelDisabled || !promptReady || promptToolOp !== null}
+                // Keeps the editor's selection, which scopes the change.
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => openRecompose()}
+                className="size-8 shrink-0 text-muted-foreground hover:text-foreground"
+            >
+                <PencilLine />
+            </Button>
+            <ImagePromptRemixMenu
+                editorRef={promptEditorRef}
+                disabled={generationPanelDisabled}
+                promptReady={promptReady}
+                canShorten={canShortenPrompt}
+                highlightsOn={promptHighlightsActive}
+                onHighlightsChange={setPromptHighlights}
+                // A fresh check lights up what it found.
+                onIssuesFound={() => flashHighlights("issues")}
+            />
+        </>
+    )
+    // While open, the prompt card's bottom row is the instruction field. A selection (or the
+    // span the toolbar was opened from) limits the change to that text.
+    const [recompose, setRecompose] = useState<{
+        scope: ImagePromptRange | null
+        key: number
+    } | null>(null)
+    const openRecompose = (scope?: ImagePromptRange) => {
+        const editor = promptEditorRef.current
+        if (!editor) return
+        const range = scope ?? editor.getSelection()
+        setRecompose({ scope: range.to > range.from ? range : null, key: Date.now() })
+    }
+    const closeRecompose = () => {
+        setRecompose(null)
+        promptEditorRef.current?.focus()
+    }
     const promptResizeRef = useRef<{
         pointerId: number
         startY: number
@@ -399,15 +606,15 @@ export function ImageGenerationSidebar({ disabled = false }: { disabled?: boolea
     const handlePromptResizeStart = (event: React.PointerEvent<HTMLButtonElement>) => {
         if (isTouchDevice || event.button !== 0) return
 
-        const textarea = promptTextareaRef.current
-        if (!textarea) return
+        const promptElement = promptEditorRef.current?.getElement() ?? null
+        if (!promptElement) return
 
         event.preventDefault()
         event.currentTarget.setPointerCapture(event.pointerId)
         promptResizeRef.current = {
             pointerId: event.pointerId,
             startY: event.clientY,
-            startHeight: textarea.getBoundingClientRect().height,
+            startHeight: promptElement.getBoundingClientRect().height,
             maxHeight: Math.max(
                 MIN_PROMPT_HEIGHT,
                 Math.floor(window.innerHeight * MAX_PROMPT_VIEWPORT_RATIO)
@@ -795,13 +1002,15 @@ export function ImageGenerationSidebar({ disabled = false }: { disabled?: boolea
         e.target.value = ""
     }
 
-    const handlePaste = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
+    const handlePaste = (e: ClipboardEvent | React.ClipboardEvent<HTMLTextAreaElement>) => {
         if (generationPanelDisabled || selectedRequiresPlanUpgrade) {
             e.preventDefault()
             return
         }
 
-        const files = Array.from(e.clipboardData.items)
+        const items = e.clipboardData?.items
+        if (!items) return
+        const files = Array.from(items)
             .filter((item) => item.type.startsWith("image/"))
             .map((item) => item.getAsFile())
             .filter((file): file is File => file !== null)
@@ -1402,19 +1611,29 @@ export function ImageGenerationSidebar({ disabled = false }: { disabled?: boolea
                             {/* Prompt, with its references inside the field like composer attachments. */}
                             <div className="flex flex-col gap-2">
                                 <div className="overflow-hidden rounded-[var(--radius-lg)] border border-input shadow-xs dark:bg-input/30">
-                                    <Textarea
-                                        ref={promptTextareaRef}
-                                        aria-label="Prompt"
-                                        placeholder="Describe your image..."
+                                    <ImagePromptEditor
+                                        ref={promptEditorRef}
                                         value={prompt}
-                                        onChange={(e) => setPrompt(e.target.value)}
+                                        onChange={setPrompt}
+                                        spans={highlightSpans}
+                                        flashTarget={flashTarget}
+                                        placeholder="Describe your image..."
+                                        disabled={generationPanelDisabled}
+                                        locked={promptLocked}
+                                        height={promptHeight}
                                         onPaste={handlePaste}
-                                        style={
-                                            promptHeight === null
-                                                ? undefined
-                                                : { height: promptHeight }
+                                        onSpansChange={setLiveHighlightSpans}
+                                        onIssuesChange={setPromptIssues}
+                                        renderSelectionToolbar={
+                                            canUsePromptTools && !promptOverToolLimit
+                                                ? renderSelectionToolbar
+                                                : undefined
                                         }
-                                        className="field-sizing-fixed max-h-[40dvh] min-h-[7rem] resize-none overflow-y-auto rounded-none border-0 bg-transparent px-3 py-3 text-foreground shadow-none placeholder:text-muted-foreground focus-visible:ring-0"
+                                        onSelectionTargetChange={
+                                            dockSelectionToolbar && !promptOverToolLimit
+                                                ? setDockedSelection
+                                                : undefined
+                                        }
                                     />
 
                                     {referenceCount > 0 && (
@@ -1470,48 +1689,125 @@ export function ImageGenerationSidebar({ disabled = false }: { disabled?: boolea
                                     )}
 
                                     <div className="flex items-center p-1">
-                                        <Button
-                                            type="button"
-                                            variant="ghost"
-                                            size="icon"
-                                            aria-label="Add reference images"
-                                            onClick={() => fileInputRef.current?.click()}
-                                            disabled={
-                                                !supportsReferenceImagesForSelection ||
-                                                selectedRequiresPlanUpgrade
-                                            }
-                                            className="size-8 text-muted-foreground hover:text-foreground"
-                                        >
-                                            <ImagePlus />
-                                        </Button>
-                                        {!isTouchDevice ? (
+                                        {recompose && canUsePromptTools ? (
+                                            <ImagePromptRecomposeRow
+                                                key={recompose.key}
+                                                editorRef={promptEditorRef}
+                                                scope={recompose.scope}
+                                                prompt={prompt}
+                                                onClose={closeRecompose}
+                                            />
+                                        ) : dockedSelection ? (
+                                            renderSelectionToolbar(dockedSelection, "docked")
+                                        ) : (
                                             <>
-                                                <button
+                                                <Button
                                                     type="button"
-                                                    aria-label="Resize prompt vertically"
-                                                    onPointerDown={handlePromptResizeStart}
-                                                    onPointerMove={handlePromptResizeMove}
-                                                    onPointerUp={handlePromptResizeEnd}
-                                                    onPointerCancel={handlePromptResizeEnd}
-                                                    className="group flex h-8 flex-1 cursor-ns-resize touch-none items-center justify-center outline-none"
+                                                    variant="ghost"
+                                                    size="icon"
+                                                    aria-label="Add reference images"
+                                                    onClick={() => fileInputRef.current?.click()}
+                                                    disabled={
+                                                        !supportsReferenceImagesForSelection ||
+                                                        selectedRequiresPlanUpgrade
+                                                    }
+                                                    className="size-8 text-muted-foreground hover:text-foreground"
                                                 >
-                                                    <span
-                                                        className={cn(
-                                                            "h-0.5 w-8 rounded-[var(--radius-sm)] bg-muted-foreground/25 transition-colors group-hover:bg-muted-foreground/60 group-focus-visible:bg-muted-foreground/60",
-                                                            isResizingPrompt &&
-                                                                "bg-muted-foreground/60"
+                                                    <ImagePlus />
+                                                </Button>
+                                                {!isTouchDevice ? (
+                                                    <>
+                                                        {/* Balances the prompt tools on the right. */}
+                                                        {canUsePromptTools && (
+                                                            <div
+                                                                aria-hidden="true"
+                                                                className="size-8 shrink-0"
+                                                            />
                                                         )}
-                                                    />
-                                                </button>
-                                                {/* Balances the add button so the grip stays centered. */}
-                                                <div
-                                                    aria-hidden="true"
-                                                    className="size-8 shrink-0"
-                                                />
+                                                        <button
+                                                            type="button"
+                                                            aria-label="Resize prompt vertically"
+                                                            onPointerDown={handlePromptResizeStart}
+                                                            onPointerMove={handlePromptResizeMove}
+                                                            onPointerUp={handlePromptResizeEnd}
+                                                            onPointerCancel={handlePromptResizeEnd}
+                                                            className="group flex h-8 flex-1 cursor-ns-resize touch-none items-center justify-center outline-none"
+                                                        >
+                                                            <span
+                                                                className={cn(
+                                                                    "h-0.5 w-8 rounded-[var(--radius-sm)] bg-muted-foreground/25 transition-colors group-hover:bg-muted-foreground/60 group-focus-visible:bg-muted-foreground/60",
+                                                                    isResizingPrompt &&
+                                                                        "bg-muted-foreground/60"
+                                                                )}
+                                                            />
+                                                        </button>
+                                                        {canUsePromptTools ? (
+                                                            renderPromptTools()
+                                                        ) : (
+                                                            // Balances the add button so the grip stays centered.
+                                                            <div
+                                                                aria-hidden="true"
+                                                                className="size-8 shrink-0"
+                                                            />
+                                                        )}
+                                                    </>
+                                                ) : canUsePromptTools ? (
+                                                    <div className="ml-auto flex">
+                                                        {renderPromptTools()}
+                                                    </div>
+                                                ) : null}
                                             </>
-                                        ) : null}
+                                        )}
                                     </div>
                                 </div>
+
+                                {highlightJumpChips.length > 0 && (
+                                    <div
+                                        aria-label="Jump to prompt sections"
+                                        // Dims while a new tagging pass runs.
+                                        className={cn(
+                                            "flex flex-wrap items-center gap-1 transition-opacity",
+                                            highlightsAnalyzing && "opacity-60"
+                                        )}
+                                    >
+                                        {highlightJumpChips.map((chip) => {
+                                            const isFocused = flashTarget === chip.id
+                                            return (
+                                                <button
+                                                    key={chip.id}
+                                                    type="button"
+                                                    aria-label={`Jump to ${chip.label}`}
+                                                    onMouseDown={(event) => event.preventDefault()}
+                                                    onClick={() =>
+                                                        handleJumpToHighlightCategory(chip.id)
+                                                    }
+                                                    className={cn(
+                                                        "inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] px-2 py-0.5 font-medium text-[0.6875rem] text-sidebar-foreground/85 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-sidebar-ring",
+                                                        SIDEBAR_TRACK_CLASS,
+                                                        isFocused
+                                                            ? "bg-sidebar-accent text-sidebar-foreground"
+                                                            : "hover:bg-sidebar-accent hover:text-sidebar-foreground"
+                                                    )}
+                                                >
+                                                    <span
+                                                        aria-hidden="true"
+                                                        className="size-1.5 shrink-0 rounded-[var(--radius-sm)]"
+                                                        style={{
+                                                            backgroundColor: chip.color
+                                                        }}
+                                                    />
+                                                    <span>{chip.label}</span>
+                                                </button>
+                                            )
+                                        })}
+                                    </div>
+                                )}
+
+                                {highlightsPausedMessage && (
+                                    <p className="text-muted-foreground text-xs">
+                                        {highlightsPausedMessage}
+                                    </p>
+                                )}
 
                                 {!supportsReferenceImagesForSelection && (
                                     <p className="text-muted-foreground text-xs">

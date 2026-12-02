@@ -20,7 +20,8 @@ describe("library-generation-store", () => {
             selectedModelCounts: {},
             aspectRatio: "1:1",
             resolution: "1K",
-            transparentBackgroundModelIds: []
+            transparentBackgroundModelIds: [],
+            promptHighlights: true
         })
     })
 
@@ -34,6 +35,7 @@ describe("library-generation-store", () => {
         useGenerationStore.getState().setModelTransparentBackground("image-b", true)
         useGenerationStore.getState().setModelTransparentBackground("image-a", true)
         useGenerationStore.getState().setModelTransparentBackground("image-b", false)
+        useGenerationStore.getState().setPromptHighlights(false)
 
         expect(useGenerationStore.getState()).toMatchObject({
             prompt: "sunset over the ocean",
@@ -50,7 +52,8 @@ describe("library-generation-store", () => {
                 selectedModelCounts: { "image-a": 2, "image-b": 1 },
                 aspectRatio: "16:9",
                 resolution: "2K",
-                transparentBackgroundModelIds: ["image-a"]
+                transparentBackgroundModelIds: ["image-a"],
+                promptHighlights: false
             },
             version: 0
         })
@@ -75,7 +78,8 @@ describe("library-generation-store", () => {
                 selectedModelCounts: {},
                 aspectRatio: "1:1",
                 resolution: "1K",
-                transparentBackgroundModelIds: []
+                transparentBackgroundModelIds: [],
+                promptHighlights: true
             },
             version: 0
         })

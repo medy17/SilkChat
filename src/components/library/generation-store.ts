@@ -44,6 +44,8 @@ interface GenerationStore {
     aspectRatio: string
     resolution: string
     transparentBackgroundModelIds: string[]
+    // Category colors and tagging in the prompt editor.
+    promptHighlights: boolean
     addPendingGeneration: (info: PendingGeneration) => void
     removePendingGeneration: (id: string, options?: { countCompleted?: boolean }) => void
     setPrompt: (prompt: string) => void
@@ -56,6 +58,7 @@ interface GenerationStore {
     setAspectRatio: (aspectRatio: string) => void
     setResolution: (resolution: string) => void
     setModelTransparentBackground: (modelId: string, transparent: boolean) => void
+    setPromptHighlights: (on: boolean) => void
 }
 
 export const useGenerationStore = create<GenerationStore>()(
@@ -69,6 +72,7 @@ export const useGenerationStore = create<GenerationStore>()(
             aspectRatio: "1:1",
             resolution: "1K",
             transparentBackgroundModelIds: [],
+            promptHighlights: true,
             addPendingGeneration: (info) =>
                 set((state) => ({
                     pendingGenerations: [info, ...state.pendingGenerations]
@@ -101,7 +105,8 @@ export const useGenerationStore = create<GenerationStore>()(
                     transparentBackgroundModelIds: transparent
                         ? [...new Set([...state.transparentBackgroundModelIds, modelId])]
                         : state.transparentBackgroundModelIds.filter((id) => id !== modelId)
-                }))
+                })),
+            setPromptHighlights: (promptHighlights) => set({ promptHighlights })
         }),
         {
             name: LIBRARY_GENERATION_STORE_KEY,
@@ -111,7 +116,8 @@ export const useGenerationStore = create<GenerationStore>()(
                 selectedModelCounts: state.selectedModelCounts,
                 aspectRatio: state.aspectRatio,
                 resolution: state.resolution,
-                transparentBackgroundModelIds: state.transparentBackgroundModelIds
+                transparentBackgroundModelIds: state.transparentBackgroundModelIds,
+                promptHighlights: state.promptHighlights
             })
         }
     )

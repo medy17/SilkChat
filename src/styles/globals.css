@@ -53,6 +53,25 @@
     --chart-3: oklch(0.72 0 0);
     --chart-4: oklch(0.92 0 0);
     --chart-5: oklch(0.56 0 0);
+    --prompt-hl-subject: oklch(0.58 0.16 255);
+    --prompt-hl-clothing: oklch(0.57 0.17 330);
+    --prompt-hl-pose: oklch(0.55 0.15 160);
+    --prompt-hl-place: oklch(0.55 0.14 205);
+    --prompt-hl-time-lighting: oklch(0.62 0.16 70);
+    --prompt-hl-camera: oklch(0.56 0.16 295);
+    --prompt-hl-style: oklch(0.59 0.17 35);
+    --prompt-hl-format: oklch(0.58 0.13 115);
+    --prompt-mark-subject: oklch(0.86 0.1 255);
+    --prompt-mark-clothing: oklch(0.86 0.12 330);
+    --prompt-mark-pose: oklch(0.88 0.13 160);
+    --prompt-mark-place: oklch(0.88 0.1 205);
+    --prompt-mark-time-lighting: oklch(0.91 0.15 88);
+    --prompt-mark-camera: oklch(0.86 0.11 295);
+    --prompt-mark-style: oklch(0.87 0.11 45);
+    --prompt-mark-format: oklch(0.91 0.15 120);
+    --prompt-mark-risky: oklch(0.86 0.11 25);
+    --prompt-mark-conflict: oklch(0.87 0.12 60);
+    --prompt-mark-repeat: oklch(0.88 0.08 235);
     --sidebar: oklch(0.99 0 0);
     --sidebar-foreground: oklch(0 0 0);
     --sidebar-primary: oklch(0 0 0);
@@ -112,6 +131,25 @@ html {
     --chart-3: oklch(0.56 0 0);
     --chart-4: oklch(0.44 0 0);
     --chart-5: oklch(0.92 0 0);
+    --prompt-hl-subject: oklch(0.74 0.14 255);
+    --prompt-hl-clothing: oklch(0.75 0.15 330);
+    --prompt-hl-pose: oklch(0.75 0.13 160);
+    --prompt-hl-place: oklch(0.74 0.12 205);
+    --prompt-hl-time-lighting: oklch(0.8 0.15 75);
+    --prompt-hl-camera: oklch(0.75 0.14 295);
+    --prompt-hl-style: oklch(0.76 0.15 35);
+    --prompt-hl-format: oklch(0.78 0.14 115);
+    --prompt-mark-subject: oklch(0.47 0.14 255);
+    --prompt-mark-clothing: oklch(0.46 0.15 330);
+    --prompt-mark-pose: oklch(0.46 0.11 160);
+    --prompt-mark-place: oklch(0.47 0.1 205);
+    --prompt-mark-time-lighting: oklch(0.5 0.11 70);
+    --prompt-mark-camera: oklch(0.46 0.15 295);
+    --prompt-mark-style: oklch(0.48 0.14 40);
+    --prompt-mark-format: oklch(0.49 0.11 120);
+    --prompt-mark-risky: oklch(0.47 0.16 25);
+    --prompt-mark-conflict: oklch(0.48 0.13 55);
+    --prompt-mark-repeat: oklch(0.46 0.1 235);
     --sidebar: oklch(0.16 0 0);
     --sidebar-foreground: oklch(0.94 0 0);
     --sidebar-primary: oklch(0.94 0 0);
@@ -689,4 +727,91 @@ html {
 .dev-theme-violation {
     outline: 2px dashed var(--destructive) !important;
     outline-offset: -2px !important;
+}
+
+/* Image prompt highlights. The text is plain at rest. A chip lights its phrases with a marker
+   fill while the editor's data-hl-flash names it; when that clears, the fill fades out slowly.
+   The spread shadow widens the fill past the glyphs without moving any text. */
+.cm-prompt-hl,
+.cm-prompt-issue {
+    border-radius: var(--radius-sm);
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+    transition:
+        background-color 2.5s ease-out,
+        box-shadow 2.5s ease-out;
+}
+
+.cm-prompt-hl-subject {
+    --prompt-mark: var(--prompt-mark-subject);
+}
+
+.cm-prompt-hl-clothing {
+    --prompt-mark: var(--prompt-mark-clothing);
+}
+
+.cm-prompt-hl-pose {
+    --prompt-mark: var(--prompt-mark-pose);
+}
+
+.cm-prompt-hl-place {
+    --prompt-mark: var(--prompt-mark-place);
+}
+
+.cm-prompt-hl-time_lighting {
+    --prompt-mark: var(--prompt-mark-time-lighting);
+}
+
+.cm-prompt-hl-camera {
+    --prompt-mark: var(--prompt-mark-camera);
+}
+
+.cm-prompt-hl-style {
+    --prompt-mark: var(--prompt-mark-style);
+}
+
+.cm-prompt-hl-format {
+    --prompt-mark: var(--prompt-mark-format);
+}
+
+[data-hl-flash="risky"] .cm-prompt-hl-risky {
+    --prompt-mark: var(--prompt-mark-risky);
+}
+
+/* Conflicts and repeats light up from their chip, and the group around the cursor stays lit so
+   its partners show. Tinted, so a partner never looks like the selected text. */
+.cm-prompt-issue-conflict {
+    --prompt-mark: var(--prompt-mark-conflict);
+}
+
+.cm-prompt-issue-duplicate {
+    --prompt-mark: var(--prompt-mark-repeat);
+}
+
+[data-hl-flash="subject"] .cm-prompt-hl-subject,
+[data-hl-flash="clothing"] .cm-prompt-hl-clothing,
+[data-hl-flash="pose"] .cm-prompt-hl-pose,
+[data-hl-flash="place"] .cm-prompt-hl-place,
+[data-hl-flash="time_lighting"] .cm-prompt-hl-time_lighting,
+[data-hl-flash="camera"] .cm-prompt-hl-camera,
+[data-hl-flash="style"] .cm-prompt-hl-style,
+[data-hl-flash="format"] .cm-prompt-hl-format,
+[data-hl-flash="risky"] .cm-prompt-hl-risky,
+[data-hl-flash="issues"] .cm-prompt-issue,
+.cm-prompt-issue-active {
+    background-color: var(--prompt-mark);
+    box-shadow: 0 0 0 2px var(--prompt-mark);
+    transition-duration: 150ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .cm-prompt-hl,
+    .cm-prompt-issue {
+        transition: none;
+    }
+}
+
+/* The text an instruction is limited to, shown like a selection while the field has focus. */
+.cm-prompt-scope {
+    background-color: var(--selection-background);
 }

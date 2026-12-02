@@ -20,6 +20,23 @@ const parseBooleanFlag = (value: string | undefined) =>
 export const usdToMicrousd = (usd: number) =>
     Number.isFinite(usd) && usd > 0 ? Math.max(0, Math.round(usd * MICROUSD_PER_USD)) : 0
 
+// The cost OpenRouter reports in a response's raw usage, as the chat stream reads it: with a
+// BYOK key the upstream inference cost, otherwise the billed cost.
+export const readReportedCostUsd = (raw: unknown): number | undefined => {
+    if (!raw || typeof raw !== "object") return undefined
+    const isCost = (value: unknown): value is number =>
+        typeof value === "number" && Number.isFinite(value) && value >= 0
+    const details = "cost_details" in raw ? raw.cost_details : undefined
+    const upstream =
+        details && typeof details === "object" && "upstream_inference_cost" in details
+            ? details.upstream_inference_cost
+            : undefined
+    const reported = "cost" in raw ? raw.cost : undefined
+    if ("is_byok" in raw && raw.is_byok === true && isCost(upstream)) return upstream
+    if (isCost(reported)) return reported
+    return isCost(upstream) ? upstream : undefined
+}
+
 export const microusdToUsd = (microusd: number) =>
     Number.isFinite(microusd) && microusd > 0 ? microusd / MICROUSD_PER_USD : 0
 

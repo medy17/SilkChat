@@ -5,6 +5,7 @@ import {
     getConfiguredHostedUsageLimits,
     getConfiguredToolUsageMicrousd,
     isFalPricingEstimateEnabled,
+    readReportedCostUsd,
     resolveFalBillingEventMicrousd,
     resolveFalEstimateMicrousd,
     usdToMicrousd
@@ -84,5 +85,20 @@ describe("hosted usage metering", () => {
         expect(resolveFalEstimateMicrousd({ total_cost: 0.0875, currency: "USD" })).toBe(87_500)
         expect(resolveFalEstimateMicrousd({ total_cost: 0, currency: "USD" })).toBeUndefined()
         expect(resolveFalEstimateMicrousd({ total_cost: 1, currency: "EUR" })).toBeUndefined()
+    })
+})
+
+describe("readReportedCostUsd", () => {
+    it("reads the billed cost, or the upstream cost on a BYOK key", () => {
+        expect(readReportedCostUsd({ cost: 0.0004 })).toBe(0.0004)
+        expect(
+            readReportedCostUsd({
+                cost: 0,
+                is_byok: true,
+                cost_details: { upstream_inference_cost: 0.0003 }
+            })
+        ).toBe(0.0003)
+        expect(readReportedCostUsd({ prompt_tokens: 10 })).toBeUndefined()
+        expect(readReportedCostUsd(undefined)).toBeUndefined()
     })
 })
