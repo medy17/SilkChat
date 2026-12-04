@@ -13,7 +13,7 @@ import {
 } from "@/convex/lib/moderation"
 import { useSession } from "@/hooks/auth-hooks"
 import { useOnboarding } from "@/hooks/use-onboarding"
-import { optionalBrowserEnv } from "@/lib/browser-env"
+import { getManageSubscriptionAction } from "@/hooks/use-pro-upgrade"
 import {
     clearPastDueRenewalDismissal,
     dismissPastDueRenewalNudge,
@@ -356,7 +356,7 @@ export function OnboardingProvider({ children }: OnboardingProviderProps) {
             />
             <PastDueRenewalDialog
                 isOpen={isRenewalDialogOpen || isDevRenewalDialogOpen}
-                renewalUrl={optionalBrowserEnv("VITE_LEMONSQUEEZY_CUSTOMER_PORTAL_URL")}
+                renewalUrl={getManageSubscriptionAction(billingSummary?.subscription?.source)?.href}
                 onDismiss={handleRenewalDismiss}
             />
             <ProWelcomeDialog

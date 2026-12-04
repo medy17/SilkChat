@@ -8,6 +8,7 @@ import { ThemeProvider } from "@/components/theme-provider"
 import { Toaster } from "@/components/ui/sonner"
 import { authClient } from "@/lib/auth-client"
 import { useDevDisableAnimations } from "@/lib/dev-overrides"
+import { IS_NATIVE_APP } from "@/lib/native/platform"
 import { installStaleAssetRecovery } from "@/lib/stale-asset-recovery"
 import { sanitizePostHogEvent } from "@/lib/telemetry/sanitize"
 import { ConvexQueryClient } from "@convex-dev/react-query"
@@ -18,8 +19,10 @@ import { ClientOnly, Link, useRouter } from "@tanstack/react-router"
 import { ConvexQueryCacheProvider } from "convex-helpers/react/cache"
 import { MotionConfig } from "motion/react"
 import { PostHogProvider } from "posthog-js/react"
-import { type ReactNode, useEffect } from "react"
+import { type ReactNode, Suspense, lazy, useEffect } from "react"
 import { browserEnv, optionalBrowserEnv } from "./lib/browser-env"
+
+const NativeAppRuntime = lazy(() => import("@/components/native/native-app-runtime"))
 
 let convexQueryClientSingleton: ConvexQueryClient | null = null
 
@@ -73,6 +76,11 @@ export function Providers({ children }: { children: ReactNode }) {
                         <SpeechPlaybackRuntime />
                         <CreditAccessRuntime />
                         <StaleAssetRecovery />
+                        {IS_NATIVE_APP ? (
+                            <Suspense fallback={null}>
+                                <NativeAppRuntime />
+                            </Suspense>
+                        ) : null}
 
                         <DevMotionConfig>{children}</DevMotionConfig>
 

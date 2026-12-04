@@ -142,7 +142,7 @@ const toHex = (bytes: ArrayBuffer) =>
         .map((byte) => byte.toString(16).padStart(2, "0"))
         .join("")
 
-const timingSafeEqual = (left: string, right: string) => {
+export const timingSafeEqual = (left: string, right: string) => {
     if (left.length !== right.length) return false
 
     let diff = 0

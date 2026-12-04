@@ -14,6 +14,8 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { SPOTLIGHT_CARD_CLASS } from "@/components/renderers/spotlight-frame"
+import { IS_NATIVE_APP } from "@/lib/native/platform"
+import { saveBlobNatively } from "@/lib/native/save-file"
 import { cn } from "@/lib/utils"
 import * as ScrollAreaPrimitive from "@radix-ui/react-scroll-area"
 import { Check, Code, Copy, Download, FileText, Maximize2, Minimize2 } from "lucide-react"
@@ -55,11 +57,14 @@ type CopyFormat = DownloadFormat | "plain"
 
 const downloadTable = (content: string, format: DownloadFormat) => {
     const isCsv = format === "csv"
-    const objectUrl = URL.createObjectURL(
-        new Blob([isCsv ? `\uFEFF${content}` : content], {
-            type: isCsv ? "text/csv;charset=utf-8" : "text/markdown;charset=utf-8"
-        })
-    )
+    const blob = new Blob([isCsv ? `\uFEFF${content}` : content], {
+        type: isCsv ? "text/csv;charset=utf-8" : "text/markdown;charset=utf-8"
+    })
+    if (IS_NATIVE_APP) {
+        void saveBlobNatively(blob, isCsv ? "table.csv" : "table.md")
+        return
+    }
+    const objectUrl = URL.createObjectURL(blob)
     const anchor = document.createElement("a")
     anchor.href = objectUrl
     anchor.download = isCsv ? "table.csv" : "table.md"

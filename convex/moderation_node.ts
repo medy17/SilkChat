@@ -5,6 +5,7 @@ import type { RenderedEmail } from "../src/lib/email"
 import { internal } from "./_generated/api"
 import { action, internalAction } from "./_generated/server"
 import { canImpersonate } from "./lib/impersonation"
+import { cancelPlaySubscription, getGooglePlayConfig } from "./lib/google_play"
 import { cancelLemonSqueezySubscription } from "./lib/lemon_squeezy"
 import {
     DEFAULT_STRIKE_EXPIRY_DAYS,
@@ -106,6 +107,12 @@ export const deliverModerationCase = internalAction({
                 }
                 for (const subscriptionId of moderationCase.subscriptionIds) {
                     await cancelLemonSqueezySubscription(subscriptionId)
+                }
+                if (moderationCase.playSubscriptions.length > 0 && !getGooglePlayConfig()) {
+                    throw new Error("Google Play billing is not configured")
+                }
+                for (const { productId, purchaseToken } of moderationCase.playSubscriptions) {
+                    await cancelPlaySubscription(productId, purchaseToken)
                 }
                 await ctx.runMutation(internal.moderation.recordModerationDeliveryInternal, {
                     caseId,

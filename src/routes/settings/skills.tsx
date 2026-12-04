@@ -1,3 +1,4 @@
+import { appFetch } from "@/lib/native/app-fetch"
 import { SkillInstructions } from "@/components/skills/skill-facts"
 import type {
     LibrarySkill,
@@ -45,7 +46,7 @@ function LibraryInstructions({ skillId }: { skillId: string }) {
 const fetchAudits = async (skill: StoreSkill): Promise<SkillAudit[] | null | undefined> => {
     try {
         const params = new URLSearchParams({ repo: skill.repo, name: skill.name })
-        const response = await fetch(`/api/skill-store?${params.toString()}`)
+        const response = await appFetch(`/api/skill-store?${params.toString()}`)
         if (!response.ok) return undefined
         return ((await response.json()) as { audits: SkillAudit[] | null }).audits
     } catch {
@@ -81,7 +82,7 @@ function SkillsSettingsRoute() {
         searchTimer.current = window.setTimeout(async () => {
             let results: StoreSkill[] | null = null
             try {
-                const response = await fetch(`/api/skill-store?q=${encodeURIComponent(query)}`)
+                const response = await appFetch(`/api/skill-store?q=${encodeURIComponent(query)}`)
                 if (response.ok)
                     results = ((await response.json()) as { skills: StoreSkill[] }).skills
             } catch {

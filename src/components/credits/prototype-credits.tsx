@@ -9,11 +9,9 @@ import {
 import { Skeleton } from "@/components/ui/skeleton"
 import { Switch } from "@/components/ui/switch"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
-import { api } from "@/convex/_generated/api"
 import { useSession } from "@/hooks/auth-hooks"
 import { usePrototypeCredits } from "@/hooks/use-prototype-credits"
-import { buildLemonSqueezyCheckoutUrl } from "@/lib/billing"
-import { optionalBrowserEnv } from "@/lib/browser-env"
+import { useProUpgrade } from "@/hooks/use-pro-upgrade"
 import type {
     PrototypeCreditDevState,
     PrototypeCreditDevStatePayload,
@@ -25,7 +23,6 @@ import {
     readCachedResetTicketCount,
     useUsageResetTicketCount
 } from "@/hooks/use-usage-reset-ticket-count"
-import { useConvexQuery } from "@convex-dev/react-query"
 import { Clock, Crown, RefreshCw, Shield, Ticket, Wallet } from "lucide-react"
 import { memo, type ReactNode, useEffect, useMemo, useState } from "react"
 
@@ -156,27 +153,7 @@ function PrototypeCreditsBody({
 }) {
     const session = useSession()
     const checkoutUser = session.user
-    const checkoutBillingSummary = useConvexQuery(
-        api.billing.getMyBillingSummary,
-        summary?.plan === "free" && checkoutUser?.id ? {} : "skip"
-    )
-    const checkoutUrl = optionalBrowserEnv("VITE_LEMONSQUEEZY_PRO_CHECKOUT_URL")
-    const checkoutBillingUserId =
-        checkoutBillingSummary && !("error" in checkoutBillingSummary)
-            ? checkoutBillingSummary.userId
-            : null
-    const checkoutEmail = checkoutUser?.email
-    const checkoutName = checkoutUser?.name
-    const proCheckoutUrl = useMemo(() => {
-        if (!checkoutUrl || !checkoutBillingUserId) return null
-
-        return buildLemonSqueezyCheckoutUrl({
-            checkoutUrl,
-            userId: checkoutBillingUserId,
-            email: checkoutEmail,
-            name: checkoutName
-        })
-    }, [checkoutBillingUserId, checkoutEmail, checkoutName, checkoutUrl])
+    const proUpgrade = useProUpgrade({ enabled: summary?.plan === "free" })
     const periodLabel = useMemo(() => {
         if (!summary) {
             return null
@@ -315,13 +292,14 @@ function PrototypeCreditsBody({
 
             {summary.plan === "free" ? (
                 <Button
-                    asChild={Boolean(proCheckoutUrl)}
-                    disabled={!proCheckoutUrl}
+                    asChild={Boolean(proUpgrade.href)}
+                    disabled={!(proUpgrade.href || proUpgrade.onUpgrade) || proUpgrade.isPending}
+                    onClick={proUpgrade.onUpgrade}
                     size="sm"
                     className="w-full"
                 >
-                    {proCheckoutUrl ? (
-                        <a href={proCheckoutUrl}>
+                    {proUpgrade.href ? (
+                        <a href={proUpgrade.href}>
                             <Crown className="size-4" />
                             Upgrade to Pro
                         </a>

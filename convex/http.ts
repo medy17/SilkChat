@@ -5,7 +5,9 @@ import { chatPOST } from "./chat_http/post.route"
 import { chatDELETE } from "./chat_http/stop.route"
 import { completeDirectUpload, createDirectUpload } from "./direct_uploads"
 import { falImageWebhook } from "./fal_webhooks"
+import { googlePlayWebhook } from "./google_play_http"
 import { lemonSqueezyWebhook } from "./lemon_squeezy_http"
+import { NATIVE_APP_ORIGIN } from "./lib/auth_origins"
 import { UPLOAD_POLICY_HEADER } from "./lib/file_constants"
 import { getPrivateBlur } from "./private_blur"
 import { transcribeAudio } from "./speech_to_text"
@@ -18,13 +20,18 @@ const normalizeOrigin = (value?: string) => {
 
 const http = httpRouter()
 const isPrivateBlurEnabled = process.env.LOCAL_DISABLE_PRIVATE_BLUR !== "1"
-authComponent.registerRoutesLazy(http, createAuth)
+// The Android app calls Better Auth here directly (the web goes through the site proxy), with
+// its session as a bearer token.
+authComponent.registerRoutesLazy(http, createAuth, {
+    cors: { allowedOrigins: [NATIVE_APP_ORIGIN], exposedHeaders: ["set-auth-token"] }
+})
 const cors = corsRouter(http, {
     allowedOrigins: [
         normalizeOrigin(process.env.VITE_BETTER_AUTH_URL),
         normalizeOrigin(process.env.VERCEL_URL),
         "http://localhost:3000",
-        "https://localhost:3000"
+        "https://localhost:3000",
+        NATIVE_APP_ORIGIN
     ].filter(Boolean) as string[],
     allowedHeaders: ["Content-Type", "Authorization", UPLOAD_POLICY_HEADER],
     exposedHeaders: [UPLOAD_POLICY_HEADER, "X-Silkchat-Accepted-Thread"],
@@ -38,6 +45,12 @@ http.route({
     path: "/webhooks/lemon-squeezy",
     method: "POST",
     handler: lemonSqueezyWebhook
+})
+
+http.route({
+    path: "/webhooks/google-play",
+    method: "POST",
+    handler: googlePlayWebhook
 })
 
 http.route({

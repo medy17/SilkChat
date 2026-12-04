@@ -1,3 +1,4 @@
+import { appFetch } from "@/lib/native/app-fetch"
 import { useThemeAuditResultStore } from "@/components/dev/dev-runtime"
 import { LogoSymbol } from "@/components/logo"
 import { Button } from "@/components/ui/button"
@@ -425,7 +426,7 @@ export function DevUtilityDock() {
         let cancelled = false
         const loadCreditState = async () => {
             try {
-                const response = await fetch("/api/dev/credit-state", {
+                const response = await appFetch("/api/dev/credit-state", {
                     cache: "no-store"
                 })
                 if (!response.ok) return

@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">SilkChat</string>
+    <string name="title_activity_main">SilkChat</string>
+    <string name="package_name">dev.silkchat.app</string>
+    <string name="custom_url_scheme">dev.silkchat.app</string>
+</resources>

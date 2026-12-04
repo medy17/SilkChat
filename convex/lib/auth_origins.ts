@@ -76,3 +76,7 @@ export const hasLoopbackAuthHost = (allowedHosts: string[]) =>
         const hostname = new URL(`http://${host}`).hostname
         return hostname === "localhost" || hostname === "127.0.0.1" || hostname === "[::1]"
     })
+
+// The Android app serves its bundled frontend from this origin (Capacitor's default scheme and
+// host), so its requests to the site and to Convex are cross-origin and carry a bearer token.
+export const NATIVE_APP_ORIGIN = "https://localhost"

@@ -58,7 +58,8 @@ export function Header() {
                 <>
                     <div
                         className={cn(
-                            "pointer-events-auto fixed z-[5] flex items-center gap-1",
+                            // --app-top-inset clears the camera in the full-screen Android app; 0 on the web.
+                            "pointer-events-auto fixed z-[5] mt-[var(--app-top-inset,0px)] flex items-center gap-1",
                             isSidebarCollapsed
                                 ? cn(
                                       "glass-surface top-2 left-2 rounded-[var(--radius-xl)] border p-2 md:top-4 md:left-4",
@@ -91,7 +92,7 @@ export function Header() {
                     </div>
                     <SidebarTrigger
                         className={cn(
-                            "pointer-events-auto fixed top-4 left-4 z-50 h-8 w-8 text-muted-foreground transition-colors hover:text-foreground md:top-6 md:left-6",
+                            "pointer-events-auto fixed top-4 left-4 z-50 mt-[var(--app-top-inset,0px)] h-8 w-8 text-muted-foreground transition-colors hover:text-foreground md:top-6 md:left-6",
                             isSidebarCollapsed && slideAwayClass
                         )}
                     />
@@ -100,7 +101,7 @@ export function Header() {
             <header
                 className={cn("pointer-events-none absolute top-0 z-50 w-full", slideAwayClass)}
             >
-                <div className="flex w-full items-center justify-end p-2">
+                <div className="flex w-full items-center justify-end p-2 pt-[calc(0.5rem+var(--app-top-inset,0px))]">
                     <div
                         className={cn(
                             "glass-surface pointer-events-auto flex items-center gap-2 rounded-[var(--radius-xl)] border p-2",

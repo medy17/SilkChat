@@ -70,8 +70,19 @@ const createCtx = (options?: {
     existingAccount?: Record<string, unknown> | null
     existingLink?: Record<string, unknown> | null
     existingSuppression?: Record<string, unknown> | null
-}) =>
-    ({
+}) => {
+    // A mutation reads its own writes, so the plan recompute sees the subscription it stored.
+    const writtenSubscriptions = new Map<unknown, Record<string, unknown>>()
+    const userSubscriptions = () => [
+        ...(options?.existingSubscriptions ?? []).filter(
+            (row) => !writtenSubscriptions.has(row.lemonSqueezySubscriptionId)
+        ),
+        ...writtenSubscriptions.values()
+    ]
+    const recordSubscription = (row: Record<string, unknown>) =>
+        writtenSubscriptions.set(row.lemonSqueezySubscriptionId, row)
+
+    return {
         db: {
             query: vi.fn().mockImplementation((table: string) => ({
                 withIndex: vi.fn().mockReturnValue({
@@ -92,17 +103,27 @@ const createCtx = (options?: {
                         ),
                     collect: vi
                         .fn()
-                        .mockResolvedValue(
-                            table === "lemonSqueezySubscriptions"
-                                ? (options?.existingSubscriptions ?? [])
-                                : []
+                        .mockImplementation(async () =>
+                            table === "lemonSqueezySubscriptions" ? userSubscriptions() : []
                         )
                 })
             })),
-            insert: vi.fn().mockResolvedValue("inserted-id"),
-            patch: vi.fn()
+            insert: vi
+                .fn()
+                .mockImplementation(async (table: string, row: Record<string, unknown>) => {
+                    if (table === "lemonSqueezySubscriptions") recordSubscription(row)
+                    return "inserted-id"
+                }),
+            patch: vi
+                .fn()
+                .mockImplementation(async (id: unknown, fields: Record<string, unknown>) => {
+                    if (id !== undefined && id === options?.existingSubscription?._id) {
+                        recordSubscription({ ...options?.existingSubscription, ...fields })
+                    }
+                })
         }
-    }) as LemonSqueezyTestCtx
+    } as LemonSqueezyTestCtx
+}
 
 const hmacHex = async (body: string, secret: string) => {
     const encoder = new TextEncoder()

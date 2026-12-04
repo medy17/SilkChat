@@ -16,7 +16,7 @@ import {
     getCurrentCreditPeriodKey
 } from "./lib/credits"
 import { getUserIdentity } from "./lib/identity"
-import { selectEffectiveSubscription } from "./lib/lemon_squeezy"
+import { getEffectiveUserSubscription } from "./lib/billing_plan"
 import { FIVE_HOURS_MS, getConfiguredHostedUsageLimits, microusdToUsd } from "./lib/usage_metering"
 import { resolveUsageBreakpoints } from "./lib/usage_reset_state"
 import { computeMonthlyUsedMicrousd } from "./lib/usage_resets"
@@ -58,14 +58,8 @@ const getUserAccess = async (ctx: QueryCtx | MutationCtx, userId: string) => {
         .first()
 }
 
-const getLatestSubscription = async (ctx: QueryCtx | MutationCtx, userId: string) => {
-    const subscriptions = await ctx.db
-        .query("lemonSqueezySubscriptions")
-        .withIndex("byUser", (q) => q.eq("userId", userId))
-        .collect()
-
-    return selectEffectiveSubscription(subscriptions)
-}
+// Credit periods follow the renewal date of whichever store holds the active plan.
+const getLatestSubscription = getEffectiveUserSubscription
 
 const parseTimestamp = (value: string | undefined) => {
     if (!value) return null

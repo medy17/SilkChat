@@ -68,3 +68,6 @@ public/silk-app/
 
 # Local Vite watcher exclusions (vite.config.ts)
 .vite-watch-ignore
+
+# Android app (Capacitor): built web bundle and Gradle output
+android-web/

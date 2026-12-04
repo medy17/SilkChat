@@ -1,3 +1,4 @@
+import { siteOrigin } from "@/lib/native/platform"
 import { Button } from "@/components/ui/button"
 import {
     Dialog,
@@ -54,7 +55,7 @@ export function ShareButton({
                 return
             }
 
-            const url = `${window.location.origin}/s/${result.sharedThreadId}`
+            const url = `${siteOrigin()}/s/${result.sharedThreadId}`
             setSharedUrl(url)
         } catch (error) {
             console.error("Error sharing thread:", error)

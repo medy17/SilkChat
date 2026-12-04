@@ -3,6 +3,7 @@ import type { ComponentApi as BetterAuthComponentApi } from "@convex-dev/better-
 import { convex } from "@convex-dev/better-auth/plugins"
 import { betterAuth } from "better-auth"
 import { admin } from "better-auth/plugins/admin"
+import { bearer } from "better-auth/plugins/bearer"
 import { ConvexError, v } from "convex/values"
 import { components, internal } from "./_generated/api.js"
 import type { DataModel } from "./_generated/dataModel.js"
@@ -10,9 +11,9 @@ import { type QueryCtx, internalAction, query } from "./_generated/server"
 import authConfig from "./auth.config"
 import { recordAuthenticatedActivity, removeAccountActivity } from "./lib/account_activity"
 import { restoreDeletedAccountCreditsForIdentity } from "./lib/account_deletion_restore"
-import { buildAuthBaseURLConfig, hasLoopbackAuthHost } from "./lib/auth_origins"
+import { NATIVE_APP_ORIGIN, buildAuthBaseURLConfig, hasLoopbackAuthHost } from "./lib/auth_origins"
 import { canImpersonate, getImpersonationUserIds, impersonationHooks } from "./lib/impersonation"
-import { selectEffectiveSubscription } from "./lib/lemon_squeezy"
+import { getEffectiveUserSubscription } from "./lib/billing_plan"
 import { moderationGate } from "./lib/moderation_gate"
 
 export const betterAuthComponent = (
@@ -201,7 +202,8 @@ export const createAuth = (ctx: Parameters<typeof authComponent.adapter>[0]) =>
             convexSiteUrl,
             normalizeOrigin(getEnv("VERCEL_URL")),
             "http://localhost:3000",
-            "https://localhost:3000"
+            "https://localhost:3000",
+            NATIVE_APP_ORIGIN
         ].filter(isDefined),
         database: authComponent.adapter(ctx),
         hooks: impersonationHooks,
@@ -218,6 +220,9 @@ export const createAuth = (ctx: Parameters<typeof authComponent.adapter>[0]) =>
             // Must precede admin(): plugin hooks run in order and the first rejection wins.
             moderationGate(ctx),
             admin({ adminUserIds: getImpersonationUserIds() }),
+            // The Android app can't hold the site's cookies; it keeps the session token from
+            // the `set-auth-token` header and sends it as `Authorization: Bearer`.
+            bearer(),
             convex({
                 authConfig,
                 jwks: staticJwks,
@@ -269,7 +274,7 @@ export const findAuthUserByIdentifier = async (
 
 export const getAuthUserSummary = async (ctx: QueryCtx, user: AuthUser) => {
     const appUserId = getAppUserId(user)
-    const [activity, account, subscriptions] = await Promise.all([
+    const [activity, account, subscription] = await Promise.all([
         ctx.db
             .query("accountActivities")
             .withIndex("byAuthUserId", (q) => q.eq("authUserId", user._id))
@@ -278,12 +283,8 @@ export const getAuthUserSummary = async (ctx: QueryCtx, user: AuthUser) => {
             .query("prototypeCreditAccounts")
             .withIndex("byUser", (q) => q.eq("userId", appUserId))
             .first(),
-        ctx.db
-            .query("lemonSqueezySubscriptions")
-            .withIndex("byUser", (q) => q.eq("userId", appUserId))
-            .collect()
+        getEffectiveUserSubscription(ctx, appUserId)
     ])
-    const subscription = selectEffectiveSubscription(subscriptions)
     return {
         id: user._id,
         name: user.name,

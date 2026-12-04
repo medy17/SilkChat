@@ -42,6 +42,7 @@ type AccountDeletionPurgeResult = {
     phase: string
     deletedCount: number
 }
+import { cancelPlaySubscription } from "./lib/google_play"
 import { cancelLemonSqueezySubscription, selectEffectiveSubscription } from "./lib/lemon_squeezy"
 
 export const ACCOUNT_DELETION_CONFIRMATION_PHRASE = "Delete my account"
@@ -533,10 +534,20 @@ export const prepareAccountDeletion = internalMutation({
             updatedAt: now
         })
 
+        const openPlaySubscriptions = (
+            await ctx.db
+                .query("googlePlaySubscriptions")
+                .withIndex("byUser", (q) => q.eq("userId", userId))
+                .collect()
+        )
+            .filter((row) => row.plan === "pro" && row.status !== "cancelled")
+            .map(({ productId, purchaseToken }) => ({ productId, purchaseToken }))
+
         return {
             authId: auth?.authId,
             subscriptionId: subscription?.lemonSqueezySubscriptionId,
             subscriptionStatus: subscription?.status,
+            playSubscriptions: openPlaySubscriptions,
             knownR2Keys: []
         }
     }
@@ -1026,6 +1037,18 @@ export const purgeAccountData = internalMutation({
         )
         if (subscriptions) return subscriptions
 
+        const playSubscriptions = await deleteUserBatch(
+            "purging_subscriptions",
+            deleteBatch(
+                ctx,
+                ctx.db
+                    .query("googlePlaySubscriptions")
+                    .withIndex("byUser", (q) => q.eq("userId", userId))
+                    .take(ACCOUNT_DELETION_BATCH_SIZE)
+            )
+        )
+        if (playSubscriptions) return playSubscriptions
+
         const accountExports = await deleteUserBatch(
             "purging_account_exports",
             deleteBatch(
@@ -1430,6 +1453,20 @@ export const processAccountDeletionJob = internalAction({
                     userId,
                     error
                 })
+            }
+
+            for (const playSubscription of prepared.playSubscriptions ?? []) {
+                try {
+                    await cancelPlaySubscription(
+                        playSubscription.productId,
+                        playSubscription.purchaseToken
+                    )
+                } catch (error) {
+                    console.error("[account-deletion] Google Play cancellation failed", {
+                        userId,
+                        error
+                    })
+                }
             }
 
             await purgeR2ObjectsForUser(ctx, userId, prepared.knownR2Keys)

@@ -1,4 +1,6 @@
 import { getFileTypeInfo } from "@/lib/file_constants"
+import { IS_NATIVE_APP } from "@/lib/native/platform"
+import { saveBlobNatively } from "@/lib/native/save-file"
 import { parseRoleplayPortraits, type RoleplayPortrait } from "@/lib/roleplay-portraits"
 import type { VisualSelection } from "@/lib/visual-selections"
 
@@ -622,6 +624,10 @@ export const buildZipArchive = (
 }
 
 export const downloadBlob = ({ blob, fileName }: { blob: Blob; fileName: string }) => {
+    if (IS_NATIVE_APP) {
+        void saveBlobNatively(blob, fileName)
+        return
+    }
     const objectUrl = URL.createObjectURL(blob)
     const anchor = document.createElement("a")
     anchor.href = objectUrl

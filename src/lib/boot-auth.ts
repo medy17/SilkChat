@@ -1,5 +1,6 @@
 import type { QueryClient } from "@tanstack/react-query"
 import { authClient } from "@/lib/auth-client"
+import { NATIVE_SESSION_TOKEN_KEY } from "@/lib/native/session-token"
 
 /**
  * What the server learned from the request cookies, with no network call: whether a
@@ -38,8 +39,30 @@ const toInlineJson = (value: unknown) =>
  * Inline head script. With a session cookie it starts /get-session (and /convex/token when
  * the cookie JWT is stale) at HTML parse time instead of after the bundle has executed.
  */
+/**
+ * The app's boot, as statements inside the script's function. The stored bearer token stands
+ * in for the session cookie and the early requests carry it explicitly. It also marks <html>
+ * for the app's CSS, since a live app's page is rendered by the web server.
+ */
+const nativeBootStatements = (originExpression: string, tokenKey: string) =>
+    `document.documentElement.setAttribute("data-native-app","");var t=null;try{t=localStorage.getItem(${toInlineJson(tokenKey)})}catch(e){}var b=window.__SILK_BOOT_AUTH__={hasSession:!!t,convexToken:null};if(!t)return;var o={headers:{Authorization:"Bearer "+t}};var q=function(p){var r=fetch(${originExpression}+p,o);r.catch(function(){});return r};b.sessionResponse=q("/api/auth/get-session");b.tokenResponse=q("/api/auth/convex/token")`
+
+/**
+ * Inline head script. With a session cookie it starts /get-session (and /convex/token when
+ * the cookie JWT is stale) at HTML parse time instead of after the bundle has executed. Inside
+ * the Android app loading pages from the dev server, it boots from the stored token instead.
+ */
 export const buildBootAuthScript = (state: BootAuthState) =>
-    `(function(){try{var b=window.__SILK_BOOT_AUTH__=${toInlineJson(state)};if(!b.hasSession)return;var o={credentials:"include"};var q=function(p){var r=fetch(p,o);r.catch(function(){});return r};b.sessionResponse=q("/api/auth/get-session");if(!b.convexToken)b.tokenResponse=q("/api/auth/convex/token")}catch(e){}})();`
+    `(function(){try{var C=window.Capacitor;if(C&&C.isNativePlatform&&C.isNativePlatform()){${nativeBootStatements("location.origin", NATIVE_SESSION_TOKEN_KEY)};return}var b=window.__SILK_BOOT_AUTH__=${toInlineJson(state)};if(!b.hasSession)return;var o={credentials:"include"};var q=function(p){var r=fetch(p,o);r.catch(function(){});return r};b.sessionResponse=q("/api/auth/get-session");if(!b.convexToken)b.tokenResponse=q("/api/auth/convex/token")}catch(e){}})();`
+
+/** The bundled app's shell is built ahead of time, so no server ever sees a cookie. */
+export const buildNativeBootAuthScript = ({
+    origin,
+    tokenKey
+}: {
+    origin: string
+    tokenKey: string
+}) => `(function(){try{${nativeBootStatements(toInlineJson(origin), tokenKey)}}catch(e){}})();`
 
 const getBootGlobal = (): BootAuthGlobal | undefined =>
     typeof window === "undefined" ? undefined : window.__SILK_BOOT_AUTH__

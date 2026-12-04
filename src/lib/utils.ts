@@ -1,3 +1,4 @@
+import { IS_NATIVE_APP } from "@/lib/native/platform"
 import { type ClassValue, clsx } from "clsx"
 import { twMerge } from "tailwind-merge"
 
@@ -31,7 +32,14 @@ export const downloadUrl = async ({ url, fileName }: { url: string; fileName: st
         throw new Error(`Download request failed (${response.status})`)
     }
 
-    const objectUrl = URL.createObjectURL(await response.blob())
+    const blob = await response.blob()
+    // Convex bundles this module too, so the Capacitor code loads only inside the app.
+    if (IS_NATIVE_APP) {
+        const { saveBlobNatively } = await import("@/lib/native/save-file")
+        return saveBlobNatively(blob, fileName)
+    }
+
+    const objectUrl = URL.createObjectURL(blob)
     const anchor = document.createElement("a")
     anchor.href = objectUrl
     anchor.download = fileName

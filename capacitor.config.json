@@ -1,0 +1,8 @@
+{
+    "appId": "dev.silkchat.app",
+    "appName": "SilkChat",
+    "webDir": "android-web",
+    "android": {
+        "allowMixedContent": false
+    }
+}

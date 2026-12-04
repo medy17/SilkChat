@@ -1,3 +1,4 @@
+import { appFetch } from "@/lib/native/app-fetch"
 import { api } from "@/convex/_generated/api"
 import { useCreditAccess } from "@/components/credits/credit-access-runtime"
 import { useQuery } from "convex/react"
@@ -92,7 +93,7 @@ export function usePrototypeCredits({
         }
 
         try {
-            const response = await fetch("/api/dev/credit-state", {
+            const response = await appFetch("/api/dev/credit-state", {
                 cache: "no-store"
             })
             if (!response.ok) {
@@ -116,7 +117,7 @@ export function usePrototypeCredits({
 
             try {
                 setIsUpdatingDevCreditState(true)
-                const response = await fetch("/api/dev/credit-state", {
+                const response = await appFetch("/api/dev/credit-state", {
                     method: "POST",
                     headers: {
                         "Content-Type": "application/json"

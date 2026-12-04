@@ -618,6 +618,17 @@ html {
     ::-webkit-scrollbar-track {
         background: var(--color-scrollbar-track);
     }
+
+    /* Android WebView draws these styled scrollbars at full desktop width, where mobile Chrome
+       ignores them for its own fading overlay bars. The app goes without, like a phone browser
+       between scrolls. */
+    [data-native-app] * {
+        scrollbar-width: none;
+    }
+
+    [data-native-app] ::-webkit-scrollbar {
+        display: none;
+    }
 }
 
 @layer utilities {

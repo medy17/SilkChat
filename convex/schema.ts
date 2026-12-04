@@ -8,7 +8,11 @@ import {
     IdentitySuppression
 } from "./schema/account_deletion"
 import { AccountExportJob } from "./schema/account_export"
-import { LemonSqueezySubscription, LemonSqueezyWebhookEvent } from "./schema/billing"
+import {
+    GooglePlaySubscription,
+    LemonSqueezySubscription,
+    LemonSqueezyWebhookEvent
+} from "./schema/billing"
 import { PrototypeCreditReservation } from "./schema/credit_reservations"
 import {
     PrototypeCreditAccount,
@@ -281,6 +285,9 @@ export default defineSchema({
     lemonSqueezyWebhookEvents: defineTable(LemonSqueezyWebhookEvent).index("byEventId", [
         "eventId"
     ]),
+    googlePlaySubscriptions: defineTable(GooglePlaySubscription)
+        .index("byUser", ["userId"])
+        .index("byPurchaseToken", ["purchaseToken"]),
 
     projects: defineTable(Project)
         .index("byAuthor", ["authorId"])

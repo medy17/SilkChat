@@ -55,7 +55,7 @@ export function ThreadsSidebarHeader({
 
     return (
         <SidebarHeader>
-            <div className="flex w-full items-center justify-between px-2 pt-2">
+            <div className="flex w-full items-center justify-between px-2 pt-[calc(0.5rem+var(--app-top-inset,0px))]">
                 <SidebarTrigger className="h-8 w-8 text-muted-foreground transition-colors hover:text-foreground md:hidden" />
                 <div className="hidden h-8 w-8 shrink-0 md:block" />
 

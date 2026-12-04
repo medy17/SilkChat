@@ -1,3 +1,5 @@
+import { IS_NATIVE_APP } from "@/lib/native/platform"
+
 // Optimization for static assets served from the app's own origin (files under
 // `/public`, e.g. persona avatars and genre showcase art). These are NOT R2
 // generated images, so they don't go through the Cloudflare `cdn-cgi` pipeline in
@@ -30,6 +32,6 @@ export const getOptimizedStaticImageUrl = (args: {
     width: number
     quality?: number
 }) =>
-    // `/_vercel/image` only exists on Vercel; under local `vite dev` the raw asset
-    // is served directly, so fall back to the original path there.
-    import.meta.env.DEV ? args.src : buildVercelOptimizedImageUrl(args)
+    // `/_vercel/image` only exists on Vercel; under local `vite dev` and in the Android app
+    // (which bundles these files) the raw asset is served directly.
+    import.meta.env.DEV || IS_NATIVE_APP ? args.src : buildVercelOptimizedImageUrl(args)

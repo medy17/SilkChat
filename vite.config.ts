@@ -1,4 +1,5 @@
 import { createReadStream, readFileSync, statSync } from "node:fs"
+import { createServer as createNetServer } from "node:net"
 import path from "node:path"
 import posthog from "@posthog/rollup-plugin"
 import babel from "@rolldown/plugin-babel"
@@ -26,6 +27,12 @@ const anydocWasmPath = path.resolve(
 )
 
 export default defineConfig(({ command, mode }) => {
+    // The Android app's native Google sign-in (bun run android:live) needs the web OAuth client
+    // ID in the browser; local dev only has it as the server-side GOOGLE_CLIENT_ID. Vite reads
+    // VITE_* from process.env after this runs.
+    if (command === "serve") {
+        process.env.VITE_GOOGLE_WEB_CLIENT_ID ||= process.env.GOOGLE_CLIENT_ID
+    }
     const env = loadEnv(mode, process.cwd(), "")
     const posthogSourceMapPlugin =
         env.POSTHOG_API_KEY?.trim() && env.POSTHOG_PROJECT_ID?.trim()
@@ -163,6 +170,26 @@ export default defineConfig(({ command, mode }) => {
         }
     }
 
+    // Windows resolves `localhost` to ::1, so the dev server listens on IPv6 loopback only.
+    // `adb reverse` (bun run android:live) forwards the phone to 127.0.0.1, so accept
+    // connections there too and hand them to the same server, HMR socket included.
+    const ipv4LoopbackPlugin: PluginOption = {
+        name: "ipv4-loopback-listener",
+        apply: "serve",
+        configureServer(server) {
+            const httpServer = server.httpServer
+            httpServer?.once("listening", () => {
+                const address = httpServer.address()
+                if (!address || typeof address === "string" || address.address !== "::1") return
+                const mirror = createNetServer((socket) => httpServer.emit("connection", socket))
+                // The port may already be taken on IPv4; the dev server works without this.
+                mirror.on("error", () => {})
+                mirror.listen(address.port, "127.0.0.1")
+                httpServer.once("close", () => mirror.close())
+            })
+        }
+    }
+
     // Chokidar opens one fs.watch handle per file on Windows, synchronously, and a cold start
     // blocks on all of them before the first page renders. Local folders full of non-source
     // files (video frames, browser profiles, build output) can cost tens of seconds, so the
@@ -228,6 +255,7 @@ export default defineConfig(({ command, mode }) => {
         plugins: [
             silkAppRuntime(),
             anydocWasmDevPlugin,
+            ipv4LoopbackPlugin,
             localImageOptimizerPlugin,
             posthogSourceMapPlugin,
             (process.env.ANALYZE && analyzer()) || null,

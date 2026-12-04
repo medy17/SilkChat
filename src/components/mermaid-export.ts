@@ -1,3 +1,6 @@
+import { IS_NATIVE_APP } from "@/lib/native/platform"
+import { saveBlobNatively } from "@/lib/native/save-file"
+
 export const prepareMermaidSvg = (svg: string) => {
     const root = new DOMParser().parseFromString(svg, "image/svg+xml").documentElement
 
@@ -75,6 +78,10 @@ export const mermaidSvgToPng = async (svg: string) => {
 }
 
 export const downloadBlob = (blob: Blob, filename: string) => {
+    if (IS_NATIVE_APP) {
+        void saveBlobNatively(blob, filename)
+        return
+    }
     const objectUrl = URL.createObjectURL(blob)
     const anchor = document.createElement("a")
     anchor.href = objectUrl

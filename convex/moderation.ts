@@ -944,7 +944,22 @@ export const getModerationCaseForDeliveryInternal = internalQuery({
                       )
                       .map((subscription) => subscription.lemonSqueezySubscriptionId)
                 : []
-        return { ...moderationCase, subscriptionIds }
+        const playSubscriptions =
+            moderationCase.subscriptionCancellation === "pending"
+                ? (
+                      await ctx.db
+                          .query("googlePlaySubscriptions")
+                          .withIndex("byUser", (q) => q.eq("userId", moderationCase.userId))
+                          .collect()
+                  )
+                      .filter(
+                          (subscription) =>
+                              subscription.plan === "pro" &&
+                              !CLOSED_SUBSCRIPTION_STATUSES.has(subscription.status)
+                      )
+                      .map(({ productId, purchaseToken }) => ({ productId, purchaseToken }))
+                : []
+        return { ...moderationCase, subscriptionIds, playSubscriptions }
     }
 })
 

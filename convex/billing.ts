@@ -1,19 +1,11 @@
 import { v } from "convex/values"
 import { type MutationCtx, internalMutation, query } from "./_generated/server"
+import { getEffectiveUserSubscription, syncBillingPlan } from "./lib/billing_plan"
 import { getUserIdentity } from "./lib/identity"
 import {
-    getEffectiveBillingPlan,
     isLemonSqueezySubscriptionEvent,
-    parseLemonSqueezyWebhookPayload,
-    selectEffectiveSubscription
+    parseLemonSqueezyWebhookPayload
 } from "./lib/lemon_squeezy"
-
-const getCreditAccount = async (ctx: MutationCtx, userId: string) => {
-    return await ctx.db
-        .query("prototypeCreditAccounts")
-        .withIndex("byUser", (q) => q.eq("userId", userId))
-        .first()
-}
 
 const getSubscription = async (ctx: MutationCtx, subscriptionId: string) => {
     return await ctx.db
@@ -44,29 +36,39 @@ export const getMyBillingSummary = query({
             return null
         }
 
-        const [account, subscriptions] = await Promise.all([
+        const [account, subscription] = await Promise.all([
             ctx.db
                 .query("prototypeCreditAccounts")
                 .withIndex("byUser", (q) => q.eq("userId", user.id))
                 .first(),
-            ctx.db
-                .query("lemonSqueezySubscriptions")
-                .withIndex("byUser", (q) => q.eq("userId", user.id))
-                .collect()
+            getEffectiveUserSubscription(ctx, user.id)
         ])
-        const subscription = selectEffectiveSubscription(subscriptions)
 
         return {
             userId: user.id,
             plan: account?.plan ?? "free",
             subscription: subscription
                 ? {
+                      source: subscription.source,
                       status: subscription.status,
                       renewsAt: subscription.renewsAt,
                       endsAt: subscription.endsAt,
-                      trialEndsAt: subscription.trialEndsAt,
-                      lemonSqueezySubscriptionId: subscription.lemonSqueezySubscriptionId,
-                      lemonSqueezyCustomerId: subscription.lemonSqueezyCustomerId,
+                      trialEndsAt:
+                          subscription.source === "lemon_squeezy"
+                              ? subscription.trialEndsAt
+                              : undefined,
+                      lemonSqueezySubscriptionId:
+                          subscription.source === "lemon_squeezy"
+                              ? subscription.lemonSqueezySubscriptionId
+                              : undefined,
+                      lemonSqueezyCustomerId:
+                          subscription.source === "lemon_squeezy"
+                              ? subscription.lemonSqueezyCustomerId
+                              : undefined,
+                      googlePlayProductId:
+                          subscription.source === "google_play"
+                              ? subscription.productId
+                              : undefined,
                       createdAt: subscription.createdAt,
                       updatedAt: subscription.updatedAt
                   }
@@ -190,33 +192,8 @@ export const recordLemonSqueezyWebhook = internalMutation({
             })
         }
 
-        const otherSubscriptions = await ctx.db
-            .query("lemonSqueezySubscriptions")
-            .withIndex("byUser", (q) => q.eq("userId", resolvedUserId))
-            .collect()
-        const effectivePlan = getEffectiveBillingPlan([
-            ...otherSubscriptions.filter(
-                (subscription) => subscription.lemonSqueezySubscriptionId !== summary.subscriptionId
-            ),
-            nextSubscription
-        ])
-
-        const existingAccount = await getCreditAccount(ctx, resolvedUserId)
-        const nextAccount = {
-            userId: resolvedUserId,
-            enabled: existingAccount?.enabled ?? true,
-            plan: effectivePlan,
-            monthlyBasicCredits: existingAccount?.monthlyBasicCredits,
-            monthlyProCredits: existingAccount?.monthlyProCredits,
-            creditPeriodAnchorAt: existingAccount?.creditPeriodAnchorAt ?? now,
-            updatedAt: now
-        }
-
-        if (existingAccount?._id) {
-            await ctx.db.patch(existingAccount._id, nextAccount)
-        } else {
-            await ctx.db.insert("prototypeCreditAccounts", nextAccount)
-        }
+        // Google Play subscriptions count too, so a lapsed web plan doesn't drop an app subscriber.
+        const effectivePlan = await syncBillingPlan(ctx, resolvedUserId)
 
         return { status: "processed" as const, eventId: summary.eventId, plan: effectivePlan }
     }

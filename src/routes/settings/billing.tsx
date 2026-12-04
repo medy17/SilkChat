@@ -5,14 +5,12 @@ import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { api } from "@/convex/_generated/api"
 import { useSession } from "@/hooks/auth-hooks"
+import { getManageSubscriptionAction, useProUpgrade } from "@/hooks/use-pro-upgrade"
 import { usePrototypeCredits } from "@/hooks/use-prototype-credits"
-import { buildLemonSqueezyCheckoutUrl } from "@/lib/billing"
-import { optionalBrowserEnv } from "@/lib/browser-env"
 import { cn } from "@/lib/utils"
 import { useConvexQuery } from "@convex-dev/react-query"
 import { createFileRoute } from "@tanstack/react-router"
 import { Crown, ExternalLink, Wallet } from "lucide-react"
-import { useMemo } from "react"
 
 export const Route = createFileRoute("/settings/billing")({
     component: BillingSettingsRoute
@@ -88,28 +86,12 @@ function BillingSettingsRoute() {
         userId: user?.id,
         isAuthLoading: session.isPending
     })
-    const checkoutUrl = optionalBrowserEnv("VITE_LEMONSQUEEZY_PRO_CHECKOUT_URL")
-    const customerPortalUrl = optionalBrowserEnv("VITE_LEMONSQUEEZY_CUSTOMER_PORTAL_URL")
-    const billingUserId =
-        billingSummary && !("error" in billingSummary) ? billingSummary.userId : null
-    const billingEmail = user?.email
-    const billingName = user?.name
-    const proCheckoutUrl = useMemo(() => {
-        if (!checkoutUrl || !billingUserId) {
-            return null
-        }
-
-        return buildLemonSqueezyCheckoutUrl({
-            checkoutUrl,
-            userId: billingUserId,
-            email: billingEmail,
-            name: billingName
-        })
-    }, [billingEmail, billingName, billingUserId, checkoutUrl])
+    const proUpgrade = useProUpgrade()
 
     const plan = billingSummary && !("error" in billingSummary) ? billingSummary.plan : "free"
     const subscription =
         billingSummary && !("error" in billingSummary) ? billingSummary.subscription : null
+    const manageSubscription = getManageSubscriptionAction(subscription?.source)
     const renewsAtLabel = formatDate(subscription?.renewsAt)
     const endsAtLabel = formatDate(subscription?.endsAt)
     const trialEndsAtLabel = formatDate(subscription?.trialEndsAt)
@@ -143,12 +125,20 @@ function BillingSettingsRoute() {
                             : isProOption
                               ? "Upgrade"
                               : "Downgrade"
-                        const actionUrl = isCurrentPlan
+                        const action = isCurrentPlan
                             ? null
                             : isProOption
-                              ? proCheckoutUrl
-                              : customerPortalUrl
-                        const isActionDisabled = isCurrentPlan || !actionUrl
+                              ? { href: proUpgrade.href, onClick: proUpgrade.onUpgrade }
+                              : {
+                                    href: manageSubscription?.href ?? null,
+                                    onClick: manageSubscription?.onManage
+                                }
+                        const actionUrl = action?.href ?? null
+                        const isActionDisabled =
+                            isCurrentPlan ||
+                            !(actionUrl || action?.onClick) ||
+                            (isProOption && proUpgrade.isPending)
+                        const displayPrice = (isProOption && proUpgrade.priceLabel) || price
 
                         return (
                             <div
@@ -163,7 +153,7 @@ function BillingSettingsRoute() {
                                         <h3 className="font-semibold text-xl">{title}</h3>
                                         <div className="mt-4 flex items-baseline gap-2">
                                             <span className="font-semibold text-4xl tracking-normal">
-                                                {price}
+                                                {displayPrice}
                                             </span>
                                             <span className="text-muted-foreground text-sm">
                                                 {cadence}
@@ -203,6 +193,7 @@ function BillingSettingsRoute() {
                                         asChild={Boolean(actionUrl) && !isCurrentPlan}
                                         variant={isCurrentPlan ? "secondary" : "default"}
                                         disabled={isActionDisabled}
+                                        onClick={actionUrl ? undefined : action?.onClick}
                                         className="w-full rounded-[var(--radius-lg)]"
                                     >
                                         {actionUrl && !isCurrentPlan ? (
@@ -248,12 +239,17 @@ function BillingSettingsRoute() {
                     headerAction={
                         !isPlanLoading && plan === "pro" ? (
                             <Button
-                                asChild={Boolean(customerPortalUrl)}
-                                disabled={!customerPortalUrl}
+                                asChild={Boolean(manageSubscription?.href)}
+                                disabled={!manageSubscription}
+                                onClick={manageSubscription?.onManage}
                                 size="sm"
                             >
-                                {customerPortalUrl ? (
-                                    <a href={customerPortalUrl} target="_blank" rel="noreferrer">
+                                {manageSubscription?.href ? (
+                                    <a
+                                        href={manageSubscription.href}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                    >
                                         Manage subscription
                                         <ExternalLink className="size-4" />
                                     </a>

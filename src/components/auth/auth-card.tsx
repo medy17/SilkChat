@@ -5,8 +5,14 @@ import { Button } from "@/components/ui/button"
 import { LogoSymbol } from "@/components/logo"
 import { useSession } from "@/hooks/auth-hooks"
 import { authClient } from "@/lib/auth-client"
-import type { RestrictionNotice } from "@/convex/lib/moderation"
+import { RESTRICTED_ERROR_CODE, type RestrictionNotice } from "@/convex/lib/moderation"
 import { trackGoogleAdsSignupConversion } from "@/lib/google-ads"
+import {
+    NativeSignInCancelled,
+    NativeSignInRefused,
+    signInWithNativeGoogle
+} from "@/lib/native/google-sign-in"
+import { IS_NATIVE_APP } from "@/lib/native/platform"
 import type { AuthSearch } from "@/routes/auth/$pathname"
 import { useMutation } from "@tanstack/react-query"
 import { Link, useRouter, useSearch } from "@tanstack/react-router"
@@ -34,7 +40,29 @@ export function AuthCard() {
         }
     }, [session, router, redirectTarget])
 
-    const googleSignInMutation = useMutation({
+    const nativeGoogleSignInMutation = useMutation({
+        mutationFn: signInWithNativeGoogle,
+        // A full load boots exactly like a returning signed-in launch.
+        onSuccess: () => window.location.replace(redirectTarget),
+        onError: (error) => {
+            if (error instanceof NativeSignInCancelled) return
+            if (error instanceof NativeSignInRefused && error.code === RESTRICTED_ERROR_CODE) {
+                router.navigate({
+                    to: ".",
+                    search: {
+                        ...(search.redirect ? { redirect: search.redirect } : {}),
+                        error: error.code,
+                        error_description: error.message
+                    } as AuthSearch,
+                    replace: true
+                })
+                return
+            }
+            toast.error(error.message || "Failed to sign in with Google")
+        }
+    })
+
+    const webGoogleSignInMutation = useMutation({
         mutationFn: async () =>
             authClient.signIn.social({
                 provider: "google",
@@ -51,6 +79,9 @@ export function AuthCard() {
             toast.error(error.message ?? "Failed to sign in with Google")
         }
     })
+    const googleSignInMutation = IS_NATIVE_APP
+        ? nativeGoogleSignInMutation
+        : webGoogleSignInMutation
 
     if (search.restriction) {
         return (

@@ -4,6 +4,7 @@ import {
     isLocalImageOptimizerEnabled
 } from "@/lib/local-image-optimizer"
 import { DEFAULT_LIBRARY_GRID_SIZES } from "@/lib/library-grid-sizes"
+import { IS_NATIVE_APP } from "@/lib/native/platform"
 import { type PrivateBlurFormat, getConstrainedWidth } from "@/lib/private-blur-variants"
 import { getPublicR2AssetUrl, getRequiredPublicR2AssetUrl } from "@/lib/r2-public-url"
 
@@ -20,7 +21,12 @@ const shouldBypassEdgeImageOptimization = () => {
         return false
     }
 
-    if (typeof window !== "undefined" && LOCAL_IMAGE_HOSTS.has(window.location.hostname)) {
+    // The Android app is served from https://localhost but is a production build.
+    if (
+        !IS_NATIVE_APP &&
+        typeof window !== "undefined" &&
+        LOCAL_IMAGE_HOSTS.has(window.location.hostname)
+    ) {
         return true
     }
 

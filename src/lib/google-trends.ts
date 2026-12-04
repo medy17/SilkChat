@@ -1,3 +1,5 @@
+import { appFetch } from "@/lib/native/app-fetch"
+
 export type WebTrendSuggestion = {
     query: string
     traffic?: number
@@ -36,7 +38,7 @@ export const parseWebTrendSuggestions = (value: unknown): WebTrendSuggestion[] =
 
 export const fetchWebTrendSuggestions = async (fallbackGeo: string) => {
     const params = new URLSearchParams({ fallbackGeo })
-    const response = await fetch(`/api/search-trends?${params.toString()}`)
+    const response = await appFetch(`/api/search-trends?${params.toString()}`)
     if (!response.ok) throw new Error(`Search trends request failed: ${response.status}`)
     return parseWebTrendSuggestions(await response.json())
 }

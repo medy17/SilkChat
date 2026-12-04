@@ -6,7 +6,9 @@ import type { ReactNode } from "react"
 import { preload, preloadModule } from "react-dom"
 
 import { GlassScript, ThemeScript } from "@/components/theme-script"
-import { buildBootAuthScript } from "@/lib/boot-auth"
+import { buildBootAuthScript, buildNativeBootAuthScript } from "@/lib/boot-auth"
+import { IS_BUNDLED_APP, nativeAuthOrigin } from "@/lib/native/platform"
+import { NATIVE_SESSION_TOKEN_KEY } from "@/lib/native/session-token"
 import { readBootAuthFromRequest } from "@/lib/boot-auth-server"
 import { optionalBrowserEnv } from "@/lib/browser-env"
 import { OG_DEMOS } from "@/lib/og-content"
@@ -174,7 +176,7 @@ function RootComponent() {
 
 function RootDocument({ children }: Readonly<{ children: ReactNode }>) {
     return (
-        <html lang="en" suppressHydrationWarning>
+        <html lang="en" data-native-app={IS_BUNDLED_APP ? "" : undefined} suppressHydrationWarning>
             <head>
                 <BootAuthScript />
                 <ThemeFontStyles />
@@ -198,6 +200,19 @@ function RootDocument({ children }: Readonly<{ children: ReactNode }>) {
 function BootAuthScript() {
     const router = useRouter()
     const bootAuth = Route.useRouteContext({ select: (context) => context.bootAuth })
+    if (IS_BUNDLED_APP) {
+        return (
+            <script
+                dangerouslySetInnerHTML={{
+                    __html: buildNativeBootAuthScript({
+                        origin: nativeAuthOrigin(),
+                        tokenKey: NATIVE_SESSION_TOKEN_KEY
+                    })
+                }}
+                suppressHydrationWarning
+            />
+        )
+    }
     if (!bootAuth) return null
 
     if (bootAuth.hasSession && typeof window === "undefined") {
@@ -223,7 +238,9 @@ function BootAuthScript() {
                 />
             ) : null}
             <script
-                dangerouslySetInnerHTML={{ __html: buildBootAuthScript(bootAuth) }}
+                dangerouslySetInnerHTML={{
+                    __html: buildBootAuthScript(bootAuth)
+                }}
                 suppressHydrationWarning
             />
         </>
@@ -264,7 +281,8 @@ function preloadSignedInChatAssets(router: ReturnType<typeof useRouter>) {
 
 function GoogleAdsTag() {
     const googleAdsId = optionalBrowserEnv("VITE_GOOGLE_ADS_ID")
-    if (!googleAdsId) {
+    // Web ad conversions only; the app doesn't load third-party ad scripts.
+    if (!googleAdsId || IS_BUNDLED_APP) {
         return null
     }
 
