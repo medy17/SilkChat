@@ -4,6 +4,27 @@ const openRouterTextAdapters = (modelId: string): RegistryKey[] => [`openrouter:
 
 export const QWEN_MODELS: SharedModel[] = [
     {
+        id: "qwen4-35b-a3b",
+        name: "Qwen4 35B A3B",
+        addedOn: "2026-12-05",
+        shortName: "Qwen4 35B A3B",
+        shortDescription:
+            "Alibaba's compact 35B open-weight Qwen4 model with 3B active parameters, million-token context, vision, and toggleable reasoning",
+        description:
+            "Qwen4 35B A3B is Alibaba's open-weight sparse mixture-of-experts model, activating 3B of 35B parameters with hybrid linear and sparse attention and multi-token prediction. It keeps memory lean across a million-token window, reads text, images, and video, and lets you turn reasoning off or dial its effort. It suits fast, low-cost coding, tool-driven workflows, and large-document analysis.",
+        releaseOrder: 20261203,
+        adapters: openRouterTextAdapters("qwen/qwen4-35b-a3b"),
+        abilities: ["reasoning", "vision", "function_calling", "effort_control"],
+        contextLength: 1_048_576,
+        maxTokens: 65_536,
+        inputUsdPer1MTokens: 0.06,
+        outputUsdPer1MTokens: 0.36,
+        supportsDisablingReasoning: true,
+        reasoningEfforts: ["off", "low", "high"],
+        defaultReasoningEffort: "high",
+        developer: "Qwen"
+    },
+    {
         id: "qwen3.8-max-0902",
         name: "Qwen3.8 Max 0902",
         addedOn: "2026-09-10",
