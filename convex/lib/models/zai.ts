@@ -4,6 +4,26 @@ const openRouterTextAdapters = (modelId: string): RegistryKey[] => [`openrouter:
 
 export const ZAI_MODELS: SharedModel[] = [
     {
+        id: "glm-5.4",
+        name: "GLM 5.4",
+        addedOn: "2026-12-05",
+        shortName: "GLM 5.4",
+        shortDescription:
+            "Z.ai's Loop Transformer flagship with native vision, million-token context, and deep coding reasoning",
+        description:
+            "GLM 5.4 is Z.ai's flagship multimodal model, built on a Loop Transformer that runs shared layers across multiple passes per step. It pairs native image and video input with a million-token window and always-on reasoning that holds steady through multi-step tool calls. It excels at repository-wide software engineering, visual debugging, and code-driven design work.",
+        releaseOrder: 20261202,
+        adapters: openRouterTextAdapters("z-ai/glm-5.4"),
+        abilities: ["reasoning", "vision", "function_calling", "effort_control"],
+        contextLength: 1_048_576,
+        maxTokens: 943_718,
+        inputUsdPer1MTokens: 1.4,
+        outputUsdPer1MTokens: 4.4,
+        reasoningEfforts: ["low", "high"],
+        defaultReasoningEffort: "high",
+        developer: "Z.ai"
+    },
+    {
         id: "glm-5.3-flash",
         name: "GLM 5.3 Flash",
         addedOn: "2026-08-26",
@@ -28,9 +48,9 @@ export const ZAI_MODELS: SharedModel[] = [
         addedOn: "2026-08-18",
         shortName: "GLM 5.3",
         shortDescription:
-            "Million-token reasoning flagship for complex software engineering and sustained agent work",
+            "Previous-generation million-token reasoning model for complex software engineering and long execution chains",
         description:
-            "GLM 5.3 is Z.ai's large-scale reasoning model for complex software engineering and sustained agent work. Its million-token context, 131K-token output ceiling, tool use, and controllable reasoning suit repository-wide changes, difficult debugging, and long execution chains.",
+            "GLM 5.3 is Z.ai's previous-generation large-scale reasoning model for complex software engineering and sustained work. Its million-token context, 131K-token output ceiling, tool use, and controllable reasoning suit repository-wide changes, difficult debugging, and long execution chains.",
         releaseOrder: 20260818,
         adapters: openRouterTextAdapters("z-ai/glm-5.3"),
         abilities: ["reasoning", "function_calling", "effort_control"],
@@ -40,7 +60,8 @@ export const ZAI_MODELS: SharedModel[] = [
         outputUsdPer1MTokens: 4.4,
         reasoningEfforts: ["low", "high"],
         defaultReasoningEffort: "high",
-        developer: "Z.ai"
+        developer: "Z.ai",
+        replacementId: "glm-5.4"
     },
     {
         id: "glm-5.2",
@@ -70,6 +91,7 @@ export const ZAI_MODELS: SharedModel[] = [
         abilities: ["reasoning", "function_calling", "effort_control"],
         supportsDisablingReasoning: true,
         developer: "Z.ai",
+        legacy: true,
         replacementId: "glm-5.2"
     },
     {
