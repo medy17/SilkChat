@@ -43,7 +43,10 @@ export const MISTRAL_MODELS: SharedModel[] = [
         supportsDisablingReasoning: true,
         reasoningEfforts: ["off", "high"],
         defaultReasoningEffort: "high",
-        developer: "Mistral AI"
+        developer: "Mistral AI",
+        // OpenRouter removes mistralai/mistral-medium-3-5 on this date, ahead of Mistral's 2027-04-30 retirement.
+        sunsetOn: "2027-01-31",
+        replacementId: "mistral-large-4"
     },
     {
         id: "mistral-small-4",

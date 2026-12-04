@@ -6,7 +6,7 @@ import type { Id } from "../../_generated/dataModel"
 import type { DataModel } from "../../_generated/dataModel"
 import { r2 } from "../../attachments"
 import { resolveRequiredPlanForModelAccess } from "../credits"
-import { MODELS_SHARED } from "../models"
+import { MODELS_SHARED, isModelSunset } from "../models"
 import type { ImageQuality, ImageResolution, PrototypeAccessPlan, SharedModel } from "../models"
 import {
     type FalReferenceImage,
@@ -54,7 +54,7 @@ export const getSelectableImageModels = (userPlan: PrototypeAccessPlan = "pro") 
     MODELS_SHARED.filter(
         (model) =>
             model.mode === "image" &&
-            !model.sunsetOn &&
+            !isModelSunset(model) &&
             (userPlan === "pro" || getImageModelCreditEstimate(model).requiredPlan === "free")
     )
 

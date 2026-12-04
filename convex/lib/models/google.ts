@@ -90,8 +90,8 @@ export const GOOGLE_MODELS: SharedModel[] = [
         abilities: ["reasoning", "vision", "function_calling", "native_pdf", "effort_control"],
         contextLength: 1_048_576,
         maxTokens: 65_536,
-        inputUsdPer1MTokens: 2,
-        outputUsdPer1MTokens: 10,
+        inputUsdPer1MTokens: 4,
+        outputUsdPer1MTokens: 20,
         reasoningEfforts: ["low", "medium", "high"],
         defaultReasoningEffort: "medium"
     },
@@ -111,10 +111,12 @@ export const GOOGLE_MODELS: SharedModel[] = [
         abilities: ["reasoning", "vision", "function_calling", "native_pdf", "effort_control"],
         contextLength: 1_048_576,
         maxTokens: 65_536,
-        inputUsdPer1MTokens: 2,
-        outputUsdPer1MTokens: 10,
+        inputUsdPer1MTokens: 4,
+        outputUsdPer1MTokens: 20,
         reasoningEfforts: ["low", "medium", "high"],
         defaultReasoningEffort: "medium",
+        // AI Studio retires gemini-4-argon on this date and auto-redirects requests to gemini-4-carbon.
+        sunsetOn: "2026-12-15",
         replacementId: "gemini-4-carbon"
     },
     {

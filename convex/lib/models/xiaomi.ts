@@ -56,6 +56,8 @@ export const XIAOMI_MODELS: SharedModel[] = [
         contextLength: 1_048_576,
         supportsDisablingReasoning: true,
         developer: "Xiaomi",
+        legacy: true,
+        sunsetOn: "2026-10-21",
         replacementId: "mimo-v2.6-pro"
     },
     {
@@ -72,6 +74,8 @@ export const XIAOMI_MODELS: SharedModel[] = [
         contextLength: 262_144,
         supportsDisablingReasoning: true,
         developer: "Xiaomi",
+        legacy: true,
+        sunsetOn: "2026-10-21",
         replacementId: "mimo-v2.6-flash"
     },
     {

@@ -134,7 +134,9 @@ export const FAL_OPENAI_IMAGE_MODELS: SharedModel[] = [
                 high: 0.008
             }
         },
-        legacy: true
+        legacy: true,
+        sunsetOn: "2027-02-10",
+        replacementId: "gpt-image-2.6-flare"
     },
     {
         id: "gpt-5-image-mini",
