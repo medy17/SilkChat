@@ -31,6 +31,8 @@ try {
                 return
             }
 
+            // Unlink first so writing doesn't mutate Bun's hardlinked global cache entry.
+            await fs.unlink(file)
             await Bun.write(file, source.replaceAll(from, to))
         })
     )

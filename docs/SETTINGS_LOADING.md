@@ -69,7 +69,7 @@ skeleton back.
 The All files view uses an opaque cursor over the R2 component's
 `bucket_author_lastModified` index, descending for Newest and ascending for Oldest.
 Its metadata-only query is maintained in
-`patches/@convex-dev+r2+0.10.2.patch`; it returns no signed URLs and bounds each read to
+`patches/@convex-dev%2Fr2@0.10.4.patch` (managed via `bun patch`); it returns no signed URLs and bounds each read to
 512 rows / 2 MiB, including rows skipped by the visibility filter. Pending uploads and
 non-user-visible storage prefixes remain excluded. A bounded empty page can still have
 a continuation, so it must not be treated as exhaustion.

@@ -1,7 +1,7 @@
-diff --git a/node_modules/@convex-dev/r2/dist/client/index.d.ts b/node_modules/@convex-dev/r2/dist/client/index.d.ts
-index 0bddfaf..65a27b6 100644
---- a/node_modules/@convex-dev/r2/dist/client/index.d.ts
-+++ b/node_modules/@convex-dev/r2/dist/client/index.d.ts
+diff --git a/dist/client/index.d.ts b/dist/client/index.d.ts
+index 0bddfaf34570f72cfa0a4ff739693dfc2377ca35..65a27b60d5d14d3d38f2d37690a9069ffd6c97ee 100644
+--- a/dist/client/index.d.ts
++++ b/dist/client/index.d.ts
 @@ -14,6 +14,45 @@ export declare const DEFAULT_BATCH_SIZE = 10;
  export type ClientApi = ApiFromModules<{
      client: ReturnType<R2["clientApi"]>;
@@ -188,17 +188,10 @@ index 0bddfaf..65a27b6 100644
          /**
           * Delete an object from R2 and remove its metadata from Convex.
           */
-@@ -297,4 +291,4 @@ export declare class R2 {
-     };
- }
- export {};
--//# sourceMappingURL=index.d.ts.map
-\ No newline at end of file
-+//# sourceMappingURL=index.d.ts.map
-diff --git a/node_modules/@convex-dev/r2/dist/client/index.js b/node_modules/@convex-dev/r2/dist/client/index.js
-index eb0dd22..4c36a40 100644
---- a/node_modules/@convex-dev/r2/dist/client/index.js
-+++ b/node_modules/@convex-dev/r2/dist/client/index.js
+diff --git a/dist/client/index.js b/dist/client/index.js
+index eb0dd22cbd3d233ec95645b1f79f7ae201e2a17a..4c36a401c2088f0513769ae9e86d095ef43149e4 100644
+--- a/dist/client/index.js
++++ b/dist/client/index.js
 @@ -13,11 +13,18 @@ const parseConfig = (config) => {
          endpoint: "R2_ENDPOINT",
          accessKeyId: "R2_ACCESS_KEY_ID",
@@ -338,17 +331,10 @@ index eb0dd22..4c36a40 100644
                  },
              }),
              /**
-@@ -367,4 +417,4 @@ export class R2 {
-         };
-     }
- }
--//# sourceMappingURL=index.js.map
-\ No newline at end of file
-+//# sourceMappingURL=index.js.map
-diff --git a/node_modules/@convex-dev/r2/dist/component/_generated/component.d.ts b/node_modules/@convex-dev/r2/dist/component/_generated/component.d.ts
-index b6a5900..8f94336 100644
---- a/node_modules/@convex-dev/r2/dist/component/_generated/component.d.ts
-+++ b/node_modules/@convex-dev/r2/dist/component/_generated/component.d.ts
+diff --git a/dist/component/_generated/component.d.ts b/dist/component/_generated/component.d.ts
+index b6a590034902f57dc53010f76812d58c36b9ec57..8f943367db18a81097dbeed3fa1400272eba362b 100644
+--- a/dist/component/_generated/component.d.ts
++++ b/dist/component/_generated/component.d.ts
 @@ -20,11 +20,33 @@ import type { FunctionReference } from "convex/server";
   */
  export type ComponentApi<Name extends string | undefined = string | undefined> = {
@@ -478,7 +464,7 @@ index b6a5900..8f94336 100644
              accessKeyId: string;
              bucket: string;
              endpoint: string;
-@@ -97,14 +160,20 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
+@@ -97,11 +160,17 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
          upsertMetadata: FunctionReference<"mutation", "internal", {
              bucket: string;
              contentType?: string;
@@ -496,15 +482,10 @@ index b6a5900..8f94336 100644
          }, {
              isNew: boolean;
          }, Name>;
-     };
- };
--//# sourceMappingURL=component.d.ts.map
-\ No newline at end of file
-+//# sourceMappingURL=component.d.ts.map
-diff --git a/node_modules/@convex-dev/r2/dist/component/lib.d.ts b/node_modules/@convex-dev/r2/dist/component/lib.d.ts
-index 2eae702..c8f2819 100644
---- a/node_modules/@convex-dev/r2/dist/component/lib.d.ts
-+++ b/node_modules/@convex-dev/r2/dist/component/lib.d.ts
+diff --git a/dist/component/lib.d.ts b/dist/component/lib.d.ts
+index 2eae702505a9de33c010efa2f2bddedadd347397..c8f2819a69ae8a5ee2ddcb03de6b6530467c5574 100644
+--- a/dist/component/lib.d.ts
++++ b/dist/component/lib.d.ts
 @@ -1,12 +1,49 @@
  import type { Doc, TableNames } from "./_generated/dataModel.js";
 +export type UserFileMetadataPage = import("convex/server").PaginationResult<{
@@ -661,17 +642,10 @@ index 2eae702..c8f2819 100644
      bucket: string;
      endpoint: string;
      accessKeyId: string;
-@@ -85,4 +160,4 @@ export declare const deleteObject: import("convex/server").RegisteredMutation<"p
-     key: string;
- }, Promise<void>>;
- export declare const withoutSystemFields: <T extends Doc<TableNames>>(fields: T) => Omit<T, "_creationTime" | "_id">;
--//# sourceMappingURL=lib.d.ts.map
-\ No newline at end of file
-+//# sourceMappingURL=lib.d.ts.map
-diff --git a/node_modules/@convex-dev/r2/dist/component/lib.js b/node_modules/@convex-dev/r2/dist/component/lib.js
-index 88f5fa0..7f035d8 100644
---- a/node_modules/@convex-dev/r2/dist/component/lib.js
-+++ b/node_modules/@convex-dev/r2/dist/component/lib.js
+diff --git a/dist/component/lib.js b/dist/component/lib.js
+index 88f5fa03f8cd889279e30bfbb3a7d5597592606e..7f035d83875068eba0adf1312a9c759d8f18c050 100644
+--- a/dist/component/lib.js
++++ b/dist/component/lib.js
 @@ -1,5 +1,6 @@
  import { action, mutation, query } from "./_generated/server.js";
  import { v } from "convex/values";
@@ -1088,18 +1062,11 @@ index 88f5fa0..7f035d8 100644
      },
  });
  export const deleteObject = mutation({
-@@ -208,4 +471,4 @@ export const withoutSystemFields = (fields) => {
-     const { _id, _creationTime, ...rest } = fields;
-     return rest;
- };
--//# sourceMappingURL=lib.js.map
-\ No newline at end of file
-+//# sourceMappingURL=lib.js.map
-diff --git a/node_modules/@convex-dev/r2/dist/component/schema.d.ts b/node_modules/@convex-dev/r2/dist/component/schema.d.ts
-index 40917da..484a7b6 100644
---- a/node_modules/@convex-dev/r2/dist/component/schema.d.ts
-+++ b/node_modules/@convex-dev/r2/dist/component/schema.d.ts
-@@ -3,22 +3,35 @@ declare const _default: import("convex/server").SchemaDefinition<{
+diff --git a/dist/component/schema.d.ts b/dist/component/schema.d.ts
+index 40917da38311475fff60e643323b87742f8764e6..484a7b6283acccf0fd6ee530eb5b009545dd52c5 100644
+--- a/dist/component/schema.d.ts
++++ b/dist/component/schema.d.ts
+@@ -3,20 +3,33 @@ declare const _default: import("convex/server").SchemaDefinition<{
          sha256?: string | undefined;
          contentType?: string | undefined;
          size?: number | undefined;
@@ -1134,14 +1101,10 @@ index 40917da..484a7b6 100644
          bucket_key: ["bucket", "key", "_creationTime"];
      }, {}, {}>;
  }, true>;
- export default _default;
--//# sourceMappingURL=schema.d.ts.map
-\ No newline at end of file
-+//# sourceMappingURL=schema.d.ts.map
-diff --git a/node_modules/@convex-dev/r2/dist/component/schema.js b/node_modules/@convex-dev/r2/dist/component/schema.js
-index d065b83..e6cf832 100644
---- a/node_modules/@convex-dev/r2/dist/component/schema.js
-+++ b/node_modules/@convex-dev/r2/dist/component/schema.js
+diff --git a/dist/component/schema.js b/dist/component/schema.js
+index d065b83d565485501dc445ab9603af5d147b59ad..e6cf8324deca001fa3785dcb6292ceea9814283b 100644
+--- a/dist/component/schema.js
++++ b/dist/component/schema.js
 @@ -2,15 +2,23 @@ import { defineSchema, defineTable } from "convex/server";
  import { v } from "convex/values";
  export default defineSchema({
@@ -1165,13 +1128,11 @@ index d065b83..e6cf832 100644
 +        .index("bucket_author_key", ["bucket", "authorId", "key"])
          .index("bucket_key", ["bucket", "key"]),
  });
--//# sourceMappingURL=schema.js.map
-\ No newline at end of file
-+//# sourceMappingURL=schema.js.map
-diff --git a/node_modules/@convex-dev/r2/dist/shared.d.ts b/node_modules/@convex-dev/r2/dist/shared.d.ts
-index c5c62dc..b292c22 100644
---- a/node_modules/@convex-dev/r2/dist/shared.d.ts
-+++ b/node_modules/@convex-dev/r2/dist/shared.d.ts
+ //# sourceMappingURL=schema.js.map
+diff --git a/dist/shared.d.ts b/dist/shared.d.ts
+index c5c62dc6b47f53080ef2f8c4a4f3a6911980298c..b292c2246aba97310ff20c715658bd67554bce71 100644
+--- a/dist/shared.d.ts
++++ b/dist/shared.d.ts
 @@ -1,6 +1,7 @@
  import { type GenericValidator, type Infer } from "convex/values";
  import { S3Client } from "@aws-sdk/client-s3";
@@ -1190,10 +1151,10 @@ index c5c62dc..b292c22 100644
  export declare const createR2Client: (args: Infer<typeof r2ConfigValidator>) => S3Client;
  export declare const paginationReturnValidator: (docValidator: GenericValidator) => import("convex/values").VObject<{
      splitCursor?: string | null | undefined;
-diff --git a/node_modules/@convex-dev/r2/dist/shared.js b/node_modules/@convex-dev/r2/dist/shared.js
-index 1c7516e..a04773e 100644
---- a/node_modules/@convex-dev/r2/dist/shared.js
-+++ b/node_modules/@convex-dev/r2/dist/shared.js
+diff --git a/dist/shared.js b/dist/shared.js
+index 1c7516e42b2d932748ab8c307aeb230804c9f226..a04773ed37c010f23a75b7cf660ee39ecab757b8 100644
+--- a/dist/shared.js
++++ b/dist/shared.js
 @@ -5,6 +5,7 @@ export const r2ConfigValidator = v.object({
      endpoint: v.string(),
      accessKeyId: v.string(),

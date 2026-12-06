@@ -30,16 +30,22 @@ sign in again if the return control is no longer available.
 
 ## Package patch
 
-`patches/@convex-dev+better-auth+0.12.5.patch` extends the existing package component.
+`patches/@convex-dev%2Fbetter-auth@0.12.7.patch` (managed via `bun patch`) extends the existing package component.
 It adds optional `role`, `banned`, `banReason`, and `banExpires` user fields, plus the
 optional session field `impersonatedBy`. Existing records do not need a backfill.
 It also adds admin schema metadata to the component adapter's auth options and updates
 the shipped type declarations. Most of the patch is generated API declaration repetition.
 The component registration and existing tables remain in place.
 
-Both Better Auth packages are pinned. `postinstall` applies patches with
-`--error-on-fail`, so a failed patch stops installation. On an upgrade, update the
-patch against the new package, inspect its schema and adapter changes, and run:
+Both Better Auth packages are pinned. `bun install` applies `patchedDependencies` natively,
+and `postinstall` runs `scripts/verify-patched-dependencies.ts` so a stale version key or
+unpinned range stops installation instead of silently dropping the patch. `overrides` holds
+`@better-auth/core`, `@better-auth/api-key`, and `@better-auth/passkey` at the `better-auth`
+version, because `@daveyplate/better-auth-ui` would otherwise pull newer releases whose peers
+require a newer `better-auth`; bump them together. On an upgrade, update the patch with
+`bun patch @convex-dev/better-auth` and
+`bun patch --commit node_modules/@convex-dev/better-auth`, inspect its schema and adapter
+changes, and run:
 
 ```sh
 bun install

@@ -1,7 +1,7 @@
-diff --git a/node_modules/@openrouter/ai-sdk-provider/dist/index.js b/node_modules/@openrouter/ai-sdk-provider/dist/index.js
-index 00ced03..a2ec70c 100644
---- a/node_modules/@openrouter/ai-sdk-provider/dist/index.js
-+++ b/node_modules/@openrouter/ai-sdk-provider/dist/index.js
+diff --git a/dist/index.js b/dist/index.js
+index 00ced03ce48e0a77fff23e5969cf3b92c4e107f7..a2ec70ca257d21535944ed0d81c32e3eb0c97a54 100644
+--- a/dist/index.js
++++ b/dist/index.js
 @@ -4334,7 +4334,8 @@ var OpenRouterChatLanguageModel = class {
              function: {
                name: tool2.name,
@@ -12,10 +12,10 @@ index 00ced03..a2ec70c 100644
              }
            }, eagerInputStreaming != null && {
              eager_input_streaming: eagerInputStreaming
-diff --git a/node_modules/@openrouter/ai-sdk-provider/dist/internal/index.js b/node_modules/@openrouter/ai-sdk-provider/dist/internal/index.js
-index 5598f8d..9d72156 100644
---- a/node_modules/@openrouter/ai-sdk-provider/dist/internal/index.js
-+++ b/node_modules/@openrouter/ai-sdk-provider/dist/internal/index.js
+diff --git a/dist/internal/index.js b/dist/internal/index.js
+index 5598f8d295ea0d3759d1b3ce31c4e651fa01b08e..9d72156aa86c4f59cbc03f15018b259f9ca62ee2 100644
+--- a/dist/internal/index.js
++++ b/dist/internal/index.js
 @@ -4258,7 +4258,8 @@ var OpenRouterChatLanguageModel = class {
              function: {
                name: tool.name,

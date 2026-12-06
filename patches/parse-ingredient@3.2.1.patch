@@ -1,7 +1,7 @@
-diff --git a/node_modules/parse-ingredient/dist/parse-ingredient.mjs b/node_modules/parse-ingredient/dist/parse-ingredient.mjs
-index 1d8007de..497011d0 100644
---- a/node_modules/parse-ingredient/dist/parse-ingredient.mjs
-+++ b/node_modules/parse-ingredient/dist/parse-ingredient.mjs
+diff --git a/dist/parse-ingredient.mjs b/dist/parse-ingredient.mjs
+index 1d8007de824a0fae3662299cd9c18074b92de1e9..497011d04891d93d01d3b00beca8c400624190d4 100644
+--- a/dist/parse-ingredient.mjs
++++ b/dist/parse-ingredient.mjs
 @@ -347,6 +347,13 @@ const unitsOfMeasure = deepFreeze({
  		type: "mass",
  		conversionFactor: 1

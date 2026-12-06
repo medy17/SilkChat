@@ -274,7 +274,7 @@ Ollama has its own card in provider settings: a server URL and an optional key. 
 - `model_provider_metadata.listOllamaModels` lists the server's chat models. `convex/lib/ollama.ts` maps each model's `/api/show` metadata to abilities and reasoning levels: `thinking.values` gives the levels, and a model that reports the thinking capability without them gets an on/off toggle.
 - Each request sends the model's context length as `num_ctx`, so the server never truncates a prompt SilkChat budgets for.
 - Image URLs are downloaded before the request, because Ollama only accepts inline image data.
-- `patches/ai-sdk-ollama+4.6.1.patch` sends earlier reasoning in the assistant message's `thinking` field instead of appending it to `content`, so the model's template decides what to keep. Re-check it when bumping the package. Models on the llama-server runner (Ornith) currently drop the field entirely.
+- `patches/ai-sdk-ollama@4.6.3.patch` (managed via `bun patch`) sends earlier reasoning in the assistant message's `thinking` field instead of appending it to `content`, so the model's template decides what to keep. Re-check it when bumping the package. Models on the llama-server runner (Ornith) currently drop the field entirely.
 
 ### fal image models
 

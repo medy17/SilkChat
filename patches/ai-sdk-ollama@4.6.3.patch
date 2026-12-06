@@ -1,7 +1,7 @@
-diff --git a/node_modules/ai-sdk-ollama/dist/index.browser.cjs b/node_modules/ai-sdk-ollama/dist/index.browser.cjs
-index d41e12b9..a0860feb 100644
---- a/node_modules/ai-sdk-ollama/dist/index.browser.cjs
-+++ b/node_modules/ai-sdk-ollama/dist/index.browser.cjs
+diff --git a/dist/index.browser.cjs b/dist/index.browser.cjs
+index d41e12b9e88364d359f9baef8da4faee370e5e61..a0860feb80c02e590e80ad422c98f3b632164b38 100644
+--- a/dist/index.browser.cjs
++++ b/dist/index.browser.cjs
 @@ -1417,13 +1417,15 @@ function convertToOllamaChatMessages(prompt) {
        }
        case "assistant": {
@@ -27,10 +27,10 @@ index d41e12b9..a0860feb 100644
            tool_calls: toolCalls.length > 0 ? toolCalls : void 0
          });
          break;
-diff --git a/node_modules/ai-sdk-ollama/dist/index.browser.js b/node_modules/ai-sdk-ollama/dist/index.browser.js
-index acc04b91..abdc1a97 100644
---- a/node_modules/ai-sdk-ollama/dist/index.browser.js
-+++ b/node_modules/ai-sdk-ollama/dist/index.browser.js
+diff --git a/dist/index.browser.js b/dist/index.browser.js
+index acc04b918a24704c7c06e6143fe7d0b1c1b68972..abdc1a974dcdadb408c0122aa648625dc535c160 100644
+--- a/dist/index.browser.js
++++ b/dist/index.browser.js
 @@ -1386,13 +1386,15 @@ function convertToOllamaChatMessages(prompt) {
        }
        case "assistant": {
@@ -56,10 +56,10 @@ index acc04b91..abdc1a97 100644
            tool_calls: toolCalls.length > 0 ? toolCalls : void 0
          });
          break;
-diff --git a/node_modules/ai-sdk-ollama/dist/index.cjs b/node_modules/ai-sdk-ollama/dist/index.cjs
-index 7e2b2628..91d5e489 100644
---- a/node_modules/ai-sdk-ollama/dist/index.cjs
-+++ b/node_modules/ai-sdk-ollama/dist/index.cjs
+diff --git a/dist/index.cjs b/dist/index.cjs
+index 7e2b262831b059ca1687680ba61d1fc827dc6a92..91d5e489d1ce06b18d8914c96d97585c02830d9a 100644
+--- a/dist/index.cjs
++++ b/dist/index.cjs
 @@ -21150,13 +21150,15 @@ function convertToOllamaChatMessages(prompt) {
        }
        case "assistant": {
@@ -85,10 +85,10 @@ index 7e2b2628..91d5e489 100644
            tool_calls: toolCalls.length > 0 ? toolCalls : void 0
          });
          break;
-diff --git a/node_modules/ai-sdk-ollama/dist/index.js b/node_modules/ai-sdk-ollama/dist/index.js
-index 8fb4f6f8..2eff9606 100644
---- a/node_modules/ai-sdk-ollama/dist/index.js
-+++ b/node_modules/ai-sdk-ollama/dist/index.js
+diff --git a/dist/index.js b/dist/index.js
+index 8fb4f6f84619ba7a183cdff17258a899278d2efb..2eff96060c7ad4eeb210d01f01cee931d986447e 100644
+--- a/dist/index.js
++++ b/dist/index.js
 @@ -21103,13 +21103,15 @@ function convertToOllamaChatMessages(prompt) {
        }
        case "assistant": {

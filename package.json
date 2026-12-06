@@ -30,7 +30,7 @@
         "start": "bun .output/server/index.mjs",
         "lint": "biome check --write",
         "check-types": "bun check",
-        "postinstall": "patch-package --error-on-fail && bun scripts/fix-tanstack-start-plugin-core.ts",
+        "postinstall": "bun scripts/verify-patched-dependencies.ts && bun scripts/fix-tanstack-start-plugin-core.ts",
         "prepare": "husky"
     },
     "keywords": [
@@ -42,7 +42,7 @@
     "author": "silkchat",
     "license": "AGPL-3.0-only",
     "dependencies": {
-        "@ai-sdk/openai": "^4.0.121",
+        "@ai-sdk/openai": "4.0.121",
         "@ai-sdk/provider": "^4.0.39",
         "@ai-sdk/react": "^4.0.180",
         "@aws-sdk/client-ses": "^3.1171.0",
@@ -67,7 +67,7 @@
         "@lezer/highlight": "^1.2.5",
         "@lezer/markdown": "^1.8.1",
         "@marsidev/react-turnstile": "^1.6.3",
-        "@openrouter/ai-sdk-provider": "^3.1.0",
+        "@openrouter/ai-sdk-provider": "3.1.0",
         "@radix-ui/react-accordion": "^1.3.1",
         "@radix-ui/react-alert-dialog": "^1.2.1",
         "@radix-ui/react-aspect-ratio": "^1.2.0",
@@ -146,7 +146,6 @@
         "nitro": "3.0.261103-rc",
         "ogl": "^1.0.11",
         "parse-ingredient": "3.2.1",
-        "patch-package": "^8.0.1",
         "pdfjs-dist": "6.5.438",
         "posthog-js": "^1.450.1",
         "react": "^19.3.1",
@@ -210,6 +209,9 @@
         "wrangler": "^4.164.0"
     },
     "overrides": {
+        "@better-auth/api-key": "1.6.34",
+        "@better-auth/core": "1.6.34",
+        "@better-auth/passkey": "1.6.34",
         "@hono/node-server": "^1.19.13",
         "dompurify": "^3.4.9",
         "fast-uri": "^3.1.2",
@@ -231,5 +233,13 @@
         "@posthog/cli",
         "core-js",
         "es5-ext"
-    ]
+    ],
+    "patchedDependencies": {
+        "@ai-sdk/openai@4.0.121": "patches/@ai-sdk%2Fopenai@4.0.121.patch",
+        "@convex-dev/better-auth@0.12.7": "patches/@convex-dev%2Fbetter-auth@0.12.7.patch",
+        "@convex-dev/r2@0.10.4": "patches/@convex-dev%2Fr2@0.10.4.patch",
+        "@openrouter/ai-sdk-provider@3.1.0": "patches/@openrouter%2Fai-sdk-provider@3.1.0.patch",
+        "ai-sdk-ollama@4.6.3": "patches/ai-sdk-ollama@4.6.3.patch",
+        "parse-ingredient@3.2.1": "patches/parse-ingredient@3.2.1.patch"
+    }
 }

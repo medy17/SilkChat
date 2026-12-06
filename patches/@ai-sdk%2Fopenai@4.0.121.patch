@@ -1,7 +1,7 @@
-diff --git a/node_modules/@ai-sdk/openai/dist/index.js b/node_modules/@ai-sdk/openai/dist/index.js
-index 2dfd463..7b8c670 100644
---- a/node_modules/@ai-sdk/openai/dist/index.js
-+++ b/node_modules/@ai-sdk/openai/dist/index.js
+diff --git a/dist/index.js b/dist/index.js
+index 2dfd463fd9f9a1f2ae64281f43d3c11d77445491..7b8c67016208c79ff16ac39337091f5194e851ad 100644
+--- a/dist/index.js
++++ b/dist/index.js
 @@ -1771,6 +1771,8 @@ const openaiChatChunkSchema = lazySchema(() => zodSchema(z.union([z.object({
  		delta: z.object({
  			role: z.enum(["assistant"]).nullish(),
