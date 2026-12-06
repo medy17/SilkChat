@@ -1,4 +1,4 @@
-// Wires the SilkChat app runtime (scripts/build-silk-app-runtime.mjs) into Vite. The dev
+// Wires the SilkChat app runtime (scripts/build-silk-app-runtime.ts) into Vite. The dev
 // server builds it on start and again whenever one of its source files changes; a
 // production build uses the hashed build `prebuild` made. Either way the host learns the
 // runtime's version through __SILK_APP_RUNTIME_VERSION__.
@@ -8,7 +8,7 @@ import { readFileSync, readdirSync } from "node:fs"
 import path from "node:path"
 import type { Plugin } from "vite"
 
-const BUILD_SCRIPT = "scripts/build-silk-app-runtime.mjs"
+const BUILD_SCRIPT = "scripts/build-silk-app-runtime.ts"
 const OUT_DIR = "public/silk-app"
 const INPUTS_FILE = "node_modules/.cache/silk-app/inputs.json"
 const DEV_VERSION = "dev"

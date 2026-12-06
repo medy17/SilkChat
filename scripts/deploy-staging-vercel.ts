@@ -5,7 +5,10 @@ const stagingDomains = (
     .map((domain) => domain.trim())
     .filter(Boolean)
 
-const collect = async (stream, output) => {
+const collect = async (
+    stream: ReadableStream<Uint8Array>,
+    output: NodeJS.WriteStream
+): Promise<string> => {
     let collected = ""
     const reader = stream.getReader()
     const decoder = new TextDecoder()
@@ -22,7 +25,10 @@ const collect = async (stream, output) => {
     return collected
 }
 
-const run = async (command, args) => {
+const run = async (
+    command: string,
+    args: string[]
+): Promise<{ stdout: string; stderr: string }> => {
     const child = Bun.spawn([command, ...args], {
         stdin: "inherit",
         stdout: "pipe",
@@ -60,3 +66,5 @@ for (const domain of stagingDomains) {
 }
 
 console.log(`[staging:vercel:deploy] ${deploymentUrl} is aliased to ${stagingDomains.join(", ")}.`)
+
+export {}

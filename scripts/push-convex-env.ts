@@ -3,9 +3,11 @@ import os from "node:os"
 import path from "node:path"
 import dotenv from "dotenv"
 
-const target = process.argv[2]
+type ConvexEnvTarget = "prod" | "staging" | "cloud-dev"
+
+const targetArg = process.argv[2]
 const envFile = path.resolve(process.cwd(), "envs", ".env.convex")
-const targetEnvFileByTarget = {
+const targetEnvFileByTarget: Record<ConvexEnvTarget, string> = {
     prod: path.resolve(process.cwd(), "envs", ".env.convex.production"),
     staging: path.resolve(process.cwd(), "envs", ".env.convex.staging"),
     "cloud-dev": path.resolve(process.cwd(), "envs", ".env.convex.cloud-dev")
@@ -20,15 +22,22 @@ dotenv.config({
     quiet: true
 })
 
-const readDeploymentFromFile = (filePath) => {
+const isConvexEnvTarget = (value: string | undefined): value is ConvexEnvTarget =>
+    value === "prod" || value === "staging" || value === "cloud-dev"
+
+const readDeploymentFromFile = (filePath: string): string | undefined => {
     if (!existsSync(filePath)) return undefined
     const match = readFileSync(filePath, "utf8").match(/^CONVEX_DEPLOYMENT=(.+)$/m)
     return match?.[1]?.split("#")[0]?.trim()?.replace(/^"|"$/g, "")
 }
 
-const toDeploymentName = (deployment) => deployment?.replace(/^(prod|dev):/, "")
+const toDeploymentName = (deployment: string | undefined): string | undefined =>
+    deployment?.replace(/^(prod|dev):/, "")
 
-const writeMergedEnvFile = (baseFile, overrideFile) => {
+const writeMergedEnvFile = (
+    baseFile: string,
+    overrideFile: string | undefined
+): { mergedFile: string; tempDir: string } => {
     const baseContent = readFileSync(baseFile, "utf8")
     const overrideContent =
         overrideFile && existsSync(overrideFile) ? readFileSync(overrideFile, "utf8") : ""
@@ -42,24 +51,24 @@ const writeMergedEnvFile = (baseFile, overrideFile) => {
     return { mergedFile, tempDir }
 }
 
-const deploymentByTarget = {
+const deploymentByTarget: Record<ConvexEnvTarget, string | undefined> = {
     prod: toDeploymentName(readDeploymentFromFile(prodDeployFile)),
     staging: toDeploymentName(process.env.STAGING_CONVEX_DEPLOYMENT),
     "cloud-dev": toDeploymentName(process.env.CLOUD_DEV_CONVEX_DEPLOYMENT)
 }
 
-const deployment = deploymentByTarget[target]
+const deployment = isConvexEnvTarget(targetArg) ? deploymentByTarget[targetArg] : undefined
 
 if (!existsSync(envFile)) {
     console.error("Missing envs/.env.convex.")
     process.exit(1)
 }
 
-if (!deployment?.trim()) {
+if (!isConvexEnvTarget(targetArg) || !deployment?.trim()) {
     console.error(
         [
             "Missing Convex deployment target.",
-            "Usage: bun scripts/push-convex-env.mjs <prod|staging|cloud-dev>",
+            "Usage: bun scripts/push-convex-env.ts <prod|staging|cloud-dev>",
             "For staging, set STAGING_CONVEX_DEPLOYMENT in envs/.env.staging.",
             "For cloud-dev, set CLOUD_DEV_CONVEX_DEPLOYMENT in envs/.env.cloud-dev."
         ].join("\n")
@@ -67,7 +76,7 @@ if (!deployment?.trim()) {
     process.exit(1)
 }
 
-const targetEnvFile = targetEnvFileByTarget[target]
+const targetEnvFile = targetEnvFileByTarget[targetArg]
 const { mergedFile, tempDir } = writeMergedEnvFile(envFile, targetEnvFile)
 
 const child = Bun.spawn(

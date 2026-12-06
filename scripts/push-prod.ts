@@ -23,7 +23,7 @@ if (!deployment?.trim()) {
     process.exit(1)
 }
 
-const run = async (args) => {
+const run = async (args: string[]): Promise<void> => {
     const child = Bun.spawn(["bunx", ...args], {
         stdin: "inherit",
         stdout: "inherit",

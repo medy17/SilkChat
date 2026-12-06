@@ -4,7 +4,7 @@ import { SILK_APP_THEME_COLORS, type SilkAppFont, type SilkAppTheme } from "./pr
 // Set by scripts/silk-app-runtime-plugin.ts; absent under Vitest.
 declare const __SILK_APP_RUNTIME_VERSION__: string | undefined
 
-/** Runtime assets, built by scripts/build-silk-app-runtime.mjs into public/. */
+/** Runtime assets, built by scripts/build-silk-app-runtime.ts into public/. */
 const SILK_APP_RUNTIME_PATH = `/silk-app/${
     typeof __SILK_APP_RUNTIME_VERSION__ === "string" ? __SILK_APP_RUNTIME_VERSION__ : "dev"
 }`

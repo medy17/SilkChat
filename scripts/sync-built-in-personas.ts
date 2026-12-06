@@ -1,4 +1,4 @@
-import { readFile, readdir, writeFile } from "node:fs/promises"
+import { readdir } from "node:fs/promises"
 import path from "node:path"
 import process from "node:process"
 
@@ -16,23 +16,24 @@ const personaModules = entries
     .map((entry) => entry.name)
     .sort((left, right) => left.localeCompare(right))
 
-const personas = []
+const personas = await Promise.all(
+    personaModules.map(async (fileName) => {
+        const filePath = path.join(builtinsDir, fileName)
+        const contents = await Bun.file(filePath).text()
+        const match = contents.match(personaExportPattern)
 
-for (const fileName of personaModules) {
-    const filePath = path.join(builtinsDir, fileName)
-    const contents = await readFile(filePath, "utf8")
-    const match = contents.match(personaExportPattern)
+        if (!match) {
+            throw new Error(
+                `Expected ${path.relative(process.cwd(), filePath)} to export a BuiltInPersona constant`
+            )
+        }
 
-    if (!match) {
-        throw new Error(
-            `Expected ${path.relative(process.cwd(), filePath)} to export a BuiltInPersona constant`
-        )
-    }
-
-    const exportName = match[1]
-    const importPath = `./${fileName.replace(/\.ts$/, "")}`
-    personas.push({ exportName, importPath })
-}
+        return {
+            exportName: match[1],
+            importPath: `./${fileName.replace(/\.ts$/, "")}`
+        }
+    })
+)
 
 const importLines = personas.map(
     ({ exportName, importPath }) => `import { ${exportName} } from "${importPath}"`
@@ -65,4 +66,7 @@ export const getBuiltInPersonaById = (id: string) =>
     BUILT_IN_PERSONAS.find((persona) => persona.id === id) ?? null
 `
 
-await writeFile(indexPath, output, "utf8")
+const indexFile = Bun.file(indexPath)
+if (!(await indexFile.exists()) || (await indexFile.text()) !== output) {
+    await Bun.write(indexPath, output)
+}

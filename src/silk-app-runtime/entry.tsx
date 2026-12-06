@@ -1,4 +1,4 @@
-// Bootstrap for SilkChat app frames. Bundled by scripts/build-silk-app-runtime.mjs and
+// Bootstrap for SilkChat app frames. Bundled by scripts/build-silk-app-runtime.ts and
 // loaded into a sandboxed, opaque-origin iframe after @tailwindcss/browser.
 
 import { TooltipProvider } from "@/components/ui/tooltip"

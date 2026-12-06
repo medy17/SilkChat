@@ -6,7 +6,7 @@ const root = path.resolve(process.cwd(), "node_modules/@tanstack/start-plugin-co
 const from = 'from "@babel/types";'
 const to = 'from "@babel/types/lib/index.js";'
 
-const walk = async (dir) => {
+const walk = async (dir: string): Promise<string[]> => {
     const entries = await fs.readdir(dir, { withFileTypes: true })
     const files = await Promise.all(
         entries.map(async (entry) => {
@@ -24,14 +24,16 @@ const walk = async (dir) => {
 try {
     const files = await walk(root)
 
-    for (const file of files) {
-        const source = await fs.readFile(file, "utf8")
-        if (!source.includes(from) || source.includes(to)) {
-            continue
-        }
+    await Promise.all(
+        files.map(async (file) => {
+            const source = await Bun.file(file).text()
+            if (!source.includes(from) || source.includes(to)) {
+                return
+            }
 
-        await fs.writeFile(file, source.replaceAll(from, to))
-    }
+            await Bun.write(file, source.replaceAll(from, to))
+        })
+    )
 } catch (error) {
     if (error && typeof error === "object" && "code" in error && error.code === "ENOENT") {
         console.warn("[postinstall] @tanstack/start-plugin-core dist/esm not found; skipping patch")

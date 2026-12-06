@@ -57,7 +57,7 @@ test-*.tsx
 .claude/
 .codex
 
-# Generated SilkChat app runtime (scripts/build-silk-app-runtime.mjs)
+# Generated SilkChat app runtime (scripts/build-silk-app-runtime.ts)
 public/silk-app/
 
 # Vitest output (attachments, reports)

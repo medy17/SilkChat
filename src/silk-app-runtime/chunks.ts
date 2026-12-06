@@ -1,7 +1,7 @@
 /**
  * Heavy modules apps load on demand, one file per chunk. Each chunk is built from its
  * imports and provides the listed registry keys, each set to a binding from those
- * imports. Read by modules.ts and scripts/build-silk-app-runtime.mjs.
+ * imports. Read by modules.ts and scripts/build-silk-app-runtime.ts.
  */
 export const SILK_APP_CHUNKS = {
     lucide: {

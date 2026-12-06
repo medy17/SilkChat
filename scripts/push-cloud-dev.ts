@@ -1,6 +1,6 @@
-import { existsSync, readFileSync, unlinkSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import dotenv from "dotenv"
+import { createRootEnvLocalGuard } from "./lib/root-env-local.ts"
 
 dotenv.config({
     path: [
@@ -12,9 +12,6 @@ dotenv.config({
 })
 
 const deployment = process.env.CLOUD_DEV_CONVEX_DEPLOYMENT
-const envLocalPath = path.resolve(process.cwd(), ".env.local")
-const hadRootEnvLocal = existsSync(envLocalPath)
-const originalEnvLocal = existsSync(envLocalPath) ? readFileSync(envLocalPath, "utf8") : null
 
 if (!deployment?.trim()) {
     console.error(
@@ -25,6 +22,17 @@ if (!deployment?.trim()) {
         ].join("\n")
     )
     process.exit(1)
+}
+
+const envLocalGuard = createRootEnvLocalGuard()
+
+const restoreEnvLocal = (): void => {
+    const outcome = envLocalGuard.restore()
+    if (outcome === "restored") {
+        console.log("[cloud:dev:push] Restored original .env.local after cloud dev push.")
+    } else if (outcome === "removed") {
+        console.log("[cloud:dev:push] Removed .env.local created by Convex CLI.")
+    }
 }
 
 const child = Bun.spawn(
@@ -40,27 +48,19 @@ const child = Bun.spawn(
     }
 )
 
-const forwardSignal = (signal) => {
+const forwardSignal = (signal: NodeJS.Signals): void => {
     if (child.exitCode === null) child.kill(signal)
 }
 
 process.on("SIGINT", () => forwardSignal("SIGINT"))
 process.on("SIGTERM", () => forwardSignal("SIGTERM"))
+process.on("exit", restoreEnvLocal)
 
-const code = await child.exited
 try {
-    if (originalEnvLocal !== null && existsSync(envLocalPath)) {
-        const current = readFileSync(envLocalPath, "utf8")
-        if (current !== originalEnvLocal) {
-            writeFileSync(envLocalPath, originalEnvLocal, "utf8")
-            console.log("[cloud:dev:push] Restored original .env.local after cloud dev push.")
-        }
-    } else if (!hadRootEnvLocal && existsSync(envLocalPath)) {
-        unlinkSync(envLocalPath)
-        console.log("[cloud:dev:push] Removed .env.local created by Convex CLI.")
-    }
-    process.exitCode = code
+    process.exitCode = await child.exited
 } catch (error) {
     console.error(error)
     process.exitCode = 1
+} finally {
+    restoreEnvLocal()
 }

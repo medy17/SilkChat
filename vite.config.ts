@@ -208,7 +208,17 @@ export default defineConfig(({ command, mode }) => {
               })
             : reactCompilerPlugin
 
+    const watchIgnored = [
+        ...readWatchIgnore(),
+        path.resolve(projectRoot, ".env.local").replaceAll("\\", "/"),
+        "**/.convex/**"
+    ]
+
     return {
+        // The cloud dev runner injects envs/.env.cloud-dev and envs/.env.local via process.env.
+        // Disabling Vite's root envDir stops Convex CLI's temporary .env.local writes during
+        // backend syncs from restarting or killing the frontend dev server.
+        envDir: process.env.SILKCHAT_DEV_RUNNER === "1" ? false : undefined,
         resolve: {
             alias: {
                 "@/convex": path.resolve(projectRoot, "./convex"),
@@ -223,7 +233,7 @@ export default defineConfig(({ command, mode }) => {
             tsconfigPaths: true
         },
         server: {
-            watch: { ignored: readWatchIgnore() }
+            watch: { ignored: watchIgnored }
         },
         plugins: [
             silkAppRuntime(),

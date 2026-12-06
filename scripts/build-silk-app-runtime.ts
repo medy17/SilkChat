@@ -8,7 +8,7 @@
 // the same URLs; Vite reads it from the directory name (scripts/silk-app-runtime-plugin.ts).
 
 import { createHash } from "node:crypto"
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises"
+import { rm } from "node:fs/promises"
 import path from "node:path"
 import process from "node:process"
 import { SILK_APP_CHUNKS } from "../src/silk-app-runtime/chunks.ts"
@@ -21,14 +21,14 @@ const dev = process.argv.includes("--dev")
 
 const define = { "process.env.NODE_ENV": JSON.stringify("production") }
 
-const assertBuilt = (result, label) => {
+const assertBuilt = (result: SilkChatBunBuildOutput, label: string): void => {
     if (result.success) return
     for (const log of result.logs) console.error(log)
     throw new Error(`Failed to build ${label}`)
 }
 
 // Chunks use the runtime's React instead of bundling a second copy.
-const sharedReactPlugin = {
+const sharedReactPlugin: SilkChatBunBuildPlugin = {
     name: "silk-app-shared-react",
     setup(build) {
         build.onResolve(
@@ -49,60 +49,76 @@ const frameCssFiles = [
     path.join(runtimeDir, "frame.css"),
     path.join(root, "node_modules/tw-animate-css/dist/tw-animate.css")
 ]
-const frameCss = (await Promise.all(frameCssFiles.map((file) => readFile(file, "utf8")))).join("\n")
 
-await mkdir(cacheDir, { recursive: true })
+const buildRuntime = async (): Promise<SilkChatBunBuildOutput> => {
+    const frameCss = (await Promise.all(frameCssFiles.map((file) => Bun.file(file).text()))).join(
+        "\n"
+    )
 
-const runtime = await Bun.build({
-    entrypoints: [path.join(runtimeDir, "entry.tsx")],
-    target: "browser",
-    format: "iife",
-    minify: true,
-    metafile: true,
-    define: { ...define, __SILK_APP_FRAME_CSS__: JSON.stringify(frameCss) }
-})
-assertBuilt(runtime, "the SilkChat app runtime")
-
-// Each chunk registers the modules it provides under their registry keys.
-const chunkEntries = await Promise.all(
-    Object.entries(SILK_APP_CHUNKS).map(async ([name, chunk]) => {
-        const entry = path.join(cacheDir, "chunks", `${name}.js`)
-        const registrations = Object.entries(chunk.provides).map(
-            ([key, binding]) =>
-                `globalThis.__SILK_APP_CHUNKS__[${JSON.stringify(key)}] = ${binding}`
-        )
-        await mkdir(path.dirname(entry), { recursive: true })
-        await writeFile(entry, `${[...chunk.imports, ...registrations].join("\n")}\n`)
-        return entry
+    const result = await Bun.build({
+        entrypoints: [path.join(runtimeDir, "entry.tsx")],
+        target: "browser",
+        format: "iife",
+        minify: true,
+        metafile: true,
+        define: { ...define, __SILK_APP_FRAME_CSS__: JSON.stringify(frameCss) }
     })
-)
+    assertBuilt(result, "the SilkChat app runtime")
+    return result
+}
 
-const chunks = await Bun.build({
-    entrypoints: chunkEntries,
-    naming: "[name].js",
-    target: "browser",
-    format: "iife",
-    minify: true,
-    define,
-    plugins: [sharedReactPlugin]
-})
-assertBuilt(chunks, "SilkChat app chunks")
+const buildChunks = async (): Promise<SilkChatBunBuildOutput> => {
+    // Each chunk registers the modules it provides under their registry keys.
+    const chunkEntries = await Promise.all(
+        Object.entries(SILK_APP_CHUNKS).map(async ([name, chunk]) => {
+            const entry = path.join(cacheDir, "chunks", `${name}.js`)
+            const registrations = Object.entries(chunk.provides).map(
+                ([key, binding]) =>
+                    `globalThis.__SILK_APP_CHUNKS__[${JSON.stringify(key)}] = ${binding}`
+            )
+            await Bun.write(entry, `${[...chunk.imports, ...registrations].join("\n")}\n`)
+            return entry
+        })
+    )
 
-const files = new Map([
-    ["runtime.js", await runtime.outputs[0].text()],
-    [
-        "tailwind.js",
-        await readFile(
-            path.join(root, "node_modules/@tailwindcss/browser/dist/index.global.js"),
-            "utf8"
-        )
-    ],
-    ...(await Promise.all(
-        chunks.outputs.map(async (output) => [
+    const result = await Bun.build({
+        entrypoints: chunkEntries,
+        naming: "[name].js",
+        target: "browser",
+        format: "iife",
+        minify: true,
+        define,
+        plugins: [sharedReactPlugin]
+    })
+    assertBuilt(result, "SilkChat app chunks")
+    return result
+}
+
+const [runtime, chunks, tailwindJs] = await Promise.all([
+    buildRuntime(),
+    buildChunks(),
+    Bun.file(path.join(root, "node_modules/@tailwindcss/browser/dist/index.global.js")).text()
+])
+
+const runtimeOutput = runtime.outputs[0]
+if (!runtimeOutput || !runtime.metafile) {
+    throw new Error("Missing runtime bundle output or metafile")
+}
+
+const [runtimeJs, ...chunkFiles] = await Promise.all([
+    runtimeOutput.text(),
+    ...chunks.outputs.map(
+        async (output): Promise<[string, string]> => [
             `chunks/${path.basename(output.path)}`,
             await output.text()
-        ])
-    ))
+        ]
+    )
+])
+
+const files = new Map<string, string>([
+    ["runtime.js", runtimeJs],
+    ["tailwind.js", tailwindJs],
+    ...chunkFiles
 ])
 
 const hash = createHash("sha256")
@@ -112,20 +128,20 @@ for (const [name, contents] of [...files].sort(([left], [right]) => left.localeC
 const version = dev ? "dev" : hash.digest("hex").slice(0, 12)
 
 await rm(outDir, { recursive: true, force: true })
-for (const [name, contents] of files) {
-    const file = path.join(outDir, version, name)
-    await mkdir(path.dirname(file), { recursive: true })
-    await writeFile(file, contents)
-}
 
 // Source files the runtime is built from, so the dev server can rebuild when one changes.
 const inputs = Object.keys(runtime.metafile.inputs)
     .map((input) => path.resolve(root, input))
     .filter((input) => !input.includes(`${path.sep}node_modules${path.sep}`))
     .concat(frameCssFiles.slice(0, 1))
-await writeFile(path.join(cacheDir, "inputs.json"), JSON.stringify(inputs))
 
-const kb = (name) => `${Math.round(Buffer.byteLength(files.get(name)) / 1024)} KB`
+await Promise.all([
+    ...[...files].map(([name, contents]) => Bun.write(path.join(outDir, version, name), contents)),
+    Bun.write(path.join(cacheDir, "inputs.json"), JSON.stringify(inputs))
+])
+
+const kb = (name: string): string =>
+    `${Math.round(Buffer.byteLength(files.get(name) ?? "") / 1024)} KB`
 console.log(
     `Built SilkChat app runtime ${version}: runtime.js ${kb("runtime.js")}, ${Object.keys(
         SILK_APP_CHUNKS

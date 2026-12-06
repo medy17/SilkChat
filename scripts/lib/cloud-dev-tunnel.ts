@@ -1,6 +1,15 @@
-const getTrimmedEnv = (env, name) => env[name]?.trim() || undefined
+export type CloudDevTunnelConfig = {
+    hostname: string
+    publicUrl: string
+    token: string
+}
 
-export const getCloudDevTunnelConfig = (env) => {
+const getTrimmedEnv = (env: Record<string, string | undefined>, name: string): string | undefined =>
+    env[name]?.trim() || undefined
+
+export const getCloudDevTunnelConfig = (
+    env: Record<string, string | undefined>
+): CloudDevTunnelConfig | null => {
     const publicUrl = getTrimmedEnv(env, "DEV_PUBLIC_URL")
     const token = getTrimmedEnv(env, "CLOUDFLARE_TUNNEL_TOKEN")
 
@@ -14,7 +23,7 @@ export const getCloudDevTunnelConfig = (env) => {
         )
     }
 
-    let parsedUrl
+    let parsedUrl: URL
     try {
         parsedUrl = new URL(publicUrl)
     } catch {
@@ -42,7 +51,10 @@ export const getCloudDevTunnelConfig = (env) => {
     }
 }
 
-export const addViteAllowedHost = (env, hostname) => {
+export const addViteAllowedHost = (
+    env: Record<string, string | undefined>,
+    hostname: string
+): string => {
     const existingHosts = (env.__VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS || "")
         .split(",")
         .map((host) => host.trim())

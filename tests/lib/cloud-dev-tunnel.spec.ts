@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { addViteAllowedHost, getCloudDevTunnelConfig } from "../../scripts/lib/cloud-dev-tunnel.mjs"
+import { addViteAllowedHost, getCloudDevTunnelConfig } from "../../scripts/lib/cloud-dev-tunnel.ts"
 
 describe("cloud development tunnel configuration", () => {
     it("keeps the tunnel disabled when neither setting exists", () => {

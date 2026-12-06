@@ -1,4 +1,14 @@
-const targets = {
+type DeployTargetName = "staging" | "prod"
+
+interface DeployTargetConfig {
+    branch: string
+    convexScript: string
+    workerScript: string
+    gitRemote: string
+    gitBranch: string
+}
+
+const targets: Record<DeployTargetName, DeployTargetConfig> = {
     staging: {
         branch: "staging",
         convexScript: "staging:push",
@@ -15,15 +25,23 @@ const targets = {
     }
 }
 
-const targetName = process.argv[2]
-const target = targets[targetName]
+const isDeployTargetName = (value: string | undefined): value is DeployTargetName =>
+    value === "staging" || value === "prod"
 
-if (!target) {
+const targetName = process.argv[2]
+
+if (!isDeployTargetName(targetName)) {
     console.error("Usage: bun run deploy:sync <staging|prod>")
     process.exit(1)
 }
 
-const run = async (command, args, options = {}) => {
+const target = targets[targetName]
+
+const run = async (
+    command: string,
+    args: string[],
+    options: SilkChatBunSpawnOptions<"inherit", "inherit"> = {}
+): Promise<void> => {
     const child = Bun.spawn([command, ...args], {
         stdin: "inherit",
         stdout: "inherit",
@@ -36,7 +54,7 @@ const run = async (command, args, options = {}) => {
     }
 }
 
-const getOutput = (command, args) => {
+const getOutput = (command: string, args: string[]): string => {
     const result = Bun.spawnSync([command, ...args], {
         stdin: "ignore",
         stdout: "pipe",
@@ -48,12 +66,12 @@ const getOutput = (command, args) => {
     return result.stdout.toString().trim()
 }
 
-const fail = (message) => {
+const fail = (message: string): never => {
     console.error(message)
     process.exit(1)
 }
 
-const currentBranch = await getOutput("git", ["branch", "--show-current"])
+const currentBranch = getOutput("git", ["branch", "--show-current"])
 if (currentBranch !== target.branch) {
     fail(
         `[deploy:sync] Refusing to deploy ${targetName} from ${currentBranch || "detached HEAD"}.\n` +
@@ -61,7 +79,7 @@ if (currentBranch !== target.branch) {
     )
 }
 
-const status = await getOutput("git", ["status", "--porcelain"])
+const status = getOutput("git", ["status", "--porcelain"])
 if (status) {
     fail("[deploy:sync] Refusing to deploy with uncommitted changes. Commit or stash first.")
 }
@@ -86,3 +104,5 @@ console.log(`[deploy:sync] Pushing ${target.gitRemote}/${target.gitBranch}...`)
 await run("git", ["push", target.gitRemote, target.gitBranch])
 
 console.log(`[deploy:sync] ${targetName} deployment sync complete.`)
+
+export {}

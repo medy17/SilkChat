@@ -1,4 +1,8 @@
+import { existsSync, mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSync } from "node:fs"
+import os from "node:os"
+import path from "node:path"
 import { afterEach, describe, expect, it, vi } from "vitest"
+import { createRootEnvLocalGuard } from "../../scripts/lib/root-env-local.ts"
 import {
     DEV_HOTKEYS,
     createLineCollector,
@@ -7,7 +11,7 @@ import {
     getHotkeyHelpLines,
     stopChild,
     waitForHttpReady
-} from "../../scripts/run-cloud-dev-app.mjs"
+} from "../../scripts/run-cloud-dev-app.ts"
 
 describe("development runner controls", () => {
     afterEach(() => {
@@ -52,6 +56,36 @@ describe("development runner controls", () => {
         )
     })
 
+    it("classifies Convex backend stderr output instead of tagging progress as errors", () => {
+        expect(
+            formatServiceLogLine(
+                "backend",
+                "✔ Provisioned a dev deployment and saved its:",
+                "stderr"
+            )
+        ).toBe("[backend] ✔ Provisioned a dev deployment and saved its:")
+        expect(formatServiceLogLine("backend", "- Preparing Convex functions...", "stderr")).toBe(
+            "[backend] - Preparing Convex functions..."
+        )
+        expect(formatServiceLogLine("backend", "", "stderr")).toBe("[backend]")
+        expect(formatServiceLogLine("backend", "esbuild warning: Unused variable", "stderr")).toBe(
+            "[backend:warn] esbuild warning: Unused variable"
+        )
+        expect(formatServiceLogLine("backend", "✖ Bundling failed", "stderr")).toBe(
+            "[backend:error] ✖ Bundling failed"
+        )
+        expect(
+            formatServiceLogLine("backend", "Missing CLOUD_DEV_CONVEX_DEPLOYMENT.", "stderr")
+        ).toBe("[backend:error] Missing CLOUD_DEV_CONVEX_DEPLOYMENT.")
+        expect(
+            formatServiceLogLine(
+                "backend",
+                "\u001B[31m✖\u001B[39m Schema validation failed",
+                "stderr"
+            )
+        ).toBe("[backend:error] \u001B[31m✖\u001B[39m Schema validation failed")
+    })
+
     it("preserves partial trace lines across output chunks", () => {
         const lines: string[] = []
         const collector = createLineCollector((line) => lines.push(line))
@@ -78,14 +112,10 @@ describe("development runner controls", () => {
 
     it("finishes shutdown after force-stopping an unresponsive child", async () => {
         vi.useFakeTimers()
-        const child: {
-            exitCode: number | null
-            exited: Promise<number>
-            kill: ReturnType<typeof vi.fn>
-        } = {
-            exitCode: null,
+        const child = {
+            exitCode: null as number | null,
             exited: new Promise<number>(() => {}),
-            kill: vi.fn()
+            kill: vi.fn<(signal?: NodeJS.Signals | number) => void>()
         }
 
         const stopped = stopChild(child, 100)
@@ -108,5 +138,35 @@ describe("development runner controls", () => {
         })
 
         expect(fetchMock).toHaveBeenCalledTimes(2)
+    })
+
+    it("restores or removes root .env.local after Convex CLI writes to it", () => {
+        const tempDir = mkdtempSync(path.join(os.tmpdir(), "silkchat-env-guard-"))
+        const envLocalPath = path.join(tempDir, ".env.local")
+
+        try {
+            const absentGuard = createRootEnvLocalGuard(tempDir)
+            writeFileSync(envLocalPath, "VITE_CONVEX_URL=https://temp.convex.cloud\n", "utf8")
+            expect(absentGuard.restore()).toBe("removed")
+            expect(existsSync(envLocalPath)).toBe(false)
+            expect(absentGuard.restore()).toBe("unchanged")
+
+            writeFileSync(envLocalPath, "VITE_CUSTOM=keep\n", "utf8")
+            const presentGuard = createRootEnvLocalGuard(tempDir)
+            writeFileSync(
+                envLocalPath,
+                "VITE_CONVEX_URL=https://overwritten.convex.cloud\n",
+                "utf8"
+            )
+            expect(presentGuard.restore()).toBe("restored")
+            expect(readFileSync(envLocalPath, "utf8")).toBe("VITE_CUSTOM=keep\n")
+
+            unlinkSync(envLocalPath)
+            expect(presentGuard.restore()).toBe("restored")
+            expect(readFileSync(envLocalPath, "utf8")).toBe("VITE_CUSTOM=keep\n")
+            expect(presentGuard.restore()).toBe("unchanged")
+        } finally {
+            rmSync(tempDir, { recursive: true, force: true })
+        }
     })
 })
