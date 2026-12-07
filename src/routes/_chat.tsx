@@ -1,6 +1,7 @@
 import {
     type ErrorComponentProps,
     createFileRoute,
+    useHydrated,
     useLocation,
     useParams
 } from "@tanstack/react-router"
@@ -15,6 +16,7 @@ import { PROMPT_EDITOR_MIN_HEIGHT_CLASS } from "@/lib/prompt-editor-layout"
 import { ThreadsSidebar } from "@/components/threads-sidebar"
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar"
 import { Skeleton } from "@/components/ui/skeleton"
+import { api } from "@/convex/_generated/api"
 import type { Id } from "@/convex/_generated/dataModel"
 import { useSession } from "@/hooks/auth-hooks"
 import { isBootSessionPending } from "@/lib/boot-auth"
@@ -31,6 +33,7 @@ import { useIsMobile } from "@/hooks/use-mobile"
 import { useIsTouchDevice } from "@/hooks/use-touch-device"
 import { useMessageFooterStore } from "@/lib/message-footer-store"
 import { useChatHydrationStore } from "@/lib/chat-hydration-store"
+import { useDiskCachedQuery } from "@/lib/convex-cached-query"
 import { getChatWidthClass, useChatWidthStore } from "@/lib/chat-width-store"
 import { consumeSuppressedChatTransitionForPath } from "@/lib/chat-transition-override"
 import { useHeaderActionsStore } from "@/lib/header-actions-store"
@@ -263,9 +266,6 @@ function ChatInitialSkeleton({
     areHeaderActionsVisible: boolean
     target: CachedChatTarget | null
 }) {
-    const isThreadLike =
-        target?.kind === "thread" || target?.kind === "folderThread" || target?.kind === "shared"
-
     return (
         <motion.div
             initial={false}
@@ -298,9 +298,9 @@ function ChatInitialSkeleton({
                 <ChatSkeletonBlock className="size-8 rounded-[var(--radius-xl)]" />
             </div>
 
-            {/* The header floats over the content, so both bodies start at the top, as
-                the content they stand in for does. */}
-            {isThreadLike ? <ThreadSkeletonBody /> : <NewChatSkeletonBody />}
+            {/* The header floats over the content, so every body starts at the top, as
+                the content it stands in for does. */}
+            <ChatSkeletonBody target={target} />
         </motion.div>
     )
 }
@@ -445,6 +445,106 @@ function NewChatSkeletonBody() {
     )
 }
 
+// The folder page loads 25 chats at a time.
+const FOLDER_SKELETON_MAX_THREADS = 25
+const FOLDER_SKELETON_FALLBACK_THREADS = 6
+const FOLDER_SKELETON_TITLE_WIDTHS = ["w-40", "w-48", "w-36", "w-44"]
+
+// Mirrors the folder overview in folder-chat.tsx: the name and description above the
+// composer, then the folder's chats. The sidebar keeps the folder list on the device, so the
+// number of chats and whether there is a description are normally known up front.
+function FolderSkeletonBody({ folderId }: { folderId: string }) {
+    const chatWidth = useChatWidthStore((state) => state.chatWidthState.chatWidth)
+    const widthClass = getChatWidthClass(chatWidth)
+    // Reads the device copy only. The server has none, so it waits for hydration.
+    const isHydrated = useHydrated()
+    const cachedProjects = useDiskCachedQuery(
+        api.folders.getUserProjects,
+        { key: "projects", default: [], forceCache: true },
+        "skip"
+    )
+    const project =
+        isHydrated && Array.isArray(cachedProjects)
+            ? cachedProjects.find((candidate) => candidate._id === folderId)
+            : undefined
+    const threadCount = Math.min(
+        project?.threadCount ?? FOLDER_SKELETON_FALLBACK_THREADS,
+        FOLDER_SKELETON_MAX_THREADS
+    )
+
+    return (
+        <div
+            aria-hidden="true"
+            className="flex h-[calc(100dvh-var(--chat-empty-offset))] flex-col items-center overflow-hidden [scrollbar-gutter:stable]"
+        >
+            <div
+                className={cn(
+                    "flex min-h-[40vh] w-full shrink-0 flex-col justify-end px-4",
+                    widthClass
+                )}
+            >
+                <div className="mb-8 flex gap-2 px-3">
+                    <ChatSkeletonBlock className="mt-1 size-5 shrink-0 rounded-[var(--radius-sm)]" />
+                    <div className="min-w-0 flex-1">
+                        {/* The name's text-xl line box, then the line a description fills. */}
+                        <div className="mb-1 flex h-7 items-center">
+                            <ChatSkeletonBlock className="h-5 w-40 rounded-[var(--radius-sm)]" />
+                        </div>
+                        <div className="flex h-5 items-center">
+                            {project?.description && (
+                                <ChatSkeletonBlock className="h-3 w-64 max-w-full rounded-[var(--radius-sm)]" />
+                            )}
+                        </div>
+                    </div>
+                </div>
+                <div className="@container mt-8 w-full px-1">
+                    <ChatComposerSkeleton className={cn("mx-auto w-full", widthClass)} />
+                </div>
+            </div>
+
+            <div className={cn("w-full shrink-0 px-4", widthClass)}>
+                <div className="mt-8 w-full px-1">
+                    <div className="mb-4 flex h-5 items-center gap-2">
+                        <ChatSkeletonBlock className="size-4 rounded-[var(--radius-sm)]" />
+                        <ChatSkeletonBlock className="h-3 w-36 rounded-[var(--radius-sm)]" />
+                    </div>
+                    <div className="grid grid-cols-1 gap-1.5 md:grid-cols-2">
+                        {threadCount === 0 ? (
+                            <div className="col-span-full flex justify-center rounded-[var(--radius-lg)] border bg-background/50 px-4 py-3">
+                                <div className="flex h-5 items-center">
+                                    <ChatSkeletonBlock className="h-3 w-44 rounded-[var(--radius-sm)]" />
+                                </div>
+                            </div>
+                        ) : (
+                            Array.from({ length: threadCount }, (_, index) => (
+                                <div
+                                    key={index}
+                                    className="rounded-[var(--radius-lg)] border bg-background/50 px-4 py-3"
+                                >
+                                    {/* The title's text-sm line, then the date's text-xs line. */}
+                                    <div className="flex h-5 items-center">
+                                        <ChatSkeletonBlock
+                                            className={cn(
+                                                "h-3 max-w-full rounded-[var(--radius-sm)]",
+                                                FOLDER_SKELETON_TITLE_WIDTHS[
+                                                    index % FOLDER_SKELETON_TITLE_WIDTHS.length
+                                                ]
+                                            )}
+                                        />
+                                    </div>
+                                    <div className="flex h-4 items-center">
+                                        <ChatSkeletonBlock className="h-2.5 w-20 rounded-[var(--radius-sm)]" />
+                                    </div>
+                                </div>
+                            ))
+                        )}
+                    </div>
+                </div>
+            </div>
+        </div>
+    )
+}
+
 // Mirrors the thread layout in chat.tsx/messages.tsx: user bubbles on the right,
 // prose lines on the left, and the composer docked at the bottom with the same
 // overlap, so the real thread replaces it without anything moving.
@@ -508,12 +608,22 @@ function ThreadSkeletonBody() {
     )
 }
 
+function ChatSkeletonBody({ target }: { target: CachedChatTarget | null }) {
+    switch (target?.kind) {
+        case "thread":
+        case "folderThread":
+        case "shared":
+            return <ThreadSkeletonBody />
+        case "folder":
+            return <FolderSkeletonBody folderId={target.folderId} />
+        default:
+            return <NewChatSkeletonBody />
+    }
+}
+
 // Route-transition stand-in for the old spinner: shaped like whatever is about to
 // render so the swap reads as content filling in, not a page change.
 function ChatTransitionSkeleton({ target }: { target: CachedChatTarget | null }) {
-    const isThreadLike =
-        target?.kind === "thread" || target?.kind === "folderThread" || target?.kind === "shared"
-
     return (
         <motion.div
             initial={{ opacity: 0 }}
@@ -532,7 +642,7 @@ function ChatTransitionSkeleton({ target }: { target: CachedChatTarget | null })
                 backgroundSize: "auto"
             }}
         >
-            {isThreadLike ? <ThreadSkeletonBody /> : <NewChatSkeletonBody />}
+            <ChatSkeletonBody target={target} />
         </motion.div>
     )
 }
