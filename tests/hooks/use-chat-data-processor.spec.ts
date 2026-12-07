@@ -190,11 +190,17 @@ describe("useChatDataProcessor", () => {
         routeThreadId: string | undefined
         messages?: ProcessorMessages
         status?: string
+        isActive?: boolean
     }) =>
         renderHook(
-            ({ routeThreadId, messages = [], status = "ready" }: typeof initialProps) => {
+            ({
+                routeThreadId,
+                messages = [],
+                status = "ready",
+                isActive = true
+            }: typeof initialProps) => {
                 useThreadSync({ routeThreadId })
-                useChatDataProcessor({ routeThreadId, messages, status })
+                useChatDataProcessor({ routeThreadId, messages, status, isActive })
             },
             { initialProps }
         )
@@ -240,6 +246,46 @@ describe("useChatDataProcessor", () => {
         expect(navigate).toHaveBeenCalledWith({
             to: "/thread/$threadId",
             params: { threadId: "thread-b" },
+            replace: true
+        })
+    })
+
+    it("does not pull the user out of the library when a thread's reply finishes", () => {
+        const navigate = vi.fn()
+        useNavigateMock.mockReturnValue(navigate)
+        const location = { pathname: "/thread/thread-a" }
+        Object.defineProperty(window, "location", { configurable: true, value: location })
+
+        const { rerender } = renderChatPage({ routeThreadId: "thread-a", status: "streaming" })
+        location.pathname = "/library"
+        rerender({ routeThreadId: "thread-a", status: "ready", isActive: false })
+
+        expect(navigate).not.toHaveBeenCalled()
+    })
+
+    it("gives a new chat its URL on return when its first reply finished in the library", () => {
+        const navigate = vi.fn()
+        useNavigateMock.mockReturnValue(navigate)
+        const location = { pathname: "/" }
+        Object.defineProperty(window, "location", { configurable: true, value: location })
+        const messages = [
+            { id: "assistant-1", role: "assistant", metadata: { threadId: "thread-a" } }
+        ] as ProcessorMessages
+
+        const { rerender } = renderChatPage({
+            routeThreadId: undefined,
+            messages,
+            status: "streaming"
+        })
+        location.pathname = "/library"
+        rerender({ routeThreadId: undefined, messages, isActive: false })
+        expect(navigate).not.toHaveBeenCalled()
+
+        location.pathname = "/"
+        rerender({ routeThreadId: undefined, messages })
+        expect(navigate).toHaveBeenCalledWith({
+            to: "/thread/$threadId",
+            params: { threadId: "thread-a" },
             replace: true
         })
     })

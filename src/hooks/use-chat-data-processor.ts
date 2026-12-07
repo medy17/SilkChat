@@ -1,6 +1,7 @@
 import { getCanonicalChatRouteTarget } from "@/lib/canonical-chat-route"
 import { useChatStore } from "@/lib/chat-store"
 import { suppressNextChatTransitionForPath } from "@/lib/chat-transition-override"
+import { isNewChatPath } from "@/lib/last-chat-route"
 import { useSkillDraftStore } from "@/lib/skill-draft-store"
 import { useTemporaryChatStore } from "@/lib/temporary-chat"
 import { useNavigate } from "@tanstack/react-router"
@@ -17,6 +18,8 @@ interface UseChatDataProcessorProps {
     folderId?: string
     /** The thread in the current route, if any. */
     routeThreadId?: string
+    /** Whether this chat is the page on screen. It stays mounted behind the Library. */
+    isActive?: boolean
 }
 
 export function useChatDataProcessor({
@@ -24,7 +27,8 @@ export function useChatDataProcessor({
     status,
     clientId,
     folderId,
-    routeThreadId
+    routeThreadId,
+    isActive = true
 }: UseChatDataProcessorProps) {
     const {
         setThreadId,
@@ -74,15 +78,20 @@ export function useChatDataProcessor({
             }
         }
 
-        if (effectiveThreadId && mayAdoptThread) {
-            const canonicalRouteTarget =
-                typeof window === "undefined"
-                    ? null
-                    : getCanonicalChatRouteTarget({
-                          pathname: window.location.pathname,
-                          threadId: effectiveThreadId,
-                          folderId
-                      })
+        // Only a new chat still on screen needs its thread's URL. From anywhere else, such as the
+        // Library or on the way to settings, navigating would pull the user back to the chat.
+        if (
+            effectiveThreadId &&
+            mayAdoptThread &&
+            routeThreadId === undefined &&
+            isActive &&
+            isNewChatPath(window.location.pathname)
+        ) {
+            const canonicalRouteTarget = getCanonicalChatRouteTarget({
+                pathname: window.location.pathname,
+                threadId: effectiveThreadId,
+                folderId
+            })
 
             if (status !== "submitted" && status !== "streaming" && canonicalRouteTarget) {
                 suppressNextChatTransitionForPath(canonicalRouteTarget.pathname)
@@ -153,6 +162,7 @@ export function useChatDataProcessor({
         navigate,
         clientId,
         folderId,
-        routeThreadId
+        routeThreadId,
+        isActive
     ])
 }

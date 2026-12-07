@@ -149,7 +149,13 @@ export function FolderChat({ folderId, isActiveRoute = true }: FolderChatProps) 
         handleRetry(targetMessage)
     }, [handleRetry, messages, pendingBranchRetry, setPendingBranchRetry, status, threadId])
 
-    useChatDataProcessor({ messages, status, clientId: chat.clientId, folderId })
+    useChatDataProcessor({
+        messages,
+        status,
+        clientId: chat.clientId,
+        folderId,
+        isActive: isActiveRoute
+    })
 
     const handleInputSubmitWithScroll = (inputValue?: string, fileValues?: UploadedFile[]) => {
         if (
