@@ -9,9 +9,10 @@ import {
 } from "@/components/ui/select"
 import { api } from "@/convex/_generated/api"
 import { useSession } from "@/hooks/auth-hooks"
+import { useLayoutLocation } from "@/hooks/use-layout-location"
 import { cn } from "@/lib/utils"
 import { UsageResetTicketsDialog } from "@/components/credits/usage-reset-tickets-dialog"
-import { Link, Outlet, createLazyFileRoute, useLocation, useNavigate } from "@tanstack/react-router"
+import { Link, Outlet, createLazyFileRoute, useNavigate } from "@tanstack/react-router"
 import {
     BarChart3,
     Bot,
@@ -131,6 +132,9 @@ const legacySettingsRouteMap: Record<string, SettingsNavHref> = {
     "/settings/attachments": "/settings/files"
 }
 
+const isSettingsPath = (pathname: string) =>
+    pathname === "/settings" || pathname.startsWith("/settings/")
+
 const getActiveSettingsHref = (pathname: string): SettingsNavHref => {
     const exactMatch = settingsNavItems.find((item) => item.href === pathname)
     if (exactMatch) {
@@ -168,7 +172,7 @@ const Inner = () => {
 }
 
 function SettingsPage({ title, description }: SettingsLayoutProps) {
-    const location = useLocation()
+    const location = useLayoutLocation(isSettingsPath)
     const navigate = useNavigate()
     const activeSettingsHref = getActiveSettingsHref(location.pathname)
     const session = useSession()

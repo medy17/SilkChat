@@ -2,7 +2,6 @@ import {
     type ErrorComponentProps,
     createFileRoute,
     useHydrated,
-    useLocation,
     useParams
 } from "@tanstack/react-router"
 import { AnimatePresence, MotionConfig, motion } from "motion/react"
@@ -29,6 +28,7 @@ import {
 } from "@/lib/boot-chunks"
 import { markBootSettled } from "@/lib/boot-timing"
 import { useIsPreloadableLoaded } from "@/lib/preloadable-component"
+import { useChatLayoutLocation } from "@/hooks/use-layout-location"
 import { useIsMobile } from "@/hooks/use-mobile"
 import { useIsTouchDevice } from "@/hooks/use-touch-device"
 import { useMessageFooterStore } from "@/lib/message-footer-store"
@@ -650,7 +650,7 @@ function ChatTransitionSkeleton({ target }: { target: CachedChatTarget | null })
 function ChatLayout() {
     const { data: session, isPending } = useSession()
     const params = useParams({ strict: false })
-    const location = useLocation()
+    const location = useChatLayoutLocation()
     const isMobile = useIsMobile()
     const areHeaderActionsVisible = useHeaderActionsStore((state) =>
         isMobile ? !state.isMobileCollapsed : !state.isDesktopCollapsed

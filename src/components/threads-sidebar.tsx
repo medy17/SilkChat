@@ -20,6 +20,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { api } from "@/convex/_generated/api"
 import type { Id } from "@/convex/_generated/dataModel"
 import { useSession } from "@/hooks/auth-hooks"
+import { useChatLayoutLocation } from "@/hooks/use-layout-location"
 import { useFunction } from "@/hooks/use-function"
 import { useInfiniteScroll } from "@/hooks/use-infinite-scroll"
 import { useIsMobile } from "@/hooks/use-mobile"
@@ -36,7 +37,7 @@ import {
 import { validateLibrarySearch } from "@/lib/library-search"
 import { exportMultipleThreads, exportSingleThread } from "@/lib/thread-export-client"
 import { cn } from "@/lib/utils"
-import { useLocation, useNavigate, useParams } from "@tanstack/react-router"
+import { useNavigate, useParams } from "@tanstack/react-router"
 import { useConvex, useConvexAuth, useMutation, useQuery } from "convex/react"
 import { PlayCircle } from "lucide-react"
 import type { MouseEvent } from "react"
@@ -216,7 +217,7 @@ export function ThreadsSidebar() {
     const dialogsRef = useRef<SidebarDialogsHandle>(null)
     const { data: session } = useSession()
     const navigate = useNavigate()
-    const location = useLocation()
+    const location = useChatLayoutLocation()
     const isLibraryMode = location.pathname.startsWith("/library")
     const librarySearch = isLibraryMode
         ? validateLibrarySearch(location.search as Record<string, unknown>)

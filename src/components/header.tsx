@@ -2,12 +2,13 @@ import { PrototypeCreditsQuickView } from "@/components/credits/prototype-credit
 import { Button } from "@/components/ui/button"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { useSession } from "@/hooks/auth-hooks"
+import { useChatLayoutLocation } from "@/hooks/use-layout-location"
 import { useShowContextualDevTools } from "@/lib/dev-tools"
 import { useHeaderActionsStore } from "@/lib/header-actions-store"
 import { useHeaderToolbarSlotStore } from "@/lib/header-toolbar-slot"
 import { isNewChatPath } from "@/lib/last-chat-route"
 import { cn } from "@/lib/utils"
-import { useLocation, useNavigate } from "@tanstack/react-router"
+import { useNavigate } from "@tanstack/react-router"
 import { ChevronLeft, Plus } from "lucide-react"
 import { TemporaryChatLifecycle } from "./temporary-chat-control"
 import { ThemeSwitcher } from "./themes/theme-switcher"
@@ -21,7 +22,7 @@ export function Header() {
     const isDesktopActionsCollapsed = useHeaderActionsStore((state) => state.isDesktopCollapsed)
     const toggleActionsCollapsed = useHeaderActionsStore((state) => state.toggleCollapsed)
     const { data: session, isPending: isSessionPending } = useSession()
-    const location = useLocation()
+    const location = useChatLayoutLocation()
     const navigate = useNavigate()
     const showContextualDevTools = useShowContextualDevTools()
     const shouldShowDevCreditPlanToggle = showContextualDevTools && Boolean(session?.user?.id)
