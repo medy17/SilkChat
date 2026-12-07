@@ -119,6 +119,7 @@ export const hasMeaningfulIntentDraft = (
 }
 
 export type IntentGuideStage =
+    | "hidden"
     | "idle"
     | "image-explore"
     | "image-reference"
@@ -137,7 +138,7 @@ export const resolveIntentGuideStage = ({
     draft: string
     attachmentCount: number
 }): IntentGuideStage => {
-    if (!activeIntent) return "idle"
+    if (!activeIntent) return draft.trim() ? "hidden" : "idle"
     const hasDraft = hasMeaningfulIntentDraft(draft, activeIntent)
 
     if (activeIntent === "image") {

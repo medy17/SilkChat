@@ -1,3 +1,8 @@
+import {
+    COMPOSER_SHAPE_CLASS,
+    contentInTransition,
+    contentOutTransition
+} from "@/components/composer/morph"
 import type { Doc } from "@/convex/_generated/dataModel"
 import type { UploadedFile } from "@/lib/chat-store"
 import {
@@ -29,8 +34,8 @@ import {
     Upload,
     X
 } from "lucide-react"
-import { AnimatePresence, motion } from "motion/react"
-import type { ComponentType, ReactNode, SVGProps } from "react"
+import { AnimatePresence, motion, useIsPresent } from "motion/react"
+import { type ComponentType, type ReactNode, type SVGProps, useCallback, useState } from "react"
 
 type Icon = ComponentType<SVGProps<SVGSVGElement>>
 type RecentImage = Pick<Doc<"generatedImages">, "_id" | "storageKey" | "prompt" | "aspectRatio">
@@ -55,7 +60,8 @@ type IntentGuideProps = {
     onAppendPrompt: (text: string) => void
     onUpload: () => void
     onChooseRecentImage: (image: RecentImage) => void
-    // The last starter row, when the composer can start a temporary chat.
+    // Sits below whatever the guide shows and stays until the chat is sent, when the composer
+    // can start a temporary chat.
     temporaryChatRow?: ReactNode
 }
 
@@ -341,6 +347,34 @@ function ActionButton({
     )
 }
 
+// One stage of the guide. A leaving stage steps out of the flow so only the new one sets the
+// height.
+function GuideStageLayer({
+    children,
+    measureRef,
+    className
+}: {
+    children: ReactNode
+    measureRef: (node: HTMLDivElement | null) => (() => void) | undefined
+    className?: string
+}) {
+    const isPresent = useIsPresent()
+    return (
+        <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1, transition: contentInTransition }}
+            exit={{ opacity: 0, transition: contentOutTransition }}
+            inert={!isPresent}
+            className={cn(!isPresent && "absolute inset-x-0 top-1")}
+        >
+            {/* Measured on a plain element: the callback ref's cleanup has to run. */}
+            <div ref={isPresent ? measureRef : undefined} className={className}>
+                {children}
+            </div>
+        </motion.div>
+    )
+}
+
 export function IntentGuide({
     stage,
     availability,
@@ -357,6 +391,18 @@ export function IntentGuide({
     onChooseRecentImage,
     temporaryChatRow
 }: IntentGuideProps) {
+    // Unset until measured, which lets the box size itself to its first stage. A guide that opens
+    // hidden starts from zero instead, so its first reveal eases too.
+    const [stageHeight, setStageHeight] = useState<number | undefined>(
+        stage === "hidden" ? 0 : undefined
+    )
+    const measureStage = useCallback((node: HTMLDivElement | null) => {
+        if (!node) return
+        setStageHeight(node.offsetHeight)
+        const observer = new ResizeObserver(() => setStageHeight(node.offsetHeight))
+        observer.observe(node)
+        return () => observer.disconnect()
+    }, [])
     const attachmentKind = resolveAnalysisAttachmentKind(attachments)
     const visibleIntents = intentOptions.filter((intent) => availability[intent.id])
     const webSearchSuggestions: Array<{
@@ -376,13 +422,13 @@ export function IntentGuide({
 
     return (
         <motion.section
-            layout
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
             className="relative mx-auto mt-3 w-full px-2"
             aria-label="Start with a capability"
         >
+            {/* Holds the starter list's room at every stage, so the composer never moves. */}
             <div aria-hidden="true" className="invisible flex w-full flex-col gap-1">
                 {visibleIntents.map(({ id }) => (
                     <div key={id} className="px-3 py-2 text-sm">
@@ -392,247 +438,260 @@ export function IntentGuide({
                 <div className="px-3 py-2 text-sm">&nbsp;</div>
                 {temporaryChatRow && <div className="px-3 py-2 text-sm">&nbsp;</div>}
             </div>
-            <AnimatePresence initial={false} mode="wait">
-                {stage === "idle" ? (
-                    <motion.div
-                        key="intent-idle"
-                        initial={{ opacity: 0 }}
-                        animate={{ opacity: 1 }}
-                        exit={{ opacity: 0 }}
-                        className="absolute inset-x-2 top-0 flex flex-col gap-1"
-                    >
-                        {visibleIntents.map(({ id, label, icon: Icon }) => (
-                            <button
-                                key={id}
-                                type="button"
-                                onClick={() => onSelectIntent(id)}
-                                className={cn(
-                                    "flex w-full items-center gap-3 px-3 py-2 text-left text-foreground text-sm transition-colors hover:bg-secondary/50",
-                                    focusClassName
-                                )}
-                                style={{ borderRadius: "var(--radius-md)" }}
+            <div className="absolute inset-x-2 top-0">
+                {/* Eases to the stage's height, carrying the temporary chat row with it. The
+                    padding keeps the rows' focus rings unclipped. */}
+                <div
+                    className={cn(
+                        "relative -my-1 box-content overflow-y-clip py-1 transition-[height] motion-reduce:transition-none",
+                        COMPOSER_SHAPE_CLASS
+                    )}
+                    style={{ height: stage === "hidden" ? 0 : stageHeight }}
+                >
+                    <AnimatePresence initial={false}>
+                        {stage === "hidden" ? null : stage === "idle" ? (
+                            <GuideStageLayer
+                                key="idle"
+                                measureRef={measureStage}
+                                className="flex flex-col gap-1 pb-1"
                             >
-                                <Icon
-                                    className="size-4 shrink-0 text-muted-foreground"
-                                    aria-hidden="true"
-                                />
-                                <span>{label}</span>
-                            </button>
-                        ))}
-                        <button
-                            type="button"
-                            onClick={onUpload}
-                            className={cn(
-                                "flex w-full items-center gap-3 px-3 py-2 text-left text-foreground text-sm transition-colors hover:bg-secondary/50",
-                                focusClassName
-                            )}
-                            style={{ borderRadius: "var(--radius-md)" }}
-                        >
-                            <Paperclip
-                                className="size-4 shrink-0 -rotate-45 text-muted-foreground"
-                                aria-hidden="true"
-                            />
-                            <span>Attach a file</span>
-                        </button>
-                        {temporaryChatRow}
-                    </motion.div>
-                ) : (
-                    <motion.div
-                        key={stage}
-                        initial={{ opacity: 0, y: 6 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0, y: -4 }}
-                        transition={{ duration: 0.18 }}
-                        className="absolute inset-x-2 top-0"
-                    >
-                        {stage === "image-explore" && (
-                            <>
-                                <GuideHeader
-                                    title="Explore image ideas"
-                                    onBack={onClearIntent}
-                                    onClose={onClearIntent}
-                                />
-                                <div className="mt-2 flex snap-x snap-mandatory gap-2.5 overflow-x-auto px-1 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-                                    <UploadCard label="Upload a reference" onClick={onUpload} />
-                                    {IMAGE_IDEA_RECIPES.map((recipe) => (
-                                        <ImageRecipeCard
-                                            key={recipe.id}
-                                            label={recipe.label}
-                                            image={recipe.image}
-                                            onClick={() => onChoosePrompt(recipe.prompt)}
+                                {visibleIntents.map(({ id, label, icon: Icon }) => (
+                                    <button
+                                        key={id}
+                                        type="button"
+                                        onClick={() => onSelectIntent(id)}
+                                        className={cn(
+                                            "flex w-full items-center gap-3 px-3 py-2 text-left text-foreground text-sm transition-colors hover:bg-secondary/50",
+                                            focusClassName
+                                        )}
+                                        style={{ borderRadius: "var(--radius-md)" }}
+                                    >
+                                        <Icon
+                                            className="size-4 shrink-0 text-muted-foreground"
+                                            aria-hidden="true"
                                         />
-                                    ))}
-                                </div>
-                            </>
-                        )}
-
-                        {stage === "image-reference" && (
-                            <>
-                                <GuideHeader
-                                    title="Add a reference image"
-                                    onBack={onClearIntent}
-                                    onClose={onClearIntent}
-                                />
-                                <div className="mt-2 flex snap-x snap-mandatory gap-2.5 overflow-x-auto px-1 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-                                    <UploadCard label="Upload a photo" onClick={onUpload} />
-                                    {recentImages.map((image) => (
-                                        <RecentImageCard
-                                            key={image._id}
-                                            image={image}
-                                            loading={attachingImageKey === image.storageKey}
-                                            onClick={() => onChooseRecentImage(image)}
-                                        />
-                                    ))}
-                                </div>
-                            </>
-                        )}
-
-                        {stage === "image-refine" && (
-                            <>
-                                <GuideHeader
-                                    title="Shape the result"
-                                    onBack={onClearIntent}
-                                    onClose={onClearIntent}
-                                />
-                                <div className="mt-2 grid grid-cols-1 gap-2 px-1 sm:grid-cols-3">
-                                    {imageRefinements.map((action) => (
-                                        <ActionButton
-                                            key={action.label}
-                                            icon={action.icon}
-                                            label={action.label}
-                                            onClick={() => onAppendPrompt(action.text)}
-                                        />
-                                    ))}
-                                </div>
-                            </>
-                        )}
-
-                        {stage === "web-explore" && (
-                            <>
-                                <GuideHeader
-                                    title={
-                                        webTrends.length > 0
-                                            ? "Trending on Google"
-                                            : "Start a web search"
-                                    }
-                                    onBack={onClearIntent}
-                                    onClose={onClearIntent}
-                                />
-                                <div className="mt-1 grid gap-0.5 px-1 sm:grid-cols-2 sm:gap-2">
-                                    {webTrendsLoading && webTrends.length === 0 ? (
-                                        <div className="col-span-full flex min-h-11 items-center gap-3 px-3 py-2 text-muted-foreground text-sm">
-                                            <Loader2
-                                                className="size-4 animate-spin"
-                                                aria-hidden="true"
-                                            />
-                                            <span>Finding what’s trending…</span>
-                                        </div>
-                                    ) : (
-                                        webSearchSuggestions.map(
-                                            ({ id, label, prompt, icon: SuggestionIcon }) => (
-                                                <button
-                                                    key={id}
-                                                    type="button"
-                                                    onClick={() => onChoosePrompt(prompt)}
-                                                    className={cn(
-                                                        "flex min-h-11 items-center gap-3 px-3 py-2 text-left text-sm transition-colors hover:bg-secondary/55",
-                                                        focusClassName
-                                                    )}
-                                                    style={{ borderRadius: "var(--radius-md)" }}
-                                                >
-                                                    <SuggestionIcon
-                                                        className="size-4 shrink-0 text-muted-foreground"
-                                                        aria-hidden="true"
-                                                    />
-                                                    <span className="line-clamp-2 first-letter:uppercase">
-                                                        {label}
-                                                    </span>
-                                                </button>
-                                            )
-                                        )
-                                    )}
-                                </div>
-                            </>
-                        )}
-
-                        {stage === "web-compose" && (
-                            <div className="flex items-center gap-3 px-2 py-1 text-muted-foreground text-sm">
-                                <Globe className="size-4 shrink-0" aria-hidden="true" />
-                                <span className="flex-1">
-                                    Web search is ready. Add the details you care about.
-                                </span>
+                                        <span>{label}</span>
+                                    </button>
+                                ))}
                                 <button
                                     type="button"
-                                    onClick={onClearIntent}
+                                    onClick={onUpload}
                                     className={cn(
-                                        "flex size-8 items-center justify-center rounded-[var(--radius-xl)] hover:bg-secondary hover:text-foreground",
+                                        "flex w-full items-center gap-3 px-3 py-2 text-left text-foreground text-sm transition-colors hover:bg-secondary/50",
                                         focusClassName
                                     )}
-                                    aria-label="Close intent guide"
+                                    style={{ borderRadius: "var(--radius-md)" }}
                                 >
-                                    <X className="size-4" aria-hidden="true" />
+                                    <Paperclip
+                                        className="size-4 shrink-0 -rotate-45 text-muted-foreground"
+                                        aria-hidden="true"
+                                    />
+                                    <span>Attach a file</span>
                                 </button>
-                            </div>
-                        )}
-
-                        {stage === "analysis-source" && (
-                            <>
-                                <GuideHeader
-                                    title="What should we analyze?"
-                                    onBack={onClearIntent}
-                                    onClose={onClearIntent}
-                                />
-                                <div className="mt-2 grid grid-cols-2 gap-2 px-1 sm:grid-cols-4">
-                                    <ActionButton
-                                        icon={FileSpreadsheet}
-                                        label="Spreadsheet"
-                                        onClick={onUpload}
-                                    />
-                                    <ActionButton
-                                        icon={FileText}
-                                        label="Document"
-                                        onClick={onUpload}
-                                    />
-                                    <ActionButton
-                                        icon={Braces}
-                                        label="Code file"
-                                        onClick={onUpload}
-                                    />
-                                    <ActionButton
-                                        icon={Layers3}
-                                        label="Compare files"
-                                        onClick={onUpload}
-                                    />
-                                </div>
-                            </>
-                        )}
-
-                        {stage === "analysis-actions" && attachmentKind && (
-                            <>
-                                <GuideHeader
-                                    title={
-                                        attachments.length > 1
-                                            ? "Work across these files"
-                                            : "Explore this file"
-                                    }
-                                    onBack={onClearIntent}
-                                    onClose={onClearIntent}
-                                />
-                                <div className="mt-2 grid grid-cols-1 gap-2 px-1 sm:grid-cols-3">
-                                    {analysisActions[attachmentKind].map((action) => (
-                                        <ActionButton
-                                            key={action.label}
-                                            icon={action.icon}
-                                            label={action.label}
-                                            onClick={() => onChoosePrompt(action.prompt)}
+                            </GuideStageLayer>
+                        ) : (
+                            <GuideStageLayer key={stage} measureRef={measureStage} className="pb-1">
+                                {stage === "image-explore" && (
+                                    <>
+                                        <GuideHeader
+                                            title="Explore image ideas"
+                                            onBack={onClearIntent}
+                                            onClose={onClearIntent}
                                         />
-                                    ))}
-                                </div>
-                            </>
+                                        <div className="mt-2 flex snap-x snap-mandatory gap-2.5 overflow-x-auto px-1 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                                            <UploadCard
+                                                label="Upload a reference"
+                                                onClick={onUpload}
+                                            />
+                                            {IMAGE_IDEA_RECIPES.map((recipe) => (
+                                                <ImageRecipeCard
+                                                    key={recipe.id}
+                                                    label={recipe.label}
+                                                    image={recipe.image}
+                                                    onClick={() => onChoosePrompt(recipe.prompt)}
+                                                />
+                                            ))}
+                                        </div>
+                                    </>
+                                )}
+
+                                {stage === "image-reference" && (
+                                    <>
+                                        <GuideHeader
+                                            title="Add a reference image"
+                                            onBack={onClearIntent}
+                                            onClose={onClearIntent}
+                                        />
+                                        <div className="mt-2 flex snap-x snap-mandatory gap-2.5 overflow-x-auto px-1 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                                            <UploadCard label="Upload a photo" onClick={onUpload} />
+                                            {recentImages.map((image) => (
+                                                <RecentImageCard
+                                                    key={image._id}
+                                                    image={image}
+                                                    loading={attachingImageKey === image.storageKey}
+                                                    onClick={() => onChooseRecentImage(image)}
+                                                />
+                                            ))}
+                                        </div>
+                                    </>
+                                )}
+
+                                {stage === "image-refine" && (
+                                    <>
+                                        <GuideHeader
+                                            title="Shape the result"
+                                            onBack={onClearIntent}
+                                            onClose={onClearIntent}
+                                        />
+                                        <div className="mt-2 grid grid-cols-1 gap-2 px-1 sm:grid-cols-3">
+                                            {imageRefinements.map((action) => (
+                                                <ActionButton
+                                                    key={action.label}
+                                                    icon={action.icon}
+                                                    label={action.label}
+                                                    onClick={() => onAppendPrompt(action.text)}
+                                                />
+                                            ))}
+                                        </div>
+                                    </>
+                                )}
+
+                                {stage === "web-explore" && (
+                                    <>
+                                        <GuideHeader
+                                            title={
+                                                webTrends.length > 0
+                                                    ? "Trending on Google"
+                                                    : "Start a web search"
+                                            }
+                                            onBack={onClearIntent}
+                                            onClose={onClearIntent}
+                                        />
+                                        <div className="mt-1 grid gap-0.5 px-1 sm:grid-cols-2 sm:gap-2">
+                                            {webTrendsLoading && webTrends.length === 0 ? (
+                                                <div className="col-span-full flex min-h-11 items-center gap-3 px-3 py-2 text-muted-foreground text-sm">
+                                                    <Loader2
+                                                        className="size-4 animate-spin"
+                                                        aria-hidden="true"
+                                                    />
+                                                    <span>Finding what’s trending…</span>
+                                                </div>
+                                            ) : (
+                                                webSearchSuggestions.map(
+                                                    ({
+                                                        id,
+                                                        label,
+                                                        prompt,
+                                                        icon: SuggestionIcon
+                                                    }) => (
+                                                        <button
+                                                            key={id}
+                                                            type="button"
+                                                            onClick={() => onChoosePrompt(prompt)}
+                                                            className={cn(
+                                                                "flex min-h-11 items-center gap-3 px-3 py-2 text-left text-sm transition-colors hover:bg-secondary/55",
+                                                                focusClassName
+                                                            )}
+                                                            style={{
+                                                                borderRadius: "var(--radius-md)"
+                                                            }}
+                                                        >
+                                                            <SuggestionIcon
+                                                                className="size-4 shrink-0 text-muted-foreground"
+                                                                aria-hidden="true"
+                                                            />
+                                                            <span className="line-clamp-2 first-letter:uppercase">
+                                                                {label}
+                                                            </span>
+                                                        </button>
+                                                    )
+                                                )
+                                            )}
+                                        </div>
+                                    </>
+                                )}
+
+                                {stage === "web-compose" && (
+                                    <div className="flex items-center gap-3 px-2 py-1 text-muted-foreground text-sm">
+                                        <Globe className="size-4 shrink-0" aria-hidden="true" />
+                                        <span className="flex-1">
+                                            Web search is ready. Add the details you care about.
+                                        </span>
+                                        <button
+                                            type="button"
+                                            onClick={onClearIntent}
+                                            className={cn(
+                                                "flex size-8 items-center justify-center rounded-[var(--radius-xl)] hover:bg-secondary hover:text-foreground",
+                                                focusClassName
+                                            )}
+                                            aria-label="Close intent guide"
+                                        >
+                                            <X className="size-4" aria-hidden="true" />
+                                        </button>
+                                    </div>
+                                )}
+
+                                {stage === "analysis-source" && (
+                                    <>
+                                        <GuideHeader
+                                            title="What should we analyze?"
+                                            onBack={onClearIntent}
+                                            onClose={onClearIntent}
+                                        />
+                                        <div className="mt-2 grid grid-cols-2 gap-2 px-1 sm:grid-cols-4">
+                                            <ActionButton
+                                                icon={FileSpreadsheet}
+                                                label="Spreadsheet"
+                                                onClick={onUpload}
+                                            />
+                                            <ActionButton
+                                                icon={FileText}
+                                                label="Document"
+                                                onClick={onUpload}
+                                            />
+                                            <ActionButton
+                                                icon={Braces}
+                                                label="Code file"
+                                                onClick={onUpload}
+                                            />
+                                            <ActionButton
+                                                icon={Layers3}
+                                                label="Compare files"
+                                                onClick={onUpload}
+                                            />
+                                        </div>
+                                    </>
+                                )}
+
+                                {stage === "analysis-actions" && attachmentKind && (
+                                    <>
+                                        <GuideHeader
+                                            title={
+                                                attachments.length > 1
+                                                    ? "Work across these files"
+                                                    : "Explore this file"
+                                            }
+                                            onBack={onClearIntent}
+                                            onClose={onClearIntent}
+                                        />
+                                        <div className="mt-2 grid grid-cols-1 gap-2 px-1 sm:grid-cols-3">
+                                            {analysisActions[attachmentKind].map((action) => (
+                                                <ActionButton
+                                                    key={action.label}
+                                                    icon={action.icon}
+                                                    label={action.label}
+                                                    onClick={() => onChoosePrompt(action.prompt)}
+                                                />
+                                            ))}
+                                        </div>
+                                    </>
+                                )}
+                            </GuideStageLayer>
                         )}
-                    </motion.div>
-                )}
-            </AnimatePresence>
+                    </AnimatePresence>
+                </div>
+                {temporaryChatRow && <div className="relative">{temporaryChatRow}</div>}
+            </div>
         </motion.section>
     )
 }

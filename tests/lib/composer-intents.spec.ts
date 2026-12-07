@@ -30,6 +30,15 @@ describe("composer intent guide", () => {
         ).toBe("image-refine")
     })
 
+    it("hides the starters while a draft has text and brings them back when it's emptied", () => {
+        const stageFor = (draft: string, attachmentCount = 0) =>
+            resolveIntentGuideStage({ activeIntent: null, draft, attachmentCount })
+        expect(stageFor("Plan a trip")).toBe("hidden")
+        expect(stageFor("  ")).toBe("idle")
+        // Attaching a file is not an intent: it leaves the starters as they were.
+        expect(stageFor("", 1)).toBe("idle")
+    })
+
     it("does not mistake an intent prefix for authored draft content", () => {
         expect(hasMeaningfulIntentDraft("Search the web for ", "web")).toBe(false)
         expect(hasMeaningfulIntentDraft("Search the web for solar incentives", "web")).toBe(true)

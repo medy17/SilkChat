@@ -21,10 +21,15 @@ real composer.
 The guide appears only when all of the following are true:
 
 - the chat has no messages and has not created a thread yet;
-- the default persona is selected;
-- the selected model is not an image-only model;
-- the composer is empty, or an intent is already active; and
-- the individual intent is supported by the selected model and available tools.
+- the default persona is selected; and
+- the composer is not expanded.
+
+While no intent is active, the starters fade out once the composer has text, and return when it is
+emptied. Image-only models never show them. Either way the guide keeps its reserved height. Each
+intent also has to be supported by the selected model and available tools.
+
+The temporary chat row sits below every stage and stays until the chat is sent, moving up under the
+composer when the starters hide.
 
 Image requires vision and function calling. Web requires function calling and an available web
 search tool. Analysis requires function calling and available code execution. Unsupported intents
@@ -40,7 +45,8 @@ prefix inserted by an intent is not considered a meaningful draft by itself.
 
 | Intent | Condition | Stage | Guidance |
 | --- | --- | --- | --- |
-| None | Initial state | `idle` | Vertical intent list plus Attach a file |
+| None | Empty composer | `idle` | Vertical intent list plus Attach a file |
+| None | Composer has text | `hidden` | Nothing but the temporary chat row |
 | Image | No meaningful draft or attachment | `image-explore` | Upload a reference or choose a visual recipe |
 | Image | Meaningful draft, no attachment | `image-reference` | Upload a photo or attach a recent generation |
 | Image | One or more attachments | `image-refine` | Restyle, create variations, or recompose |
@@ -52,6 +58,11 @@ prefix inserted by an intent is not considered a meaningful draft by itself.
 Selecting an intent inserts its starter prefix only when the composer is otherwise empty. Clearing
 an intent removes that untouched prefix, but preserves text the user has added. Choosing a recipe
 replaces the draft; refinement actions append to it.
+
+Emptying the composer by hand also clears the intent. However it is cleared, the tool the intent
+enabled is switched off again, unless it was already on, the user has switched it off since, or an
+attached file or paste needs it. Intents enable tools for the current chat only and never change the
+saved manual tool choices.
 
 ## Action Cascades
 
@@ -85,8 +96,8 @@ offers source-type entry points. After upload, file extensions and MIME types cl
 spreadsheet, document, code, image, or mixed. Each class has three tailored prompt actions. Multiple
 attachment classes resolve to `mixed` and receive comparison, synthesis, and inconsistency actions.
 
-The standalone Attach a file action enters the Analysis cascade before opening the existing upload
-flow.
+The standalone Attach a file action only opens the existing upload flow. It starts no intent, adds no
+text, and enables no tool.
 
 ## Google Trends Data Flow
 
@@ -118,8 +129,9 @@ present.
 
 The empty-chat hero remains centered instead of adopting a permanently bottom-pinned composer. The
 guide therefore changes in place below the composer. It reserves the height of the initial vertical
-intent list with an invisible layout element so switching into a cascade does not pull the composer
-and mascot upward.
+intent list with an invisible layout element so switching into a cascade, or typing past the
+starters, does not move the composer and mascot. Stages crossfade inside a box that eases to the
+current stage's height, using the composer's shared timing from `src/components/composer/morph.tsx`.
 
 Image/reference cards use a horizontally scrollable snap row because their thumbnails need useful
 visual area. Action lists use responsive grids that collapse to fewer columns on narrow screens.

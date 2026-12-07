@@ -7,8 +7,8 @@ import { type ReactNode, useCallback, useState } from "react"
 // the shape is nearly there.
 export const COMPOSER_EASE = [0.16, 1, 0.3, 1] as const
 export const composerShapeTransition = { duration: 0.3, ease: COMPOSER_EASE } as const
-const contentOutTransition = { duration: 0.15, ease: "easeOut" } as const
-const contentInTransition = { duration: 0.2, delay: 0.1, ease: "easeOut" } as const
+export const contentOutTransition = { duration: 0.15, ease: "easeOut" } as const
+export const contentInTransition = { duration: 0.2, delay: 0.1, ease: "easeOut" } as const
 
 // CSS twins of the timing above, for shapes that transition in CSS. Full literals so Tailwind
 // picks them up.

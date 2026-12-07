@@ -219,7 +219,7 @@ export const MultimodalInput = forwardRef<
         invertSendNewlineBehavior
     } = composerToolbar
 
-    const { selectedModel, setSelectedModel, enabledTools, setEnabledTools } = useModelStore()
+    const { selectedModel, setSelectedModel, enabledTools } = useModelStore()
     const {
         models: sharedModels,
         hostedContextPolicy,
@@ -308,10 +308,29 @@ export const MultimodalInput = forwardRef<
                 })
         }
     })
+    // The tool the active intent switched on, which goes when the intent does. Once a file
+    // needs that tool, or the user switches it off, it's no longer the intent's to remove.
+    const intentToolRef = useRef<AbilityId | null>(null)
+    const releaseIntentTool = useCallback((tool: AbilityId) => {
+        if (intentToolRef.current === tool) intentToolRef.current = null
+    }, [])
+    const revertIntentTool = useCallback(() => {
+        const tool = intentToolRef.current
+        intentToolRef.current = null
+        const state = useModelStore.getState()
+        // Intents only exist before a chat does; never touch an opened thread's tools.
+        if (!tool || state.toolThreadId !== null) return
+        state.setConversationTools(state.enabledTools.filter((enabled) => enabled !== tool))
+    }, [])
+    useEffect(() => {
+        const tool = intentToolRef.current
+        if (tool && !enabledTools.includes(tool)) releaseIntentTool(tool)
+    }, [enabledTools, releaseIntentTool])
     useEffect(() => {
         if (!isActive || !draftState.requiredTools.length) return
         const state = useModelStore.getState()
         if (state.toolThreadId !== (threadId ?? null)) return
+        for (const tool of draftState.requiredTools) releaseIntentTool(tool)
         if (
             !state.enabledTools.includes("code_execution") &&
             draftState.requiredTools.includes("code_execution")
@@ -321,7 +340,7 @@ export const MultimodalInput = forwardRef<
             ...new Set([...state.enabledTools, ...draftState.requiredTools])
         ])
         draftSession.setState({ requiredTools: [] })
-    }, [draftState.requiredTools, draftSession, isActive, threadId])
+    }, [draftState.requiredTools, draftSession, isActive, releaseIntentTool, threadId])
     useEffect(() => retainComposerSession(draftSession), [draftSession])
     // The composer only lives on the new chat, folder and thread pages, and is inactive behind the
     // Library, so its shortcuts work exactly there. A slash typed anywhere else is still a slash,
@@ -457,6 +476,8 @@ export const MultimodalInput = forwardRef<
             }
         )
         if (outcome.accepted) {
+            // The sent chat keeps the intent's tool.
+            intentToolRef.current = null
             setActiveIntent(null)
             setExpandedHeight(null)
         }
@@ -489,11 +510,15 @@ export const MultimodalInput = forwardRef<
         promptInputRef.current?.focus()
     }, [activeComposerKey, isClient, isTouchDevice])
 
-    const intentGuideStage = resolveIntentGuideStage({
-        activeIntent,
-        draft: inputValue,
-        attachmentCount: uploadedFiles.length
-    })
+    // Image models have no starters, and a draft being sent shouldn't bring them back.
+    const intentGuideStage =
+        isImageModel || draftState.submitting
+            ? "hidden"
+            : resolveIntentGuideStage({
+                  activeIntent,
+                  draft: inputValue,
+                  attachmentCount: uploadedFiles.length
+              })
     const recentGeneratedImages = usePaginatedQuery(
         api.images.paginateGeneratedImages,
         showIntentShortcuts && activeIntent === "image" && session.user?.id
@@ -680,7 +705,8 @@ export const MultimodalInput = forwardRef<
     useEffect(() => {
         setActiveIntent(null)
         setExpandedHeight(null)
-    }, [draftSession])
+        return revertIntentTool
+    }, [draftSession, revertIntentTool])
 
     useEffect(() => {
         onInputActivityChange?.(isInputFocused && !isInputEmpty)
@@ -772,6 +798,7 @@ export const MultimodalInput = forwardRef<
         addFiles: handleFileUpload,
         canReferenceLongTextAttachments: modelSupportsFunctionCalling && codeExecutionAvailable,
         enableTools: (decision) => {
+            if (decision.disposition === "url") releaseIntentTool("code_execution")
             const state = useModelStore.getState()
             const tools = getEnabledToolsForPastedText(decision, state.enabledTools)
             if (tools !== state.enabledTools) {
@@ -906,8 +933,11 @@ export const MultimodalInput = forwardRef<
                     : intent === "analysis"
                       ? "code_execution"
                       : undefined
-            if (tool && !enabledTools.includes(tool)) {
-                setEnabledTools([...enabledTools, tool])
+            const state = useModelStore.getState()
+            if (tool && !state.enabledTools.includes(tool)) {
+                // For this chat only: an intent isn't a change to the saved tool choices.
+                state.setConversationTools([...state.enabledTools, tool])
+                intentToolRef.current = tool
             }
 
             if (!promptInputRef.current?.getValue().trim()) {
@@ -919,7 +949,7 @@ export const MultimodalInput = forwardRef<
             if (intent === "web") void loadWebTrends()
             promptInputRef.current?.focus()
         },
-        [enabledTools, loadWebTrends, setEnabledTools, setInputValue]
+        [loadWebTrends, setInputValue]
     )
 
     const clearIntent = useCallback(() => {
@@ -930,8 +960,16 @@ export const MultimodalInput = forwardRef<
                 setInputValue("")
             }
         }
+        revertIntentTool()
         setActiveIntent(null)
-    }, [activeIntent, setInputValue])
+    }, [activeIntent, revertIntentTool, setInputValue])
+
+    // Runs for the user's own edits only, so emptying the composer by hand drops the intent
+    // while sending, which also empties it, doesn't.
+    const handleDraftChange = (text: string) => {
+        setInputValue(text)
+        if (activeIntent && !text.trim() && !draftState.submitting) clearIntent()
+    }
 
     const chooseIntentPrompt = useCallback(
         (prompt: string) => {
@@ -987,23 +1025,13 @@ export const MultimodalInput = forwardRef<
         [attachingImageKey, handleFileUpload, draftSession]
     )
 
-    const handleIntentUpload = useCallback(() => {
-        if (!activeIntent) {
-            prepareIntent("analysis")
-        }
-        uploadInputRef.current?.click()
-    }, [activeIntent, prepareIntent])
-
     useEffect(() => {
         setIsClient(true)
     }, [])
 
-    const isIntentGuideVisible =
-        showIntentShortcuts &&
-        isNewChatComposer &&
-        !isExpanded &&
-        !isImageModel &&
-        (activeIntent !== null || isInputEmpty)
+    // Stays mounted while the user types: the guide empties itself but keeps its room, so the
+    // centered composer doesn't move.
+    const isIntentGuideVisible = showIntentShortcuts && isNewChatComposer && !isExpanded
 
     if (!isClient) return null
 
@@ -1150,7 +1178,7 @@ export const MultimodalInput = forwardRef<
                                         ? "Describe the image you want to generate..."
                                         : "Ask me anything..."
                                 }
-                                onChange={setInputValue}
+                                onChange={handleDraftChange}
                                 onPaste={isActive ? handlePaste : undefined}
                                 onFocus={() => setIsInputFocused(true)}
                                 onLineCountChange={setLineCount}
@@ -1408,7 +1436,7 @@ export const MultimodalInput = forwardRef<
                             onClearIntent={clearIntent}
                             onChoosePrompt={chooseIntentPrompt}
                             onAppendPrompt={appendIntentPrompt}
-                            onUpload={handleIntentUpload}
+                            onUpload={() => uploadInputRef.current?.click()}
                             onChooseRecentImage={attachRecentGeneratedImage}
                             temporaryChatRow={
                                 showTemporaryChatOption ? <TemporaryChatStarterRow /> : null
@@ -1416,12 +1444,10 @@ export const MultimodalInput = forwardRef<
                         />
                     </div>
                 ) : (
-                    // Personas and image models skip the starter list, but can still start
-                    // a temporary chat.
+                    // Personas skip the starter list, but can still start a temporary chat.
                     showTemporaryChatOption &&
                     isNewChatComposer &&
-                    !isExpanded &&
-                    isInputEmpty && (
+                    !isExpanded && (
                         <div
                             className={cn(
                                 "mx-auto mt-3 w-full px-2",

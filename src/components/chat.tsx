@@ -541,16 +541,18 @@ const ChatContent = ({ threadId: routeThreadId, folderId, isActiveRoute = true }
                 initial={false}
                 className={
                     isEmpty
-                        ? "scrollbar-hide absolute inset-0 z-[10] flex flex-col items-center gap-4 overflow-y-auto overscroll-contain px-4 py-3 [justify-content:safe_center] sm:gap-6 [@media(min-height:820px)]:gap-8"
+                        ? "scrollbar-hide absolute inset-x-0 top-0 z-[10] flex flex-col items-center gap-4 overflow-y-auto overscroll-contain px-4 pt-3 [justify-content:safe_center] sm:gap-6 [@media(min-height:820px)]:gap-8"
                         : "pointer-events-none absolute inset-x-0 z-[10] flex flex-col items-center justify-center pb-6 md:-bottom-10"
                 }
-                style={
-                    isEmpty
-                        ? undefined
-                        : {
-                              bottom: "calc(-1 * var(--chat-composer-overlap))"
-                          }
-                }
+                // Both layouts reach past the column to the bottom of the screen. The empty one pads
+                // that stretch back out, so it centers in the column but is never cut off at its
+                // edge when a keyboard leaves little room.
+                style={{
+                    bottom: "calc(-1 * var(--chat-composer-overlap))",
+                    paddingBottom: isEmpty
+                        ? "calc(0.75rem + var(--chat-composer-overlap))"
+                        : undefined
+                }}
             >
                 <AnimatePresence initial={false} mode="sync">
                     {isEmpty ? (
