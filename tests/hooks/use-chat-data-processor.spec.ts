@@ -12,6 +12,7 @@ vi.mock("@tanstack/react-router", () => ({
 }))
 
 import { useChatDataProcessor } from "@/hooks/use-chat-data-processor"
+import { useThreadSync } from "@/hooks/use-thread-sync"
 import { useChatStore } from "@/lib/chat-store"
 
 type ProcessorMessages = Parameters<typeof useChatDataProcessor>[0]["messages"]
@@ -181,6 +182,81 @@ describe("useChatDataProcessor", () => {
 
         expect(navigate).not.toHaveBeenCalled()
         expect(useChatStore.getState().threadId).toBe("thread-a")
+    })
+
+    // The page runs both hooks: the sync resets the store in the same commit the processor
+    // still sees the thread being left.
+    const renderChatPage = (initialProps: {
+        routeThreadId: string | undefined
+        messages?: ProcessorMessages
+        status?: string
+    }) =>
+        renderHook(
+            ({ routeThreadId, messages = [], status = "ready" }: typeof initialProps) => {
+                useThreadSync({ routeThreadId })
+                useChatDataProcessor({ routeThreadId, messages, status })
+            },
+            { initialProps }
+        )
+
+    it("stays on the new chat page when leaving a thread for it", () => {
+        const navigate = vi.fn()
+        useNavigateMock.mockReturnValue(navigate)
+        const location = { pathname: "/thread/thread-a" }
+        Object.defineProperty(window, "location", { configurable: true, value: location })
+
+        const { rerender } = renderChatPage({ routeThreadId: "thread-a" })
+        location.pathname = "/"
+        rerender({ routeThreadId: undefined })
+
+        expect(navigate).not.toHaveBeenCalled()
+        expect(useChatStore.getState().threadId).toBeUndefined()
+    })
+
+    it("does not follow the reply of a thread that was left mid-stream", () => {
+        const navigate = vi.fn()
+        useNavigateMock.mockReturnValue(navigate)
+        const location = { pathname: "/thread/thread-a" }
+        Object.defineProperty(window, "location", { configurable: true, value: location })
+        const replyFrom = (threadId: string) =>
+            [
+                { id: `assistant-${threadId}`, role: "assistant", metadata: { threadId } }
+            ] as ProcessorMessages
+
+        const leftReply = replyFrom("thread-a")
+        const { rerender } = renderChatPage({
+            routeThreadId: "thread-a",
+            messages: leftReply,
+            status: "streaming"
+        })
+        location.pathname = "/"
+        rerender({ routeThreadId: undefined, messages: leftReply, status: "streaming" })
+        rerender({ routeThreadId: undefined, messages: leftReply })
+
+        expect(navigate).not.toHaveBeenCalled()
+        expect(useChatStore.getState().threadId).toBeUndefined()
+
+        rerender({ routeThreadId: undefined, messages: replyFrom("thread-b") })
+        expect(navigate).toHaveBeenCalledWith({
+            to: "/thread/$threadId",
+            params: { threadId: "thread-b" },
+            replace: true
+        })
+    })
+
+    it("stays on a page opened without a thread while the store still holds the last one", () => {
+        const navigate = vi.fn()
+        useNavigateMock.mockReturnValue(navigate)
+        useChatStore.setState({ threadId: "thread-a" })
+        Object.defineProperty(window, "location", {
+            configurable: true,
+            value: { pathname: "/" }
+        })
+
+        renderChatPage({ routeThreadId: undefined })
+
+        expect(navigate).not.toHaveBeenCalled()
+        expect(useChatStore.getState().threadId).toBeUndefined()
     })
 
     it("canonicalizes a new chat from the store once its saved reply has no thread metadata", () => {

@@ -5,7 +5,7 @@ import { useSkillDraftStore } from "@/lib/skill-draft-store"
 import { useTemporaryChatStore } from "@/lib/temporary-chat"
 import { useNavigate } from "@tanstack/react-router"
 import type { UIMessage } from "ai"
-import { useEffect } from "react"
+import { useEffect, useRef } from "react"
 
 interface UseChatDataProcessorProps {
     messages: UIMessage<{
@@ -38,22 +38,30 @@ export function useChatDataProcessor({
         pendingStreamOwnerClientIds
     } = useChatStore()
     const navigate = useNavigate()
+    // The last thread this page had in its route. Once the route drops it, that thread was left.
+    const lastRouteThreadIdRef = useRef(routeThreadId)
 
     useEffect(() => {
+        if (routeThreadId) lastRouteThreadIdRef.current = routeThreadId
         const latestMessage = messages[messages.length - 1]
         const latestAssistant = [...messages]
             .reverse()
             .find((message) => message.role === "assistant")
 
         const metadataThreadId = latestAssistant?.metadata?.threadId
-        const effectiveThreadId = metadataThreadId ?? threadId
+        // Read live: opening a page without a thread resets the store earlier in this same
+        // commit, and the rendered value would still name the thread being left.
+        const effectiveThreadId = metadataThreadId ?? useChatStore.getState().threadId
         // Adopting a thread ID only applies to a page without one in its route (a new
         // chat) or one already on that thread. While switching threads, the store and
         // the previous thread's messages lag the route for a render; following them
-        // would navigate back and loop between the two threads.
+        // would navigate back and loop between the two threads. The same goes for a thread
+        // left for a new chat, whose messages can also outlast the route.
         const mayAdoptThread =
             effectiveThreadId !== undefined &&
-            (routeThreadId === undefined || routeThreadId === effectiveThreadId)
+            (routeThreadId === undefined
+                ? effectiveThreadId !== lastRouteThreadIdRef.current
+                : effectiveThreadId === routeThreadId)
 
         if (metadataThreadId && latestAssistant && mayAdoptThread) {
             useTemporaryChatStore.getState().claimThread(latestAssistant.id, metadataThreadId)
