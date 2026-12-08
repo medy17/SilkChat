@@ -52,7 +52,7 @@ export const FAL_BLACK_FOREST_LABS_IMAGE_DESCRIPTORS: FalImageDescriptor[] = [
         sizing: { input: "pixels", presets: STANDARD_IMAGE_SIZE_PRESETS, edit: "auto" },
         safety: {
             enableSafetyChecker: false,
-            safetyTolerance: "1"
+            safetyTolerance: "5"
         }
     }
 ]

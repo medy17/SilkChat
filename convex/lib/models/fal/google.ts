@@ -81,7 +81,34 @@ export const FAL_GOOGLE_IMAGE_MODELS: SharedModel[] = [
         imagePricing: {
             source: "fal",
             kind: "fixed",
-            usdPerImageByResolution: { "1K": 0.08, "2K": 0.12, "4K": 0.16 }
+            usdPerImageByResolution: { "1K": 0.0395, "2K": 0.0593, "4K": 0.1334 },
+            usdPerReferenceImage: 0.002
+        },
+        legacy: true,
+        replacementId: "gemini-nano-banana-3"
+    },
+    {
+        id: "gemini-nano-banana-3",
+        name: "Nano Banana 3",
+        addedOn: "2026-12-09",
+        shortName: "Nano Banana 3",
+        releaseOrder: 20261208,
+        adapters: falImageAdapters("google/nano-banana-3"),
+        abilities: [],
+        mode: "image",
+        maxPerMessage: 4,
+        supportsReferenceImages: true,
+        maxReferenceImages: 14,
+        customIcon: "google",
+        supportsTransparentBackground: true,
+        supportedImageSizes: [...GEMINI_IMAGE_SIZES],
+        // fal also offers 8K, but those PNGs can exceed our 25MB derivative and 100MB ingest limits.
+        supportedImageResolutions: ["1K", "2K", "4K"],
+        imagePricing: {
+            source: "fal",
+            kind: "fixed",
+            usdPerImageByResolution: { "1K": 0.0395, "2K": 0.0593, "4K": 0.1334 },
+            usdPerReferenceImage: 0.002
         }
     },
     {
@@ -155,6 +182,17 @@ export const FAL_GOOGLE_IMAGE_DESCRIPTORS: FalImageDescriptor[] = [
         editEndpoint: "google/nano-banana-2.1/edit",
         supportsReferences: true,
         sizing: { input: "aspectRatio", resolutionParam: "uppercase" },
+        safety: {
+            safetyTolerance: "6"
+        }
+    },
+    {
+        appModelId: "gemini-nano-banana-3",
+        endpoint: "google/nano-banana-3",
+        editEndpoint: "google/nano-banana-3/edit",
+        supportsReferences: true,
+        sizing: { input: "aspectRatio", resolutionParam: "uppercase" },
+        usesBackground: true,
         safety: {
             safetyTolerance: "6"
         }

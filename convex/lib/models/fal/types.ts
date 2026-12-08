@@ -3,8 +3,8 @@ import type { FalImageSizing, ResolvedImageSize } from "./sizing"
 
 export type FalSafetyMode = {
     enableSafetyChecker?: boolean
-    /** Lower is stricter: 1 is fal's strictest level, and 6 its loosest on Google models. */
-    safetyTolerance?: "1" | "6"
+    /** Higher is looser. Use the endpoint's loosest level: 6 on Google models, 5 on FLUX 2 Flex. */
+    safetyTolerance?: "5" | "6"
 }
 
 export const SETTLES_AFTER_SAFETY_REJECTION = {

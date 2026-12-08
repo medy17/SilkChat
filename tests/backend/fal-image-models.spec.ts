@@ -187,9 +187,9 @@ describe("fal image model payloads", () => {
         expect(model.editEndpoint).toBe("xai/grok-imagine-image/quality/edit")
         expect(input).toMatchObject({
             aspect_ratio: "20:9",
-            resolution: "2k"
+            resolution: "2k",
+            enable_safety_checker: false
         })
-        expect(input).not.toHaveProperty("enable_safety_checker")
         expect(input).not.toHaveProperty("safety_tolerance")
     })
 
@@ -213,7 +213,7 @@ describe("fal image model payloads", () => {
         expect(input).toMatchObject({
             image_size: { width: 1152, height: 768 },
             enable_safety_checker: false,
-            safety_tolerance: "1"
+            safety_tolerance: "5"
         })
     })
 

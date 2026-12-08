@@ -109,7 +109,9 @@ export const FAL_XAI_IMAGE_DESCRIPTORS: FalImageDescriptor[] = [
         usesQuality: true,
         defaultQuality: "medium",
         ...SETTLES_AFTER_SAFETY_REJECTION,
-        safety: {}
+        safety: {
+            enableSafetyChecker: false
+        }
     },
     {
         appModelId: "grok-imagine-image",
@@ -118,7 +120,9 @@ export const FAL_XAI_IMAGE_DESCRIPTORS: FalImageDescriptor[] = [
         supportsReferences: true,
         sizing: { input: "aspectRatio", resolutionParam: "lowercase" },
         ...SETTLES_AFTER_SAFETY_REJECTION,
-        safety: {}
+        safety: {
+            enableSafetyChecker: false
+        }
     },
     {
         appModelId: "grok-imagine-image-pro",
@@ -127,6 +131,8 @@ export const FAL_XAI_IMAGE_DESCRIPTORS: FalImageDescriptor[] = [
         supportsReferences: true,
         sizing: { input: "aspectRatio", resolutionParam: "lowercase" },
         ...SETTLES_AFTER_SAFETY_REJECTION,
-        safety: {}
+        safety: {
+            enableSafetyChecker: false
+        }
     }
 ]
