@@ -1,12 +1,8 @@
-import {
-    type ErrorComponentProps,
-    createFileRoute,
-    useHydrated,
-    useParams
-} from "@tanstack/react-router"
+import { createFileRoute, useHydrated, useParams } from "@tanstack/react-router"
 import { AnimatePresence, MotionConfig, motion } from "motion/react"
 import { Suspense, startTransition, useEffect, useMemo, useRef, useState } from "react"
 
+import { DevCrashPoint } from "@/components/dev/dev-crash-point"
 import { Header } from "@/components/header"
 import { LogoSymbol, SILKSCREEN_DOTS_MASK_URL } from "@/components/logo"
 import { MobileBranchGenerationOverlay } from "@/components/mobile-branch-generation-overlay"
@@ -48,7 +44,6 @@ import {
     type LibrarySearchState,
     validateLibrarySearch
 } from "@/lib/library-search"
-import { captureBrowserException } from "@/lib/telemetry/browser"
 import {
     normalizeThemeStoreStateForDefault,
     shouldMigrateToDefaultTheme,
@@ -63,8 +58,17 @@ export const Route = createFileRoute("/_chat")({
     head: () => ({
         links: [{ rel: "preload", href: SILKSCREEN_DOTS_MASK_URL, as: "image" }]
     }),
-    component: ChatLayout
+    component: ChatRoute
 })
+
+function ChatRoute() {
+    return (
+        <>
+            <ChatLayout />
+            <DevCrashPoint scope="page" />
+        </>
+    )
+}
 
 const INITIAL_CHAT_SKELETON_EXIT_MS = 250
 // A backstop only: the cover lifts on readiness, which normally lands well inside a second.
@@ -1155,41 +1159,4 @@ function LandingRendered({ onRendered }: { onRendered: () => void }) {
         onRendered()
     }, [])
     return null
-}
-
-export const ChatErrorBoundary = ({ error, info, reset }: ErrorComponentProps) => {
-    const isNotFound = error instanceof Error && error.message.includes("ArgumentValidationError")
-
-    useEffect(() => {
-        if (isNotFound) return
-        captureBrowserException(error, {
-            surface: "chat_route",
-            component_stack_available: Boolean(info?.componentStack)
-        })
-    }, [error, info?.componentStack, isNotFound])
-
-    return (
-        <div className="relative flex h-[calc(100dvh-var(--app-header-height))] flex-col items-center justify-center">
-            <div className="text-center">
-                {isNotFound ? (
-                    <>
-                        <h1 className="mb-4 font-bold text-4xl text-muted-foreground">404</h1>
-                        <p className="mb-6 text-lg text-muted-foreground">Thread not found</p>
-                        <p className="text-muted-foreground text-sm">
-                            The thread you're looking for doesn't exist or has been deleted.
-                        </p>
-                    </>
-                ) : (
-                    <>
-                        <h1 className="mb-4 font-bold text-2xl text-muted-foreground">
-                            Something went wrong
-                        </h1>
-                        <p className="text-muted-foreground text-sm">
-                            An error occurred while loading this page.
-                        </p>
-                    </>
-                )}
-            </div>
-        </div>
-    )
 }

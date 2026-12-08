@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto"
 import { createReadStream, readFileSync, statSync } from "node:fs"
 import path from "node:path"
 import posthog from "@posthog/rollup-plugin"
@@ -288,6 +289,10 @@ export default defineConfig(({ command, mode }) => {
         },
         environments: {
             ssr: {
+                // Server only; see src/lib/build-id.ts.
+                define: {
+                    __BUILD_ID__: JSON.stringify(command === "build" ? randomUUID() : "dev")
+                },
                 build: {
                     rollupOptions: {
                         input: "./src/server.ts"

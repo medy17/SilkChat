@@ -1,5 +1,6 @@
 import { readBootAuth } from "@/lib/boot-auth"
 import { createPreloadableComponent } from "@/lib/preloadable-component"
+import { runBackgroundPreload } from "@/lib/stale-asset-recovery"
 
 // The two halves of `/` that only one kind of visitor needs. Signed-out visitors never
 // download the chat stack; signed-in users never download the landing page (three.js,
@@ -21,7 +22,7 @@ const CHAT_VIEWS = [ChatView, FolderChatView, SharedChatView]
 
 const preloadAll = (views: { preload: () => Promise<unknown> }[]) => {
     for (const view of views) {
-        view.preload().catch(() => {
+        runBackgroundPreload(view.preload).catch(() => {
             // Rendering retries the import and surfaces a real failure.
         })
     }

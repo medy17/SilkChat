@@ -29,6 +29,7 @@ import { Route as TermsOfServiceRouteImport } from './routes/terms-of-service'
 import { Route as TosRouteImport } from './routes/tos'
 import { Route as ChatIndexRouteImport } from './routes/_chat.index'
 import { Route as ChatLibraryRouteImport } from './routes/_chat.library'
+import { Route as ApiBuildRouteImport } from './routes/api/build'
 import { Route as ApiCreditSummaryRouteImport } from './routes/api/credit-summary'
 import { Route as ApiOgRouteImport } from './routes/api/og'
 import { Route as ApiSearchTrendsRouteImport } from './routes/api/search-trends'
@@ -170,6 +171,11 @@ const ChatLibraryRoute = ChatLibraryRouteImport.update({
   id: '/library',
   path: '/library',
   getParentRoute: () => ChatRoute,
+} as any)
+const ApiBuildRoute = ApiBuildRouteImport.update({
+  id: '/api/build',
+  path: '/api/build',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const ApiCreditSummaryRoute = ApiCreditSummaryRouteImport.update({
   id: '/api/credit-summary',
@@ -385,6 +391,7 @@ export interface FileRoutesByFullPath {
   '/tos': typeof TosRoute
   '/settings': typeof SettingsRouteLazyRouteWithChildren
   '/library': typeof ChatLibraryRoute
+  '/api/build': typeof ApiBuildRoute
   '/api/credit-summary': typeof ApiCreditSummaryRoute
   '/api/og': typeof ApiOgRoute
   '/api/search-trends': typeof ApiSearchTrendsRoute
@@ -441,6 +448,7 @@ export interface FileRoutesByTo {
   '/tos': typeof TosRoute
   '/settings': typeof SettingsRouteLazyRouteWithChildren
   '/library': typeof ChatLibraryRoute
+  '/api/build': typeof ApiBuildRoute
   '/api/credit-summary': typeof ApiCreditSummaryRoute
   '/api/og': typeof ApiOgRoute
   '/api/search-trends': typeof ApiSearchTrendsRoute
@@ -500,6 +508,7 @@ export interface FileRoutesById {
   '/tos': typeof TosRoute
   '/settings': typeof SettingsRouteLazyRouteWithChildren
   '/_chat/library': typeof ChatLibraryRoute
+  '/api/build': typeof ApiBuildRoute
   '/api/credit-summary': typeof ApiCreditSummaryRoute
   '/api/og': typeof ApiOgRoute
   '/api/search-trends': typeof ApiSearchTrendsRoute
@@ -560,6 +569,7 @@ export interface FileRouteTypes {
     | '/tos'
     | '/settings'
     | '/library'
+    | '/api/build'
     | '/api/credit-summary'
     | '/api/og'
     | '/api/search-trends'
@@ -616,6 +626,7 @@ export interface FileRouteTypes {
     | '/tos'
     | '/settings'
     | '/library'
+    | '/api/build'
     | '/api/credit-summary'
     | '/api/og'
     | '/api/search-trends'
@@ -674,6 +685,7 @@ export interface FileRouteTypes {
     | '/tos'
     | '/settings'
     | '/_chat/library'
+    | '/api/build'
     | '/api/credit-summary'
     | '/api/og'
     | '/api/search-trends'
@@ -732,6 +744,7 @@ export interface RootRouteChildren {
   TermsOfServiceRoute: typeof TermsOfServiceRoute
   TosRoute: typeof TosRoute
   SettingsRouteLazyRoute: typeof SettingsRouteLazyRouteWithChildren
+  ApiBuildRoute: typeof ApiBuildRoute
   ApiCreditSummaryRoute: typeof ApiCreditSummaryRoute
   ApiOgRoute: typeof ApiOgRoute
   ApiSearchTrendsRoute: typeof ApiSearchTrendsRoute
@@ -877,6 +890,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/library'
       preLoaderRoute: typeof ChatLibraryRouteImport
       parentRoute: typeof ChatRoute
+    }
+    '/api/build': {
+      id: '/api/build'
+      path: '/api/build'
+      fullPath: '/api/build'
+      preLoaderRoute: typeof ApiBuildRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/api/credit-summary': {
       id: '/api/credit-summary'
@@ -1248,6 +1268,7 @@ const rootRouteChildren: RootRouteChildren = {
   TermsOfServiceRoute: TermsOfServiceRoute,
   TosRoute: TosRoute,
   SettingsRouteLazyRoute: SettingsRouteLazyRouteWithChildren,
+  ApiBuildRoute: ApiBuildRoute,
   ApiCreditSummaryRoute: ApiCreditSummaryRoute,
   ApiOgRoute: ApiOgRoute,
   ApiSearchTrendsRoute: ApiSearchTrendsRoute,

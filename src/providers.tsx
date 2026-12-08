@@ -1,3 +1,4 @@
+import { DevCrashPoint } from "@/components/dev/dev-crash-point"
 import { DevRuntime } from "@/components/dev/dev-runtime"
 import { ImpersonationBoundary } from "@/components/auth/impersonation"
 import { SpeechPlaybackRuntime } from "@/components/message-speech"
@@ -76,6 +77,7 @@ export function Providers({ children }: { children: ReactNode }) {
 
                         <DevMotionConfig>{children}</DevMotionConfig>
 
+                        <DevCrashPoint scope="app" />
                         <DevRuntime />
                         <DevUtilityDock />
                         <Toaster />

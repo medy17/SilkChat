@@ -1,3 +1,4 @@
+import { triggerDevCrash } from "@/components/dev/dev-crash-point"
 import { useThemeAuditResultStore } from "@/components/dev/dev-runtime"
 import { LogoSymbol } from "@/components/logo"
 import { Button } from "@/components/ui/button"
@@ -44,6 +45,7 @@ import { useModelStore } from "@/lib/model-store"
 import { cn } from "@/lib/utils"
 import { useLocation, useParams } from "@tanstack/react-router"
 import {
+    Bomb,
     Bug,
     Circle,
     Copy,
@@ -400,6 +402,7 @@ export function DevUtilityDock() {
     const [storageVersion, setStorageVersion] = useState(0)
     const [section, setSection] = useState<"tools" | "cache" | "info" | "repro">("tools")
     const [open, setOpen] = useState(false)
+    const [crashAsOutdated, setCrashAsOutdated] = useState(false)
     const [dialog, setDialog] = useState<DevDialog | null>(null)
     // Stays mounted after closing so a dialog can animate out and keeps its state.
     const [loadedDialogs, setLoadedDialogs] = useState<DevDialog[]>([])
@@ -697,6 +700,35 @@ export function DevUtilityDock() {
                                             Switch to Dev mode to apply overrides.
                                         </p>
                                     )}
+
+                                    <div className="space-y-2 rounded-[var(--radius-lg)] border p-2">
+                                        <DevToggleRow
+                                            label="Crash as outdated build"
+                                            hint="Recovery page asks for a refresh"
+                                            checked={crashAsOutdated}
+                                            disabled={false}
+                                            onCheckedChange={setCrashAsOutdated}
+                                        />
+                                        <div className="grid grid-cols-2 gap-2">
+                                            {(["page", "app"] as const).map((scope) => (
+                                                <Button
+                                                    key={scope}
+                                                    type="button"
+                                                    variant="outline"
+                                                    size="sm"
+                                                    className="justify-start rounded-[var(--radius-md)] text-xs"
+                                                    onClick={() =>
+                                                        triggerDevCrash(scope, {
+                                                            asOutdatedBuild: crashAsOutdated
+                                                        })
+                                                    }
+                                                >
+                                                    <Bomb className="size-3.5" />
+                                                    {scope === "page" ? "Crash page" : "Crash app"}
+                                                </Button>
+                                            ))}
+                                        </div>
+                                    </div>
                                 </TabsContent>
 
                                 <TabsContent

@@ -17,7 +17,7 @@ function RouteComponent() {
     return (
         <main className="grid h-dvh grid-cols-1 overflow-y-auto lg:grid-cols-2">
             {/* Left side - Background Image */}
-            <div className="hidden bg-[url('/bg-light.jpg')] bg-center bg-cover bg-no-repeat lg:block dark:bg-[url('/bg-night.jpg')]" />
+            <div className="hidden bg-[url('/artwork/sign-in-day.jpg')] bg-center bg-cover bg-no-repeat lg:block dark:bg-[url('/artwork/sign-in-night.jpg')]" />
 
             {/* Right side - Auth Content */}
             <div className="relative flex flex-col items-center justify-center gap-4 px-4 py-20 sm:px-6 md:px-8">

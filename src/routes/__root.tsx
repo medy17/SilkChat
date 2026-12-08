@@ -1,7 +1,8 @@
+import { RecoveryPage } from "@/components/recovery-page"
 import { ThemeFontStyles } from "@/components/theme-font-styles"
 import type { QueryClient } from "@tanstack/react-query"
 import { createRootRouteWithContext } from "@tanstack/react-router"
-import { HeadContent, Outlet, Scripts, useRouter } from "@tanstack/react-router"
+import { CatchBoundary, HeadContent, Outlet, Scripts, useRouter } from "@tanstack/react-router"
 import type { ReactNode } from "react"
 import { preload, preloadModule } from "react-dom"
 
@@ -9,6 +10,7 @@ import { GlassScript, ThemeScript } from "@/components/theme-script"
 import { buildBootAuthScript } from "@/lib/boot-auth"
 import { readBootAuthFromRequest } from "@/lib/boot-auth-server"
 import { optionalBrowserEnv } from "@/lib/browser-env"
+import { buildIdScript, readPageBuildId } from "@/lib/build-id"
 import { OG_DEMOS } from "@/lib/og-content"
 import { LOCAL_THEME_FONT_PRELOADS } from "@/lib/theme-font-config"
 import globals_css from "@/styles/globals.css?url"
@@ -35,7 +37,7 @@ export const Route = createRootRouteWithContext<{
 }>()({
     // In SPA mode only this route renders on the server, and its beforeLoad context is
     // dehydrated into the page. Hydration reuses it rather than running this again.
-    beforeLoad: () => ({ bootAuth: readBootAuthFromRequest() }),
+    beforeLoad: () => ({ bootAuth: readBootAuthFromRequest(), buildId: readPageBuildId() }),
     head: () => ({
         meta: [
             {
@@ -177,6 +179,7 @@ function RootDocument({ children }: Readonly<{ children: ReactNode }>) {
         <html lang="en" suppressHydrationWarning>
             <head>
                 <BootAuthScript />
+                <BuildIdScript />
                 <ThemeFontStyles />
                 <ThemeScript />
                 <GlassScript />
@@ -185,7 +188,10 @@ function RootDocument({ children }: Readonly<{ children: ReactNode }>) {
             </head>
 
             <body className="h-dvh overflow-hidden font-sans">
-                <Providers>{children}</Providers>
+                {/* Inside the document, so a crashed provider still leaves a styled page. */}
+                <CatchBoundary getResetKey={() => "app"} errorComponent={RecoveryPage}>
+                    <Providers>{children}</Providers>
+                </CatchBoundary>
 
                 <Scripts />
             </body>
@@ -227,6 +233,17 @@ function BootAuthScript() {
                 suppressHydrationWarning
             />
         </>
+    )
+}
+
+function BuildIdScript() {
+    const buildId = Route.useRouteContext({ select: (context) => context.buildId })
+    if (!buildId) return null
+    return (
+        <script
+            dangerouslySetInnerHTML={{ __html: buildIdScript(buildId) }}
+            suppressHydrationWarning
+        />
     )
 }
 

@@ -1,3 +1,4 @@
+import { DevCrashPoint } from "@/components/dev/dev-crash-point"
 import type { ReactNode } from "react"
 
 interface SettingsLayoutProps {
@@ -18,6 +19,7 @@ export function SettingsLayout({ title, description, action, children }: Setting
                 {action ? <div className="shrink-0">{action}</div> : null}
             </div>
             {children}
+            <DevCrashPoint scope="page" />
         </div>
     )
 }
