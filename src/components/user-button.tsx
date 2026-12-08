@@ -7,17 +7,7 @@ import { api } from "@/convex/_generated/api"
 import { ImpersonationPicker } from "@/components/auth/impersonation"
 import { switchImpersonation } from "@/lib/impersonation-client"
 import { toast } from "sonner"
-import {
-    ArrowLeft,
-    Loader2,
-    LogOutIcon,
-    Scale,
-    ScrollText,
-    SettingsIcon,
-    Shield,
-    UserIcon,
-    Users
-} from "lucide-react"
+import { ArrowLeft, Info, Loader2, LogOutIcon, SettingsIcon, UserIcon } from "lucide-react"
 import { InstagramIcon } from "@/components/brand-icons"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
@@ -120,9 +110,9 @@ export function UserButton() {
                         <span>Settings</span>
                     </DropdownMenuItem>
                     <DropdownMenuSeparator />
-                    <DropdownMenuItem onClick={() => router.navigate({ to: "/about" })}>
-                        <Users className="h-4 w-4" />
-                        <span>About Us</span>
+                    <DropdownMenuItem onClick={() => router.navigate({ to: "/settings/about" })}>
+                        <Info className="h-4 w-4" />
+                        <span>About</span>
                     </DropdownMenuItem>
                     <DropdownMenuItem asChild>
                         <a
@@ -136,19 +126,6 @@ export function UserButton() {
                     </DropdownMenuItem>
 
                     <DropdownMenuSeparator />
-                    <DropdownMenuItem onClick={() => router.navigate({ to: "/privacy-policy" })}>
-                        <Shield className="h-4 w-4" />
-                        <span>Privacy Policy</span>
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => router.navigate({ to: "/terms-of-service" })}>
-                        <ScrollText className="h-4 w-4" />
-                        <span>Terms of Service</span>
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => router.navigate({ to: "/licenses" })}>
-                        <Scale className="h-4 w-4" />
-                        <span>Open Source Licenses</span>
-                    </DropdownMenuItem>
-
                     <DropdownMenuItem onClick={handleSignOut}>
                         <LogOutIcon className="h-4 w-4" />
                         <span>Sign Out</span>

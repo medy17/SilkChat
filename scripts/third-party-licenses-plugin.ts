@@ -1,5 +1,5 @@
 // Publishes the licenses of the third-party code SilkChat sends to browsers, as the JSON
-// file the /licenses page reads. A production build lists the packages that really ended up
+// file /licenses and Settings read. A production build lists the packages that really ended up
 // in a bundle: the app, its web workers, and the SilkChat app runtime, which Bun builds
 // separately. The dev server has no bundle to inspect, so it lists package.json's
 // dependencies instead.

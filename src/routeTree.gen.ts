@@ -35,6 +35,7 @@ import { Route as ApiSearchTrendsRouteImport } from './routes/api/search-trends'
 import { Route as ApiSkillStoreRouteImport } from './routes/api/skill-store'
 import { Route as ApiVisualReferencesRouteImport } from './routes/api/visual-references'
 import { Route as AuthPathnameRouteImport } from './routes/auth/$pathname'
+import { Route as SettingsAboutRouteImport } from './routes/settings/about'
 import { Route as SettingsAccountRouteImport } from './routes/settings/account'
 import { Route as SettingsAiOptionsRouteImport } from './routes/settings/ai-options'
 import { Route as SettingsAiSetupRouteImport } from './routes/settings/ai-setup'
@@ -209,6 +210,11 @@ const PersonasStartLazyRoute = PersonasStartLazyRouteImport.update({
 } as any).lazy(() =>
   import('./routes/personas_.start.lazy').then((d) => d.Route),
 )
+const SettingsAboutRoute = SettingsAboutRouteImport.update({
+  id: '/about',
+  path: '/about',
+  getParentRoute: () => SettingsRouteLazyRoute,
+} as any)
 const SettingsAccountRoute = SettingsAccountRouteImport.update({
   id: '/account',
   path: '/account',
@@ -385,6 +391,7 @@ export interface FileRoutesByFullPath {
   '/api/skill-store': typeof ApiSkillStoreRoute
   '/api/visual-references': typeof ApiVisualReferencesRoute
   '/auth/$pathname': typeof AuthPathnameRoute
+  '/settings/about': typeof SettingsAboutRoute
   '/settings/account': typeof SettingsAccountRoute
   '/settings/ai-options': typeof SettingsAiOptionsRoute
   '/settings/ai-setup': typeof SettingsAiSetupRoute
@@ -440,6 +447,7 @@ export interface FileRoutesByTo {
   '/api/skill-store': typeof ApiSkillStoreRoute
   '/api/visual-references': typeof ApiVisualReferencesRoute
   '/auth/$pathname': typeof AuthPathnameRoute
+  '/settings/about': typeof SettingsAboutRoute
   '/settings/account': typeof SettingsAccountRoute
   '/settings/ai-options': typeof SettingsAiOptionsRoute
   '/settings/ai-setup': typeof SettingsAiSetupRoute
@@ -498,6 +506,7 @@ export interface FileRoutesById {
   '/api/skill-store': typeof ApiSkillStoreRoute
   '/api/visual-references': typeof ApiVisualReferencesRoute
   '/auth/$pathname': typeof AuthPathnameRoute
+  '/settings/about': typeof SettingsAboutRoute
   '/settings/account': typeof SettingsAccountRoute
   '/settings/ai-options': typeof SettingsAiOptionsRoute
   '/settings/ai-setup': typeof SettingsAiSetupRoute
@@ -557,6 +566,7 @@ export interface FileRouteTypes {
     | '/api/skill-store'
     | '/api/visual-references'
     | '/auth/$pathname'
+    | '/settings/about'
     | '/settings/account'
     | '/settings/ai-options'
     | '/settings/ai-setup'
@@ -612,6 +622,7 @@ export interface FileRouteTypes {
     | '/api/skill-store'
     | '/api/visual-references'
     | '/auth/$pathname'
+    | '/settings/about'
     | '/settings/account'
     | '/settings/ai-options'
     | '/settings/ai-setup'
@@ -669,6 +680,7 @@ export interface FileRouteTypes {
     | '/api/skill-store'
     | '/api/visual-references'
     | '/auth/$pathname'
+    | '/settings/about'
     | '/settings/account'
     | '/settings/ai-options'
     | '/settings/ai-setup'
@@ -915,6 +927,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PersonasStartLazyRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/settings/about': {
+      id: '/settings/about'
+      path: '/about'
+      fullPath: '/settings/about'
+      preLoaderRoute: typeof SettingsAboutRouteImport
+      parentRoute: typeof SettingsRouteLazyRoute
+    }
     '/settings/account': {
       id: '/settings/account'
       path: '/account'
@@ -1155,6 +1174,7 @@ const ChatRouteChildren: ChatRouteChildren = {
 const ChatRouteWithChildren = ChatRoute._addFileChildren(ChatRouteChildren)
 
 interface SettingsRouteLazyRouteChildren {
+  SettingsAboutRoute: typeof SettingsAboutRoute
   SettingsAccountRoute: typeof SettingsAccountRoute
   SettingsAiOptionsRoute: typeof SettingsAiOptionsRoute
   SettingsAiSetupRoute: typeof SettingsAiSetupRoute
@@ -1181,6 +1201,7 @@ interface SettingsRouteLazyRouteChildren {
 }
 
 const SettingsRouteLazyRouteChildren: SettingsRouteLazyRouteChildren = {
+  SettingsAboutRoute: SettingsAboutRoute,
   SettingsAccountRoute: SettingsAccountRoute,
   SettingsAiOptionsRoute: SettingsAiOptionsRoute,
   SettingsAiSetupRoute: SettingsAiSetupRoute,

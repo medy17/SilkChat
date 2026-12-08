@@ -1,7 +1,9 @@
 import { Button } from "@/components/ui/button"
+import { useCapAlignedIcon } from "@/hooks/use-cap-aligned-icon"
 import { cn } from "@/lib/utils"
-import { Save, X } from "lucide-react"
-import type { ReactNode } from "react"
+import { ArrowLeft, ChevronRight, type LucideIcon, Save, X } from "lucide-react"
+import { AnimatePresence, motion } from "motion/react"
+import { type ReactNode, useLayoutEffect, useRef } from "react"
 
 export function SettingsSectionHeader({
     title,
@@ -22,6 +24,105 @@ export function SettingsSectionHeader({
             </div>
             {action ? <div className="shrink-0">{action}</div> : null}
         </div>
+    )
+}
+
+// One line per section on the overview: what it holds, then the section takes the page.
+export function SectionNavRow({
+    icon: Icon,
+    title,
+    meta,
+    onOpen
+}: {
+    icon: LucideIcon
+    title: string
+    meta: ReactNode
+    onOpen: () => void
+}) {
+    const { iconRef, textRef, marginTop } = useCapAlignedIcon<HTMLParagraphElement>(Icon)
+
+    return (
+        <li className="border-t first:border-t-0">
+            <button
+                type="button"
+                onClick={onOpen}
+                className="flex w-full items-start gap-3 px-4 py-3 text-left outline-none transition-colors hover:bg-muted/40 focus-visible:bg-muted/40"
+            >
+                <Icon
+                    ref={iconRef}
+                    className="size-4 shrink-0 text-muted-foreground"
+                    style={{ marginTop }}
+                />
+                <div className="min-w-0 flex-1">
+                    <p ref={textRef} className="truncate font-medium text-sm leading-5">
+                        {title}
+                    </p>
+                    <p className="truncate text-muted-foreground text-xs">{meta}</p>
+                </div>
+                <ChevronRight className="size-4 shrink-0 self-center text-muted-foreground" />
+            </button>
+        </li>
+    )
+}
+
+// One view at a time, swapped in place like moderation's account steps.
+export function SectionSwitcher({ view, children }: { view: string; children: ReactNode }) {
+    const rootRef = useRef<HTMLDivElement>(null)
+
+    // A long section leaves the page scrolled past the shorter view that replaces it.
+    // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the view changes.
+    useLayoutEffect(() => {
+        const root = rootRef.current
+        if (root && root.getBoundingClientRect().top < 0) root.scrollIntoView({ block: "start" })
+    }, [view])
+
+    return (
+        <div ref={rootRef} className="scroll-mt-4">
+            <AnimatePresence mode="wait" initial={false}>
+                <motion.div
+                    key={view}
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    transition={{ duration: 0.15 }}
+                >
+                    {children}
+                </motion.div>
+            </AnimatePresence>
+        </div>
+    )
+}
+
+export function SectionView({
+    title,
+    description,
+    action,
+    backLabel,
+    onBack,
+    children
+}: {
+    title: string
+    description?: ReactNode
+    action?: ReactNode
+    backLabel: string
+    onBack: () => void
+    children: ReactNode
+}) {
+    return (
+        <section className="space-y-3">
+            <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="gap-2 text-muted-foreground hover:text-foreground"
+                onClick={onBack}
+            >
+                <ArrowLeft className="size-4" />
+                {backLabel}
+            </Button>
+            <SettingsSectionHeader title={title} description={description} action={action} />
+            {children}
+        </section>
     )
 }
 

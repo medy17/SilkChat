@@ -8,8 +8,10 @@ import {
     SettingsFavoriteStarButton
 } from "@/components/settings/reorderable-favorites-list"
 import {
+    SectionNavRow,
+    SectionSwitcher,
+    SectionView,
     SettingsFormActions,
-    SettingsSectionHeader,
     StatusDot
 } from "@/components/settings/settings-section"
 import { ModelListSkeleton } from "@/components/settings/settings-skeletons"
@@ -56,7 +58,6 @@ import {
 } from "@/convex/lib/ollama"
 import type { ModelAbility, StoredModelAbility } from "@/convex/schema/settings"
 import { useSession } from "@/hooks/auth-hooks"
-import { useCapAlignedIcon } from "@/hooks/use-cap-aligned-icon"
 import { useModelFavorites } from "@/hooks/use-model-favorites"
 import { getFavoriteModelIdsByRecentlyAdded } from "@/lib/model-favorites"
 import {
@@ -82,21 +83,17 @@ import { useAction, useMutation, useQuery } from "convex/react"
 import type { FunctionReturnType } from "convex/server"
 import { ConvexError } from "convex/values"
 import {
-    ArrowLeft,
     Boxes,
     Check,
-    ChevronRight,
     ChevronsUpDown,
     CircleOff,
     Image,
-    type LucideIcon,
     Pencil,
     Plus,
     Puzzle,
     Star,
     Trash2
 } from "lucide-react"
-import { AnimatePresence, motion } from "motion/react"
 import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { toast } from "sonner"
 
@@ -245,75 +242,6 @@ function SharedModelRow({
             actions={actions}
             dimmed={dimmed}
         />
-    )
-}
-
-// One line per section on the overview: what it holds, then the section takes the tab.
-function SectionNavRow({
-    icon: Icon,
-    title,
-    meta,
-    onOpen
-}: {
-    icon: LucideIcon
-    title: string
-    meta: ReactNode
-    onOpen: () => void
-}) {
-    const { iconRef, textRef, marginTop } = useCapAlignedIcon<HTMLParagraphElement>(Icon)
-
-    return (
-        <li className="border-t first:border-t-0">
-            <button
-                type="button"
-                onClick={onOpen}
-                className="flex w-full items-start gap-3 px-4 py-3 text-left outline-none transition-colors hover:bg-muted/40 focus-visible:bg-muted/40"
-            >
-                <Icon
-                    ref={iconRef}
-                    className="size-4 shrink-0 text-muted-foreground"
-                    style={{ marginTop }}
-                />
-                <div className="min-w-0 flex-1">
-                    <p ref={textRef} className="truncate font-medium text-sm leading-5">
-                        {title}
-                    </p>
-                    <p className="truncate text-muted-foreground text-xs">{meta}</p>
-                </div>
-                <ChevronRight className="size-4 shrink-0 self-center text-muted-foreground" />
-            </button>
-        </li>
-    )
-}
-
-function SectionView({
-    title,
-    description,
-    action,
-    onBack,
-    children
-}: {
-    title: string
-    description?: ReactNode
-    action?: ReactNode
-    onBack: () => void
-    children: ReactNode
-}) {
-    return (
-        <section className="space-y-3">
-            <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className="gap-2 text-muted-foreground hover:text-foreground"
-                onClick={onBack}
-            >
-                <ArrowLeft className="size-4" />
-                Models
-            </Button>
-            <SettingsSectionHeader title={title} description={description} action={action} />
-            {children}
-        </section>
     )
 }
 
@@ -873,7 +801,6 @@ export function ModelsSettingsContent({
     onSectionChange: (section: ModelSettingsSection | undefined) => void
 }) {
     const session = useSession()
-    const rootRef = useRef<HTMLDivElement>(null)
     const userSettings = useConvexQuery(
         api.settings.getUserSettings,
         session.user?.id ? {} : "skip"
@@ -940,14 +867,11 @@ export function ModelsSettingsContent({
         [favoriteModelIds, pickerChatModelsById]
     )
 
-    // Any section change, the browser's Back included, drops an open add or edit form, and a
-    // long section leaves the page scrolled past the shorter view that replaces it.
+    // Any section change, the browser's Back included, drops an open add or edit form.
     // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the section changes.
     useLayoutEffect(() => {
         setAddingProviderId(null)
         setEditingId(null)
-        const root = rootRef.current
-        if (root && root.getBoundingClientRect().top < 0) root.scrollIntoView({ block: "start" })
     }, [section])
 
     // The favorites list resolves against the catalogue, so it waits for both.
@@ -1123,6 +1047,7 @@ export function ModelsSettingsContent({
         <SectionView
             title="Favorites"
             description="Drag to set the order models appear in the model picker."
+            backLabel="Models"
             onBack={toOverview}
         >
             <ReorderableFavoritesList
@@ -1135,7 +1060,7 @@ export function ModelsSettingsContent({
     )
 
     const customSection = (
-        <SectionView title="Custom" action={customAction} onBack={toOverview}>
+        <SectionView title="Custom" action={customAction} backLabel="Models" onBack={toOverview}>
             {customModels.length === 0 && !isAdding && (
                 <p className="text-muted-foreground text-sm">
                     {hasOpenRouter
@@ -1306,7 +1231,12 @@ export function ModelsSettingsContent({
     )
 
     const builtInSection = (
-        <SectionView title="Built-in" description={builtInDescription} onBack={toOverview}>
+        <SectionView
+            title="Built-in"
+            description={builtInDescription}
+            backLabel="Models"
+            onBack={toOverview}
+        >
             {builtInModels.map((model) => (
                 <SharedModelRow
                     key={model.id}
@@ -1328,7 +1258,12 @@ export function ModelsSettingsContent({
     )
 
     const unavailableSection = (
-        <SectionView title="Unavailable" description={sharedUnavailableReason} onBack={toOverview}>
+        <SectionView
+            title="Unavailable"
+            description={sharedUnavailableReason}
+            backLabel="Models"
+            onBack={toOverview}
+        >
             {unavailableBuiltIns.map((model) => (
                 <SharedModelRow
                     key={model.id}
@@ -1347,27 +1282,16 @@ export function ModelsSettingsContent({
     )
 
     return (
-        // One section at a time, swapped in place like moderation's account steps.
-        <div ref={rootRef} className="scroll-mt-4">
-            <AnimatePresence mode="wait" initial={false}>
-                <motion.div
-                    key={view ?? "overview"}
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    exit={{ opacity: 0 }}
-                    transition={{ duration: 0.15 }}
-                >
-                    {view === "favorites"
-                        ? favoritesSection
-                        : view === "custom"
-                          ? customSection
-                          : view === "built-in"
-                            ? builtInSection
-                            : view === "unavailable"
-                              ? unavailableSection
-                              : overview}
-                </motion.div>
-            </AnimatePresence>
-        </div>
+        <SectionSwitcher view={view ?? "overview"}>
+            {view === "favorites"
+                ? favoritesSection
+                : view === "custom"
+                  ? customSection
+                  : view === "built-in"
+                    ? builtInSection
+                    : view === "unavailable"
+                      ? unavailableSection
+                      : overview}
+        </SectionSwitcher>
     )
 }

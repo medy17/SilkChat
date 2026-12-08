@@ -20,6 +20,7 @@ import {
     CreditCard,
     Fingerprint,
     Gavel,
+    Info,
     Laptop,
     PaintBucket,
     Paperclip,
@@ -104,6 +105,11 @@ const settingsNavItems = [
         title: "Billing",
         href: "/settings/billing",
         icon: CreditCard
+    },
+    {
+        title: "About",
+        href: "/settings/about",
+        icon: Info
     },
     {
         title: "Moderation",
@@ -232,7 +238,7 @@ function SettingsPage({ title, description }: SettingsLayoutProps) {
                 <div className="grid w-full grid-cols-1 gap-8 lg:grid-cols-4">
                     {/* Navigation */}
                     <div className="hidden w-full flex-shrink-0 lg:block lg:w-64 lg:pr-2">
-                        <nav className="w-full space-y-1">
+                        <nav className="w-full space-y-1 lg:max-h-[calc(100dvh-12rem)] lg:overflow-y-auto">
                             {navItems.map((item) => {
                                 const isActive = activeSettingsHref === item.href
                                 const Icon = item.icon
