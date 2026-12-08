@@ -17,6 +17,8 @@
 
 - Follow [SURFACES.md](./docs/SURFACES.md) when building or restyling any surface. It routes generated content to Spotlight and floating UI to Glass.
 
+- Follow [ARTWORK.md](./docs/ARTWORK.md) when adding a full-page state or a roomy empty state. It says where the panda mascot belongs and has the prompts. You can't draw him, so remind the user to generate the image and give them the filled-in prompt.
+
 - The license list on `/licenses` and in Settings is generated at build time from the packages we ship, so most new dependencies need nothing. Add an entry in [third-party-licenses-plugin.ts](./scripts/third-party-licenses-plugin.ts) when `node_modules` can't cover it:
   - Code, icons, or fonts copied into the repo: `COPIED_SOURCES`.
   - A package published without a license file or a usable license name: `PACKAGE_FIXES`.

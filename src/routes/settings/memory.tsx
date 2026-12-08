@@ -1,3 +1,4 @@
+import { EmptyStateArtwork } from "@/components/empty-state-artwork"
 import { SettingsLayout } from "@/components/settings/settings-layout"
 import { MemoryListSkeleton } from "@/components/settings/settings-skeletons"
 import {
@@ -35,7 +36,7 @@ import { filterCurrentMemories, removeMemory } from "@/lib/memory"
 import { cn } from "@/lib/utils"
 import { createFileRoute } from "@tanstack/react-router"
 import { useAction, useQuery } from "convex/react"
-import { BrainCircuit, Pencil, Plus, Trash2 } from "lucide-react"
+import { Pencil, Plus, Trash2 } from "lucide-react"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
 
@@ -220,10 +221,10 @@ function MemorySettingsPage() {
                 <MemoryListSkeleton />
             ) : memories.length === 0 ? (
                 <div
-                    className="flex flex-col items-center border border-border bg-muted/20 px-6 py-12 text-center"
+                    className="flex flex-col items-center border border-border bg-muted/20 px-6 py-8 text-center"
                     style={{ borderRadius: "var(--radius-lg)" }}
                 >
-                    <BrainCircuit className="size-8 text-muted-foreground" />
+                    <EmptyStateArtwork scene="no-memories" />
                     <p className="mt-4 font-medium">No memories yet</p>
                     <p className="mt-1 max-w-md text-muted-foreground text-sm">
                         Ask SilkChat to remember something, or add a memory here. Changes requested

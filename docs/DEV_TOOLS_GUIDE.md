@@ -67,7 +67,10 @@ button icon is `public/dev_logo.png` in dev mode and the app `LogoSymbol` in use
 
 - **Tools:** the User/Dev mode switch, the contextual-controls toggle, and the override
   switches (disable animations, raw markdown, theme audit) plus the on-the-fly context-limit
-  fields.
+  fields. At the bottom, **Crash page** and **Crash app** throw while rendering to show the
+  recovery page, optionally as an outdated build. A page crash needs a
+  `<DevCrashPoint scope="page" />` inside that route (chat and settings have one); other
+  pages crash the app instead.
 - **Cache:** scoped `localStorage` clears (see below) and, when the local image optimizer is
   enabled, a purge button for its image cache.
 - **Info:** a copyable diagnostics snapshot (route, user, model, plan, access, optimizer,

@@ -1,3 +1,4 @@
+import { EmptyStateArtwork } from "@/components/empty-state-artwork"
 import { GlassSettings } from "@/components/settings/glass-settings"
 import { InteractionSettings } from "@/components/settings/interaction-settings"
 import { SettingsLayout } from "@/components/settings/settings-layout"
@@ -31,7 +32,6 @@ import {
     ChevronDown,
     ChevronUp,
     ExternalLinkIcon,
-    Eye,
     MonitorIcon,
     MoonIcon,
     PlusIcon,
@@ -661,9 +661,11 @@ function AppearanceSettings() {
                             </div>
 
                             {filteredThemes.length === 0 && searchQuery && (
-                                <div className="flex flex-col items-center justify-center py-12 text-center">
-                                    <Eye className="mb-3 h-8 w-8 text-muted-foreground" />
-                                    <h4 className="font-medium text-foreground">No themes found</h4>
+                                <div className="flex flex-col items-center justify-center py-8 text-center">
+                                    <EmptyStateArtwork scene="no-matches" />
+                                    <h4 className="mt-4 font-medium text-foreground">
+                                        No themes found
+                                    </h4>
                                     <p className="mt-1 text-muted-foreground text-sm">
                                         Try adjusting your search query
                                     </p>

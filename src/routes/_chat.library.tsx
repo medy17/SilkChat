@@ -4,6 +4,7 @@ import { useGenerationStore } from "@/components/library/generation-store"
 import { getImageComparisonUrl } from "@/lib/image-comparison-search"
 import { ImageDetailsModal } from "@/components/library/image-details-modal"
 import { usePrivateViewingStore } from "@/components/library/private-viewing-store"
+import { EmptyStateArtwork } from "@/components/empty-state-artwork"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import {
     AlertDialog,
@@ -2559,9 +2560,17 @@ export function LibraryView({
                       resolvedImagePage.isDone &&
                       pageNumber === 1 &&
                       (!showPendingGenerations || displayedPendingGenerations.length === 0) ? (
-                        <div className="py-24 text-center">
-                            <ImageIcon className="mx-auto mb-4 h-16 w-16 text-muted-foreground" />
-                            <h3 className="mb-2 font-medium text-xl">
+                        <div className="py-12 text-center">
+                            <EmptyStateArtwork
+                                scene={
+                                    hasSearchQuery || hasActiveFilters
+                                        ? "no-matches"
+                                        : isArchivedView
+                                          ? "no-files"
+                                          : "no-images"
+                                }
+                            />
+                            <h3 className="mt-4 mb-2 font-medium text-xl">
                                 {isArchivedView
                                     ? hasSearchQuery && hasActiveFilters
                                         ? "No archived images match this search"

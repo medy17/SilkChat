@@ -4,6 +4,7 @@ import { useRouter } from "@tanstack/react-router"
 import { useQuery as useConvexQuery } from "convex-helpers/react/cache"
 import { useEffect, useMemo, useRef, useState } from "react"
 
+import { EmptyStateArtwork } from "@/components/empty-state-artwork"
 import {
     Command,
     CommandDialog,
@@ -190,7 +191,13 @@ export function CommandK({ open: controlledOpen, onOpenChange }: CommandKProps =
                 />
                 <CommandList aria-busy={isPending}>
                     {showSkeleton && <CommandKSkeleton />}
-                    {showEmpty && <CommandEmpty>No chats found.</CommandEmpty>}
+                    {showEmpty && (
+                        <CommandEmpty>
+                            {/* Sized to the skeleton's height, so the menu doesn't jump. */}
+                            <EmptyStateArtwork scene="no-matches" className="mb-3 w-36" />
+                            No chats found.
+                        </CommandEmpty>
+                    )}
                     {threads && threads.length > 0 && (
                         <CommandGroup
                             heading="Chats"

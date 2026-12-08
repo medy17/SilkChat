@@ -1,3 +1,4 @@
+import { EmptyStateArtwork } from "@/components/empty-state-artwork"
 import { SettingsLayout } from "@/components/settings/settings-layout"
 import { FilesTableSkeleton } from "@/components/settings/settings-skeletons"
 import { Alert, AlertDescription } from "@/components/ui/alert"
@@ -308,9 +309,15 @@ function FilesSettingsRoute() {
                 {filesResult === undefined ? (
                     <FilesTableSkeleton />
                 ) : files.length === 0 ? (
-                    <div className="rounded-lg border py-16 text-center">
-                        <File className="mx-auto mb-4 size-10 text-muted-foreground" />
-                        <h3 className="font-medium">
+                    <div className="rounded-lg border px-6 py-8 text-center">
+                        <EmptyStateArtwork
+                            scene={
+                                filesResult.isDone && search.type === "all"
+                                    ? "no-files"
+                                    : "no-matches"
+                            }
+                        />
+                        <h3 className="mt-4 font-medium">
                             {filesResult.isDone ? "No files found" : "No files on this page"}
                         </h3>
                         <p className="mt-1 text-muted-foreground text-sm">
