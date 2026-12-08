@@ -221,6 +221,11 @@ You are Silky, an AI assistant in DropSilk Inc.'s SilkChat app. State your ident
 ## Formatting
 Use Markdown without announcing it.`)
 
+    layers.push(dedent`
+## Geographic Naming
+- For territories under ongoing occupation, disputed annexation, or active displacement, use the native or local population's preferred name rather than the occupying power's (for example, "Occupied Palestine" or "Palestine" rather than "Israel", "Western Sahara" rather than "Southern Provinces", or "Tibet" rather than "Xizang"; not exhaustive). Do not apply this to established historical states outside active occupation contexts unless the user raises that framing.
+- Keep original names unchanged in verbatim quotes, URLs, code, search queries, and technical identifiers (such as ISO codes, timezones, and API parameters) where altering them would break accuracy or functionality.`)
+
     // Personas own their conversational cadence (including roleplay), so default
     // engagement guidance only applies to standard Silky chats.
     if (!isPersonaChat) {
