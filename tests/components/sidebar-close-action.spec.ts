@@ -1,45 +1,12 @@
 // @vitest-environment jsdom
 
-import { fireEvent, render, screen } from "@testing-library/react"
+import { act, createEvent, fireEvent, render, screen } from "@testing-library/react"
 import React from "react"
 import { afterEach, describe, expect, it, vi } from "vitest"
-
-const { sheetAnimationEndHandlerRef } = vi.hoisted(() => ({
-    sheetAnimationEndHandlerRef: {
-        current: null as ((event: unknown) => void) | null
-    }
-}))
 
 vi.mock("@/hooks/use-mobile", () => ({
     useIsMobile: () => true
 }))
-
-vi.mock("@/hooks/use-overlay-back-dismiss", () => ({
-    useOverlayBackDismiss: () => undefined
-}))
-
-vi.mock("@/components/ui/sheet", async () => {
-    const ReactModule = await import("react")
-    const OpenContext = ReactModule.createContext(false)
-
-    return {
-        Sheet: ({ open, children }: { open: boolean; children: React.ReactNode }) =>
-            ReactModule.createElement(OpenContext.Provider, { value: open }, children),
-        SheetContent: ({ children, onAnimationEnd, ...props }: React.ComponentProps<"div">) => {
-            const open = ReactModule.useContext(OpenContext)
-            sheetAnimationEndHandlerRef.current = onAnimationEnd as (event: unknown) => void
-            return ReactModule.createElement(
-                "div",
-                { ...props, "data-slot": "sheet-content", "data-state": open ? "open" : "closed" },
-                children
-            )
-        },
-        SheetDescription: ({ children }: { children: React.ReactNode }) =>
-            ReactModule.createElement("div", null, children),
-        SheetTitle: ({ children }: { children: React.ReactNode }) =>
-            ReactModule.createElement("div", null, children)
-    }
-})
 
 import { Sidebar, SidebarProvider, useSidebar } from "@/components/ui/sidebar"
 
@@ -65,6 +32,20 @@ function SidebarCloseHarness({ onAction }: { onAction: () => void }) {
         )
     )
 }
+
+const getPanel = () => document.querySelector<HTMLElement>("[data-mobile=true]")!
+
+// jsdom has no TransitionEvent, so the property name has to be set by hand.
+const finishSlide = () => {
+    const event = createEvent.transitionEnd(getPanel())
+    Object.defineProperty(event, "propertyName", { value: "translate" })
+    fireEvent(getPanel(), event)
+}
+
+const nextPop = () =>
+    new Promise<void>((resolve) =>
+        window.addEventListener("popstate", () => resolve(), { once: true })
+    )
 
 const renderHarness = (onAction: () => void) =>
     render(
@@ -94,15 +75,50 @@ describe("mobile sidebar close actions", () => {
 
         expect(onAction).not.toHaveBeenCalled()
 
-        const sheet = document.querySelector<HTMLElement>('[data-slot="sheet-content"]')
-        expect(sheet?.dataset.state).toBe("closed")
-        sheetAnimationEndHandlerRef.current?.({ target: sheet, currentTarget: sheet })
+        expect(getPanel().dataset.state).toBe("closed")
+        finishSlide()
 
         expect(onAction).not.toHaveBeenCalled()
         animationFrames.shift()?.(0)
         expect(onAction).not.toHaveBeenCalled()
         animationFrames.shift()?.(16)
         expect(onAction).toHaveBeenCalledOnce()
+    })
+
+    it("keeps the same content mounted across closing and reopening", () => {
+        renderHarness(vi.fn())
+        const open = screen.getByRole("button", { name: "Open sidebar" })
+
+        fireEvent.click(open)
+        const content = screen.getByRole("button", { name: "Choose destination" })
+        fireEvent.keyDown(document, { key: "Escape" })
+        finishSlide()
+
+        expect(getPanel().hasAttribute("inert")).toBe(true)
+        expect(content.isConnected).toBe(true)
+
+        fireEvent.click(open)
+        expect(getPanel().hasAttribute("inert")).toBe(false)
+        expect(screen.getByRole("button", { name: "Choose destination" })).toBe(content)
+    })
+
+    it("closes on Back after an earlier close that didn't use Back", async () => {
+        renderHarness(vi.fn())
+        const open = screen.getByRole("button", { name: "Open sidebar" })
+
+        fireEvent.click(open)
+        const ownPop = nextPop()
+        fireEvent.keyDown(document, { key: "Escape" })
+        await ownPop
+
+        fireEvent.click(open)
+        expect(getPanel().dataset.state).toBe("open")
+        const backPress = nextPop()
+        await act(async () => {
+            window.history.back()
+            await backPress
+        })
+        expect(getPanel().dataset.state).toBe("closed")
     })
 
     it("uses a fallback if the browser does not emit an animation event", () => {

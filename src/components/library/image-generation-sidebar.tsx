@@ -1602,7 +1602,7 @@ export function ImageGenerationSidebar({ disabled = false }: { disabled?: boolea
                     <div
                         ref={modelListRef}
                         className={cn(
-                            "scrollbar-hide h-full overflow-y-auto",
+                            "scrollbar-hide h-full overflow-y-auto overscroll-contain",
                             PAGE_TRANSITION_CLASS,
                             isDetailOpen ? "-translate-x-4 opacity-0" : "translate-x-0 opacity-100"
                         )}
@@ -2041,7 +2041,7 @@ export function ImageGenerationSidebar({ disabled = false }: { disabled?: boolea
                 >
                     <div
                         className={cn(
-                            "scrollbar-hide h-full overflow-y-auto",
+                            "scrollbar-hide h-full overflow-y-auto overscroll-contain",
                             PAGE_TRANSITION_CLASS,
                             isDetailOpen ? "translate-x-0 opacity-100" : "translate-x-4 opacity-0"
                         )}

@@ -196,7 +196,7 @@ function DevToolsGroup({
 
 type SelectionScope = "thread" | "folder" | null
 
-export function ThreadsSidebar() {
+export function ThreadsSidebar({ warmMobile }: { warmMobile: boolean }) {
     const [showGradient, setShowGradient] = useState(false)
     const [commandKOpen, setCommandKOpen] = useState(false)
     const [importOpen, setImportOpen] = useState(false)
@@ -967,7 +967,7 @@ export function ThreadsSidebar() {
 
     return (
         <>
-            <Sidebar variant="inset">
+            <Sidebar variant="inset" warmMobile={warmMobile}>
                 <ThreadsSidebarHeader
                     onNewChat={handleNewChatClick}
                     onImportClick={handleImportClick}
@@ -982,7 +982,7 @@ export function ThreadsSidebar() {
                     <SidebarContent
                         ref={scrollContainerRef}
                         className={cn(
-                            "scrollbar-hide absolute inset-0",
+                            "scrollbar-hide absolute inset-0 overscroll-contain",
                             isMobile
                                 ? "transition-none"
                                 : "transition-[opacity,transform] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]",

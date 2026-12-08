@@ -42,6 +42,11 @@ export const useOverlayBackDismiss = ({
         }
 
         const handlePopState = (event: PopStateEvent) => {
+            // Spent on the pop it was set for, even though closing already cleared the entry.
+            // Left set, it would swallow the next Back press and leave the overlay open.
+            const isOwnPop = suppressNextPopCloseRef.current
+            suppressNextPopCloseRef.current = false
+
             const entryId = entryIdRef.current
             if (!entryId) {
                 return
@@ -54,10 +59,7 @@ export const useOverlayBackDismiss = ({
             }
 
             entryIdRef.current = null
-            if (suppressNextPopCloseRef.current) {
-                suppressNextPopCloseRef.current = false
-                return
-            }
+            if (isOwnPop) return
 
             onCloseRef.current()
         }

@@ -781,11 +781,16 @@ function ChatLayout() {
     // Once the first screen is up, load the half of the app it didn't need, so later
     // screens (and their charts, 3D and markdown) are as warm as they were before the split.
     const [isLandingRendered, setIsLandingRendered] = useState(false)
+    const [isMobileSidebarWarm, setIsMobileSidebarWarm] = useState(false)
     const isFirstScreenSettled =
         (showLandingPage && isLandingRendered) || (isSignedIn && initialCoverPhase === "done")
     useEffect(() => {
         if (!isFirstScreenSettled) return
-        const warm = () => warmDeferredChunks(isSignedIn)
+        const warm = () => {
+            warmDeferredChunks(isSignedIn)
+            // A transition, so a tap or scroll during the mount isn't held up by it.
+            startTransition(() => setIsMobileSidebarWarm(true))
+        }
         if (typeof window.requestIdleCallback === "function") {
             const idleId = window.requestIdleCallback(warm, { timeout: 2000 })
             return () => window.cancelIdleCallback(idleId)
@@ -1034,7 +1039,7 @@ function ChatLayout() {
     return (
         <OnboardingProvider>
             <SidebarProvider>
-                <ThreadsSidebar />
+                <ThreadsSidebar warmMobile={isMobileSidebarWarm} />
                 <SidebarInset>
                     <div
                         className="relative flex min-h-svh flex-1 flex-col overflow-hidden"
