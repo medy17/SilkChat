@@ -17,6 +17,11 @@
 
 - Follow [SURFACES.md](./docs/SURFACES.md) when building or restyling any surface. It routes generated content to Spotlight and floating UI to Glass.
 
+- The `/licenses` page is generated at build time from the packages we ship, so most new dependencies need nothing. Add an entry in [third-party-licenses-plugin.ts](./scripts/third-party-licenses-plugin.ts) when `node_modules` can't cover it:
+  - Code, icons, or fonts copied into the repo: `COPIED_SOURCES`.
+  - A package published without a license file or a usable license name: `PACKAGE_FIXES`.
+  - A package only imported from CSS: `STYLESHEET_PACKAGES`.
+
 - Local development uses cloud Convex plus the local image optimizer. The user normally runs:
   ```
   bun run dev

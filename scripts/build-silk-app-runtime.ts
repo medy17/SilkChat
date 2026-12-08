@@ -45,6 +45,7 @@ const sharedReactPlugin: SilkChatBunBuildPlugin = {
     }
 }
 
+const tailwindFile = path.join(root, "node_modules/@tailwindcss/browser/dist/index.global.js")
 const frameCssFiles = [
     path.join(runtimeDir, "frame.css"),
     path.join(root, "node_modules/tw-animate-css/dist/tw-animate.css")
@@ -87,6 +88,7 @@ const buildChunks = async (): Promise<SilkChatBunBuildOutput> => {
         target: "browser",
         format: "iife",
         minify: true,
+        metafile: true,
         define,
         plugins: [sharedReactPlugin]
     })
@@ -97,11 +99,11 @@ const buildChunks = async (): Promise<SilkChatBunBuildOutput> => {
 const [runtime, chunks, tailwindJs] = await Promise.all([
     buildRuntime(),
     buildChunks(),
-    Bun.file(path.join(root, "node_modules/@tailwindcss/browser/dist/index.global.js")).text()
+    Bun.file(tailwindFile).text()
 ])
 
 const runtimeOutput = runtime.outputs[0]
-if (!runtimeOutput || !runtime.metafile) {
+if (!runtimeOutput || !runtime.metafile || !chunks.metafile) {
     throw new Error("Missing runtime bundle output or metafile")
 }
 
@@ -129,15 +131,27 @@ const version = dev ? "dev" : hash.digest("hex").slice(0, 12)
 
 await rm(outDir, { recursive: true, force: true })
 
+const isPackageFile = (file: string) => file.includes(`${path.sep}node_modules${path.sep}`)
+const resolveInputs = (metafile: { inputs: Record<string, unknown> }) =>
+    Object.keys(metafile.inputs).map((input) => path.resolve(root, input))
+
 // Source files the runtime is built from, so the dev server can rebuild when one changes.
-const inputs = Object.keys(runtime.metafile.inputs)
-    .map((input) => path.resolve(root, input))
-    .filter((input) => !input.includes(`${path.sep}node_modules${path.sep}`))
+const inputs = resolveInputs(runtime.metafile)
+    .filter((input) => !isPackageFile(input))
     .concat(frameCssFiles.slice(0, 1))
+
+// Package files in the output, for the license list (scripts/third-party-licenses-plugin.ts).
+const packageFiles = [
+    ...resolveInputs(runtime.metafile),
+    ...resolveInputs(chunks.metafile),
+    ...frameCssFiles,
+    tailwindFile
+].filter((file) => isPackageFile(file) && !file.startsWith(cacheDir))
 
 await Promise.all([
     ...[...files].map(([name, contents]) => Bun.write(path.join(outDir, version, name), contents)),
-    Bun.write(path.join(cacheDir, "inputs.json"), JSON.stringify(inputs))
+    Bun.write(path.join(cacheDir, "inputs.json"), JSON.stringify(inputs)),
+    Bun.write(path.join(cacheDir, "package-files.json"), JSON.stringify(packageFiles))
 ])
 
 const kb = (name: string): string =>

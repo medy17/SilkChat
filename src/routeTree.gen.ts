@@ -16,6 +16,7 @@ import { Route as AboutRouteImport } from './routes/about'
 import { Route as AuthorRouteImport } from './routes/author'
 import { Route as CompareRouteImport } from './routes/compare'
 import { Route as LegalRouteImport } from './routes/legal'
+import { Route as LicensesRouteImport } from './routes/licenses'
 import { Route as MeRouteImport } from './routes/me'
 import { Route as OgBackgroundsRouteImport } from './routes/og-backgrounds'
 import { Route as OgDemoRouteImport } from './routes/og-demo'
@@ -93,6 +94,11 @@ const LegalRoute = LegalRouteImport.update({
   path: '/legal',
   getParentRoute: () => rootRouteImport,
 } as any)
+const LicensesRoute = LicensesRouteImport.update({
+  id: '/licenses',
+  path: '/licenses',
+  getParentRoute: () => rootRouteImport,
+} as any).lazy(() => import('./routes/licenses.lazy').then((d) => d.Route))
 const MeRoute = MeRouteImport.update({
   id: '/me',
   path: '/me',
@@ -360,6 +366,7 @@ export interface FileRoutesByFullPath {
   '/author': typeof AuthorRoute
   '/compare': typeof CompareRoute
   '/legal': typeof LegalRoute
+  '/licenses': typeof LicensesRoute
   '/me': typeof MeRoute
   '/og-backgrounds': typeof OgBackgroundsRoute
   '/og-demo': typeof OgDemoRoute
@@ -414,6 +421,7 @@ export interface FileRoutesByTo {
   '/author': typeof AuthorRoute
   '/compare': typeof CompareRoute
   '/legal': typeof LegalRoute
+  '/licenses': typeof LicensesRoute
   '/me': typeof MeRoute
   '/og-backgrounds': typeof OgBackgroundsRoute
   '/og-demo': typeof OgDemoRoute
@@ -471,6 +479,7 @@ export interface FileRoutesById {
   '/author': typeof AuthorRoute
   '/compare': typeof CompareRoute
   '/legal': typeof LegalRoute
+  '/licenses': typeof LicensesRoute
   '/me': typeof MeRoute
   '/og-backgrounds': typeof OgBackgroundsRoute
   '/og-demo': typeof OgDemoRoute
@@ -529,6 +538,7 @@ export interface FileRouteTypes {
     | '/author'
     | '/compare'
     | '/legal'
+    | '/licenses'
     | '/me'
     | '/og-backgrounds'
     | '/og-demo'
@@ -583,6 +593,7 @@ export interface FileRouteTypes {
     | '/author'
     | '/compare'
     | '/legal'
+    | '/licenses'
     | '/me'
     | '/og-backgrounds'
     | '/og-demo'
@@ -639,6 +650,7 @@ export interface FileRouteTypes {
     | '/author'
     | '/compare'
     | '/legal'
+    | '/licenses'
     | '/me'
     | '/og-backgrounds'
     | '/og-demo'
@@ -696,6 +708,7 @@ export interface RootRouteChildren {
   AuthorRoute: typeof AuthorRoute
   CompareRoute: typeof CompareRoute
   LegalRoute: typeof LegalRoute
+  LicensesRoute: typeof LicensesRoute
   MeRoute: typeof MeRoute
   OgBackgroundsRoute: typeof OgBackgroundsRoute
   OgDemoRoute: typeof OgDemoRoute
@@ -753,6 +766,13 @@ declare module '@tanstack/react-router' {
       path: '/legal'
       fullPath: '/legal'
       preLoaderRoute: typeof LegalRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/licenses': {
+      id: '/licenses'
+      path: '/licenses'
+      fullPath: '/licenses'
+      preLoaderRoute: typeof LicensesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/me': {
@@ -1195,6 +1215,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthorRoute: AuthorRoute,
   CompareRoute: CompareRoute,
   LegalRoute: LegalRoute,
+  LicensesRoute: LicensesRoute,
   MeRoute: MeRoute,
   OgBackgroundsRoute: OgBackgroundsRoute,
   OgDemoRoute: OgDemoRoute,

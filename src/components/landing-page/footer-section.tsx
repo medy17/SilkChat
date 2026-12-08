@@ -29,6 +29,12 @@ export function FooterSection() {
                     >
                         Privacy
                     </Link>
+                    <Link
+                        to="/licenses"
+                        className="transition-colors hover:[color:var(--landing-fg)]"
+                    >
+                        Licenses
+                    </Link>
                     <a
                         href="https://github.com/medy17/silkchat"
                         target="_blank"

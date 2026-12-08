@@ -11,6 +11,7 @@ import {
     ArrowLeft,
     Loader2,
     LogOutIcon,
+    Scale,
     ScrollText,
     SettingsIcon,
     Shield,
@@ -142,6 +143,10 @@ export function UserButton() {
                     <DropdownMenuItem onClick={() => router.navigate({ to: "/terms-of-service" })}>
                         <ScrollText className="h-4 w-4" />
                         <span>Terms of Service</span>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => router.navigate({ to: "/licenses" })}>
+                        <Scale className="h-4 w-4" />
+                        <span>Open Source Licenses</span>
                     </DropdownMenuItem>
 
                     <DropdownMenuItem onClick={handleSignOut}>

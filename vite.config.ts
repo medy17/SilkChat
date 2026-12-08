@@ -15,10 +15,12 @@ import {
     LOCAL_IMAGE_OPTIMIZER_ROUTE_PREFIX
 } from "./src/lib/local-image-optimizer.ts"
 import { silkAppRuntime } from "./scripts/silk-app-runtime-plugin.ts"
+import { thirdPartyLicenses } from "./scripts/third-party-licenses-plugin.ts"
 import { withTransformCache } from "./scripts/vite-transform-cache.ts"
 
 const projectRoot = import.meta.dirname
 const sandpackSsrStub = path.resolve(projectRoot, "./src/lib/sandpack-react-ssr-stub.tsx")
+const sandpackNodeStub = "\0sandpack-node-stub"
 const anydocWasmDevRoute = "/vendor/anydoc/anydoc_wasm_bg.wasm"
 const anydocWasmPath = path.resolve(
     projectRoot,
@@ -208,6 +210,8 @@ export default defineConfig(({ command, mode }) => {
               })
             : reactCompilerPlugin
 
+    const licenses = thirdPartyLicenses()
+
     const watchIgnored = [
         ...readWatchIgnore(),
         path.resolve(projectRoot, ".env.local").replaceAll("\\", "/"),
@@ -237,6 +241,7 @@ export default defineConfig(({ command, mode }) => {
         },
         plugins: [
             silkAppRuntime(),
+            licenses.app,
             anydocWasmDevPlugin,
             localImageOptimizerPlugin,
             posthogSourceMapPlugin,
@@ -250,6 +255,23 @@ export default defineConfig(({ command, mode }) => {
                     }
                 }
             },
+            {
+                // Sandpack's Node client brings in Nodebox, whose license rules out commercial
+                // use. Previews only use the "react" template, which never loads that client.
+                name: "sandpack-node-stub",
+                enforce: "pre",
+                resolveId(id, importer) {
+                    if (
+                        id === "./clients/node/index.mjs" &&
+                        importer?.includes("sandpack-client")
+                    ) {
+                        return sandpackNodeStub
+                    }
+                },
+                load(id) {
+                    if (id === sandpackNodeStub) return "export const SandpackNode = undefined"
+                }
+            },
             tanstackStart({
                 spa: {
                     enabled: true
@@ -261,6 +283,9 @@ export default defineConfig(({ command, mode }) => {
             svgr({ include: "**/*.svg" }),
             nitro()
         ],
+        worker: {
+            plugins: () => [licenses.worker()]
+        },
         environments: {
             ssr: {
                 build: {
