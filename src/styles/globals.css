@@ -410,6 +410,37 @@ html {
     border-color: color-mix(in oklab, var(--foreground) 14%, transparent);
 }
 
+/* Windows draws Thai in Tahoma, whose bold barely differs. Leelawadee UI ships with Windows 10
+   and 11, so naming it downloads nothing; elsewhere the face is missing and skipped. */
+@font-face {
+    font-family: "Thai UI";
+    src: local("Leelawadee UI");
+    unicode-range: U+0E00-0E7F;
+    font-weight: 100 500;
+}
+
+@font-face {
+    font-family: "Thai UI";
+    src: local("Leelawadee UI Bold");
+    unicode-range: U+0E00-0E7F;
+    font-weight: 600 900;
+}
+
+.markdown-content:lang(th) {
+    font-family: "Thai UI", var(--font-sans);
+}
+
+/* Registered by script-fonts.ts when a reply in the language first appears. */
+/* Nastaliq sets each word on a diagonal, so lines need more room than other scripts. */
+.markdown-content:lang(ur) {
+    font-family: "Urdu Nastaliq", var(--font-sans);
+    line-height: 2.2;
+}
+
+.markdown-content:lang(dv) {
+    font-family: "Thaana", var(--font-sans);
+}
+
 .markdown-content [data-callout] {
     color: var(--foreground);
     border-color: var(--callout-color);

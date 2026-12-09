@@ -5,6 +5,8 @@ import "streamdown/styles.css"
 import { useDevRawMarkdown } from "@/lib/dev-overrides"
 import { normalizeMarkdownMathDelimiters } from "@/lib/markdown-math"
 import { collectLinkDefinitions } from "@/lib/markdown-scan"
+import { registerScriptFont } from "@/lib/script-fonts"
+import { detectTextLanguage } from "@/lib/text-language"
 import { parseRecipeBlock, splitRecipeContent, type RecipeContentSegment } from "@/lib/recipe"
 import { fenceCode, type SilkAppContentSegment, splitSilkAppContent } from "@/lib/silk-app/segments"
 import {
@@ -17,7 +19,7 @@ import {
     splitVideoContent,
     type VideoContentSegment
 } from "@/lib/video-references"
-import { memo } from "react"
+import { memo, useEffect } from "react"
 import { parseMarkdownIntoBlocks, Streamdown } from "streamdown"
 import { CodePreviewContext } from "./codeblock"
 import { RecipeCard } from "./recipe-card"
@@ -55,24 +57,30 @@ const parseBlocksWithLinkDefinitions = (markdown: string) => {
 // when a reply settles remounts the whole message (code re-highlights, Mermaid re-renders,
 // code block state resets). With isAnimating off, settling only re-renders an unfinished
 // last block. Memoized so settled roleplay beats skip re-parsing while a later beat streams.
-const MarkdownBody = memo(({ content, isAnimating }: { content: string; isAnimating: boolean }) => (
-    <Streamdown
-        animated={false}
-        className="markdown-content not-prose"
-        components={streamdownComponents}
-        controls={false}
-        isAnimating={isAnimating}
-        linkSafety={{ enabled: false }}
-        mode="streaming"
-        parseIncompleteMarkdown={isAnimating}
-        parseMarkdownIntoBlocksFn={parseBlocksWithLinkDefinitions}
-        plugins={streamdownPlugins}
-        rehypePlugins={streamdownRehypePlugins}
-        remarkPlugins={streamdownRemarkPlugins}
-    >
-        {normalizeMarkdownMathDelimiters(content, { streaming: isAnimating })}
-    </Streamdown>
-))
+const MarkdownBody = memo(
+    ({ content, isAnimating, lang }: { content: string; isAnimating: boolean; lang?: string }) => (
+        // Streamdown passes only data and aria attributes to its root. The wrapper is always there,
+        // so a reply isn't remounted when its language is detected partway through streaming.
+        <div lang={lang} className="contents">
+            <Streamdown
+                animated={false}
+                className="markdown-content not-prose"
+                components={streamdownComponents}
+                controls={false}
+                isAnimating={isAnimating}
+                linkSafety={{ enabled: false }}
+                mode="streaming"
+                parseIncompleteMarkdown={isAnimating}
+                parseMarkdownIntoBlocksFn={parseBlocksWithLinkDefinitions}
+                plugins={streamdownPlugins}
+                rehypePlugins={streamdownRehypePlugins}
+                remarkPlugins={streamdownRemarkPlugins}
+            >
+                {normalizeMarkdownMathDelimiters(content, { streaming: isAnimating })}
+            </Streamdown>
+        </div>
+    )
+)
 
 const SilkAppSource = memo(({ code, isStreaming }: SilkAppSourceProps) => (
     <CodePreviewContext value={false}>
@@ -91,6 +99,8 @@ export const MemoizedMarkdown = memo(
         roleplayAvatars?: Readonly<Record<string, string>>
     }) => {
         const rawMarkdown = useDevRawMarkdown()
+        const lang = detectTextLanguage(content)
+        useEffect(() => registerScriptFont(lang), [lang])
 
         if (rawMarkdown) {
             return (
@@ -170,7 +180,11 @@ export const MemoizedMarkdown = memo(
                                 streaming={segment.streaming}
                                 avatars={roleplayAvatars}
                                 renderMarkdown={(text, animating) => (
-                                    <MarkdownBody content={text} isAnimating={animating} />
+                                    <MarkdownBody
+                                        content={text}
+                                        isAnimating={animating}
+                                        lang={lang}
+                                    />
                                 )}
                             />
                         )
@@ -207,6 +221,7 @@ export const MemoizedMarkdown = memo(
                                 key={`markdown-${index}`}
                                 content={withLinkDefinitions(segment.content)}
                                 isAnimating={isAnimating}
+                                lang={lang}
                             />
                         )
                     }
@@ -219,6 +234,7 @@ export const MemoizedMarkdown = memo(
                             key={`recipe-fallback-${index}`}
                             content={withLinkDefinitions(segment.content)}
                             isAnimating={isAnimating}
+                            lang={lang}
                         />
                     )
                 })}

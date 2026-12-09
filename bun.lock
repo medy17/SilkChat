@@ -22,6 +22,8 @@
         "@daveyplate/better-auth-ui": "^3.4.0",
         "@fal-ai/client": "^1.11.0",
         "@firecrawl/anydoc-wasm": "0.2.4",
+        "@fontsource-variable/noto-nastaliq-urdu": "^5.3.1",
+        "@fontsource-variable/noto-sans-thaana": "^5.3.1",
         "@gsap/react": "^2.1.2",
         "@hookform/resolvers": "^7.0.7",
         "@hyzyla/pdfium": "3.0.0",
@@ -501,6 +503,10 @@
     "@floating-ui/react-dom": ["@floating-ui/react-dom@2.1.9", "", { "dependencies": { "@floating-ui/dom": "^1.8.0" }, "peerDependencies": { "react": ">=16.8.0", "react-dom": ">=16.8.0" } }, "sha512-JDjEFGCpImxDCA7JJKviA0M9+RtmJdj0m/NVU5IMgBK+AmZouAQQ7/+2GLH0GXXY0YMw9oXPB8hKdbPYg5QLYg=="],
 
     "@floating-ui/utils": ["@floating-ui/utils@0.2.12", "", {}, "sha512-HpCo8tmWzLVad5s2d19EhAz5zqrrQ6s69qd6moPMQvkOuSwDT1YgRfWSVuc4ennqrgv3OHppiOGMQ7oC13yIww=="],
+
+    "@fontsource-variable/noto-nastaliq-urdu": ["@fontsource-variable/noto-nastaliq-urdu@5.3.1", "", {}, "sha512-gvVyNlNfMAmpzUvkc4ha1/LdwpPvt0VooRuAsiNqOJUs204AUrajZosRvpQbnC2Hcqo7Hwa71y60VOU3h1v51w=="],
+
+    "@fontsource-variable/noto-sans-thaana": ["@fontsource-variable/noto-sans-thaana@5.3.1", "", {}, "sha512-pkp7BZpwBcnW/YHWtdynQBSuN5OSzNVfuTgIa3XNihHvlcwcVAhXF1hXYapKaV56F/sdaH6Ri6POHyjVE3zMog=="],
 
     "@gsap/react": ["@gsap/react@2.1.2", "", { "peerDependencies": { "gsap": "^3.12.5", "react": ">=17" } }, "sha512-JqliybO1837UcgH2hVOM4VO+38APk3ECNrsuSM4MuXp+rbf+/2IG2K1YJiqfTcXQHH7XlA0m3ykniFYstfq0Iw=="],
 

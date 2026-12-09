@@ -74,6 +74,13 @@ describe("MemoizedMarkdown", () => {
         expect(container.querySelector("a")?.getAttribute("href")).toBe("https://example.com/a")
     })
 
+    it("marks a reply with its language so the browser picks its fonts", () => {
+        expect(
+            renderMarkdown("これは注意が必要です。").querySelector("[lang]")?.getAttribute("lang")
+        ).toBe("ja")
+        expect(renderMarkdown("Plain English.").querySelector("[lang]") !== null).toBe(false)
+    })
+
     it("jumps to a footnote in the same reply instead of opening a tab", () => {
         const first = renderMarkdown("First[^1]\n\n[^1]: First note")
         const second = renderMarkdown("Second[^1]\n\n[^1]: Second note")
