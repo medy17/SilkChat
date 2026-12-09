@@ -4,13 +4,13 @@ import { defineConfig } from "vitest/config"
 const isCI = process.env.CI === "true" || process.env.GITHUB_ACTIONS === "true"
 const reporters = isCI
     ? ["default"]
-    : [path.resolve(__dirname, "./tests/reporters/pretty-reporter.ts")]
+    : [path.resolve(import.meta.dirname, "./tests/reporters/pretty-reporter.ts")]
 
 export default defineConfig({
     resolve: {
         alias: {
-            "@/convex": path.resolve(__dirname, "./convex"),
-            "@": path.resolve(__dirname, "./src"),
+            "@/convex": path.resolve(import.meta.dirname, "./convex"),
+            "@": path.resolve(import.meta.dirname, "./src"),
             // Matches vite.config.ts so math renders as it does in the app.
             "micromark-extension-math": "micromark-extension-llm-math"
         }
