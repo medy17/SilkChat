@@ -141,7 +141,8 @@ window sits directly in front of his eye on the left side of the image" worked.
 **Animating it.**
 
 - Check it at 128px, its real size, in both themes. Small changes such as closed eyes barely show there.
-  A changed outline does.
+  A changed outline does. On screens 620px tall or less, such as a phone with its keyboard up, he
+  shows only his head at 56px, so check the pose there too.
 - Change bodies one at a time: the new one covers the old, then the old one fades.
 - Look at frames from the middle of each movement, in both directions, not only the finished poses.
 

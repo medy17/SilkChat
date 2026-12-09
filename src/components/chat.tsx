@@ -20,6 +20,7 @@ import {
     useSelectedModelLifecycleMigration
 } from "@/hooks/use-model-lifecycle-migration"
 import { useGreetingName } from "@/hooks/use-greeting-name"
+import { useMediaQuery } from "@/hooks/use-media-query"
 import { useThreadComposerHydration } from "@/hooks/use-thread-composer-hydration"
 import { useThreadSync } from "@/hooks/use-thread-sync"
 import { hasPdfAttachmentInMessages } from "@/lib/attachment-support"
@@ -93,6 +94,8 @@ const ChatContent = ({ threadId: routeThreadId, folderId, isActiveRoute = true }
     const [filesAddedCount, setFilesAddedCount] = useState(0)
     const handleFilesAdded = useCallback(() => setFilesAddedCount((count) => count + 1), [])
     const [isComposerExpanded, setIsComposerExpanded] = useState(false)
+    // Short screens, such as a phone with its keyboard up, show only the panda's head.
+    const isShortViewport = useMediaQuery("(max-height: 620px)")
 
     useDynamicTitle({ threadId, enabled: isActiveRoute })
 
@@ -553,12 +556,14 @@ const ChatContent = ({ threadId: routeThreadId, folderId, isActiveRoute = true }
                 initial={false}
                 className={
                     isEmpty
-                        ? "scrollbar-hide absolute inset-x-0 top-0 z-[10] flex flex-col items-center gap-4 overflow-y-auto overscroll-contain px-4 pt-3 [justify-content:safe_center] sm:gap-6 [@media(min-height:820px)]:gap-8"
+                        ? "scrollbar-hide absolute inset-x-0 top-0 z-[10] flex flex-col items-center gap-4 overflow-y-auto overscroll-contain px-4 pt-3 before:min-h-[calc(var(--app-header-height)-0.75rem)] before:flex-1 after:flex-1 sm:gap-6 [@media(min-height:820px)]:gap-8"
                         : "pointer-events-none absolute inset-x-0 z-[10] flex flex-col items-center justify-center pb-6 md:-bottom-10"
                 }
                 // Both layouts reach past the column to the bottom of the screen. The empty one pads
                 // that stretch back out, so it centers in the column but is never cut off at its
-                // edge when a keyboard leaves little room.
+                // edge when a keyboard leaves little room. Its spacers split the free space to
+                // center it, but the top one never gets shorter than the floating header, so a
+                // hero too tall for the screen starts below the header's buttons, not under them.
                 style={{
                     bottom: "calc(-1 * var(--chat-composer-overlap))",
                     paddingBottom: isEmpty
@@ -588,12 +593,13 @@ const ChatContent = ({ threadId: routeThreadId, folderId, isActiveRoute = true }
                                     />
                                 ) : (
                                     <PandaMascot
+                                        variant={isShortViewport ? "face" : "full"}
                                         isCurious={isComposerActive}
                                         isHiding={isTemporaryDraft}
                                         isPhotographing={composerIntent === "image"}
                                         isListening={isRecordingVoice}
                                         cheerCount={filesAddedCount}
-                                        className="mb-3 size-24 sm:mb-5 sm:size-28 [@media(max-height:480px)]:hidden [@media(max-height:620px)]:mb-1 [@media(max-height:620px)]:size-14 [@media(min-height:820px)]:size-32"
+                                        className="mb-3 size-24 sm:mb-5 sm:size-28 [@media(max-height:620px)]:mb-1 [@media(max-height:620px)]:h-14 [@media(max-height:620px)]:w-20 [@media(min-height:820px)]:size-32"
                                     />
                                 )}
                                 <motion.div

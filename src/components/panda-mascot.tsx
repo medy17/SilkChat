@@ -10,6 +10,8 @@ import {
 } from "react"
 
 type PandaMascotProps = SVGProps<SVGSVGElement> & {
+    // Ears to chin, for when a phone keyboard leaves room for a small one. Render it at 10:7.
+    variant?: "full" | "face"
     isCurious?: boolean
     // Temporary chat: paws over the eyes. With isCurious he lowers one to peek.
     isHiding?: boolean
@@ -41,10 +43,10 @@ const PHOTO_NECK = layer("photo-neck", 810, 520, 480, 350)
 const PHOTO_FRONT = layer("photo-front", 240, 270, 1100, 800)
 const LISTENING_BODY = layer("listening-body", 340, 490, 1000, 580)
 const LISTENING_ARM = layer("listening-arm", 1110, 270, 310, 660)
-const LAYER_COUNT = 3
-const HIDING_LAYER_COUNT = 4
-const PHOTO_LAYER_COUNT = 2
-const LISTENING_LAYER_COUNT = 2
+const LAYERS = [BODY, HEAD, PAW]
+const HIDING_LAYERS = [HIDING_BODY, SMILE, HIDING_ARM_LEFT, HIDING_ARM_RIGHT]
+const PHOTO_LAYERS = [PHOTO_NECK, PHOTO_FRONT]
+const LISTENING_LAYERS = [LISTENING_BODY, LISTENING_ARM]
 
 // The gap between blinks and the length of each are random within these ranges. A shorter gap
 // looks like a twitch, a longer one like a stare, and an even rhythm looks mechanical.
@@ -81,6 +83,36 @@ const DIZZY_SPIRAL = Array.from({ length: 46 }, (_, i) => {
     const radius = (i / 45) * 42
     return `${i ? "L" : "M"} ${(Math.cos(angle) * radius).toFixed(1)} ${(Math.sin(angle) * radius).toFixed(1)}`
 }).join(" ")
+
+// The <image>s' own onLoad isn't used: React drops a load event that arrives before it commits
+// the element. Opening a new chat from a thread renders him inside a navigation, and his layers
+// loaded during it, so he stayed invisible. These loads can't be missed, and the <image>s draw
+// the same files from the cache.
+function useLayersLoaded(layers: { href: string }[]) {
+    const [isLoaded, setIsLoaded] = useState(false)
+
+    useEffect(() => {
+        let isCurrent = true
+        Promise.all(
+            layers.map(({ href }) => {
+                const image = new Image()
+                image.src = href
+                return image.decode()
+            })
+        ).then(
+            () => {
+                if (isCurrent) setIsLoaded(true)
+            },
+            // A layer that fails to load keeps him out of that pose, as a missing arm would show.
+            () => {}
+        )
+        return () => {
+            isCurrent = false
+        }
+    }, [layers])
+
+    return isLoaded
+}
 
 function useBlinking(
     layersRef: RefObject<SVGGElement | null>,
@@ -299,6 +331,7 @@ function PandaEye({
  */
 export function PandaMascot({
     className,
+    variant = "full",
     isCurious = false,
     isHiding = false,
     isPhotographing = false,
@@ -309,10 +342,10 @@ export function PandaMascot({
 }: PandaMascotProps) {
     const instanceId = useId().replaceAll(":", "")
     const layersRef = useRef<SVGGElement>(null)
-    const [loadedLayers, setLoadedLayers] = useState(0)
-    const [loadedHidingLayers, setLoadedHidingLayers] = useState(0)
-    const [loadedPhotoLayers, setLoadedPhotoLayers] = useState(0)
-    const [loadedListeningLayers, setLoadedListeningLayers] = useState(0)
+    const isLoaded = useLayersLoaded(LAYERS)
+    const isHidingLoaded = useLayersLoaded(HIDING_LAYERS)
+    const isPhotoLoaded = useLayersLoaded(PHOTO_LAYERS)
+    const isListeningLoaded = useLayersLoaded(LISTENING_LAYERS)
 
     const isEveryday = !isHiding && !isPhotographing && !isListening
     const isDozing = useDozing(isEveryday)
@@ -333,32 +366,27 @@ export function PandaMascot({
         }
     }, [isDozing])
 
-    const onLoad = () => setLoadedLayers((count) => count + 1)
-    const onHidingLoad = () => setLoadedHidingLayers((count) => count + 1)
-    const onPhotoLoad = () => setLoadedPhotoLayers((count) => count + 1)
-    const onListeningLoad = () => setLoadedListeningLayers((count) => count + 1)
-
     return (
         <svg
             xmlns="http://www.w3.org/2000/svg"
             // Cropped to his head and shoulders. With the whole body in frame his eyes are about
             // 5px wide here, and none of the poses read. Any tighter cuts through his raised arms.
-            viewBox="335 -10 1050 1050"
+            // The face crop is only as tall as his head, but as wide as his widest pose: the camera
+            // reaches x 340, and a dizzy wobble swings an ear out to about 1370 and up to y -10.
+            viewBox={variant === "face" ? "291 -20 1129 790" : "335 -10 1050 1050"}
             role="img"
             aria-label="SilkChat's panda"
             className={cn(
                 "panda-mascot",
+                variant === "face" && "panda-mascot-face",
                 isCurious && "panda-mascot-curious",
                 // Poses wait for their layers, so he never swaps bodies without his arms.
-                isHiding && loadedHidingLayers >= HIDING_LAYER_COUNT && "panda-mascot-hiding",
-                isListening &&
-                    !isHiding &&
-                    loadedListeningLayers >= LISTENING_LAYER_COUNT &&
-                    "panda-mascot-listening",
+                isHiding && isHidingLoaded && "panda-mascot-hiding",
+                isListening && !isHiding && isListeningLoaded && "panda-mascot-listening",
                 isPhotographing &&
                     !isHiding &&
                     !isListening &&
-                    loadedPhotoLayers >= PHOTO_LAYER_COUNT &&
+                    isPhotoLoaded &&
                     "panda-mascot-photo",
                 isDozing && "panda-mascot-dozing",
                 // Asleep in a window nobody is using, he needn't cost anything. Awake, he'd stare.
@@ -392,6 +420,11 @@ export function PandaMascot({
 
                 .panda-mascot-layers { opacity: 0; }
                 .panda-mascot-loaded { opacity: 1; }
+
+                /* The crop cuts through his neck, so only the bottom fades. */
+                .panda-mascot-face {
+                    mask-image: linear-gradient(#000 78%, transparent 98%);
+                }
 
                 .panda-mascot-breath { transform-origin: 780px 1400px; }
                 .panda-mascot-head { transform-origin: 870px 650px; }
@@ -621,43 +654,20 @@ export function PandaMascot({
 
             <g
                 ref={layersRef}
-                className={cn(
-                    "panda-mascot-layers",
-                    loadedLayers >= LAYER_COUNT && "panda-mascot-loaded"
-                )}
+                className={cn("panda-mascot-layers", isLoaded && "panda-mascot-loaded")}
             >
                 <g className="panda-mascot-lean">
                     <g className="panda-mascot-breath">
-                        <image className="panda-mascot-body" {...BODY} onLoad={onLoad} />
-                        <image
-                            className="panda-mascot-hiding-body"
-                            {...HIDING_BODY}
-                            onLoad={onHidingLoad}
-                        />
-                        <image
-                            className="panda-mascot-listening-body"
-                            {...LISTENING_BODY}
-                            onLoad={onListeningLoad}
-                        />
-                        <image
-                            className="panda-mascot-listening-arm"
-                            {...LISTENING_ARM}
-                            onLoad={onListeningLoad}
-                        />
-                        <image
-                            className="panda-mascot-photo-neck"
-                            {...PHOTO_NECK}
-                            onLoad={onPhotoLoad}
-                        />
+                        <image className="panda-mascot-body" {...BODY} />
+                        <image className="panda-mascot-hiding-body" {...HIDING_BODY} />
+                        <image className="panda-mascot-listening-body" {...LISTENING_BODY} />
+                        <image className="panda-mascot-listening-arm" {...LISTENING_ARM} />
+                        <image className="panda-mascot-photo-neck" {...PHOTO_NECK} />
                     </g>
                     <g className="panda-mascot-head-breath">
                         <g className="panda-mascot-head">
-                            <image {...HEAD} onLoad={onLoad} />
-                            <image
-                                className="panda-mascot-smile"
-                                {...SMILE}
-                                onLoad={onHidingLoad}
-                            />
+                            <image {...HEAD} />
+                            <image className="panda-mascot-smile" {...SMILE} />
                             <PandaEye
                                 side="left"
                                 cx={714}
@@ -670,25 +680,16 @@ export function PandaMascot({
                                 cy={390}
                                 clipId={`right-eye-${instanceId}`}
                             />
-                            <image
-                                className="panda-mascot-arm"
-                                {...HIDING_ARM_LEFT}
-                                onLoad={onHidingLoad}
-                            />
+                            <image className="panda-mascot-arm" {...HIDING_ARM_LEFT} />
                             <image
                                 className="panda-mascot-arm panda-mascot-arm-right"
                                 {...HIDING_ARM_RIGHT}
-                                onLoad={onHidingLoad}
                             />
                         </g>
                     </g>
                     <g className="panda-mascot-breath">
-                        <image className="panda-mascot-paw" {...PAW} onLoad={onLoad} />
-                        <image
-                            className="panda-mascot-photo-front"
-                            {...PHOTO_FRONT}
-                            onLoad={onPhotoLoad}
-                        />
+                        <image className="panda-mascot-paw" {...PAW} />
+                        <image className="panda-mascot-photo-front" {...PHOTO_FRONT} />
                     </g>
                 </g>
             </g>

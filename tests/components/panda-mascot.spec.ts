@@ -7,6 +7,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const wait = (ms: number) => act(() => vi.advanceTimersByTime(ms))
 
+// Each layer loads through its own Image, finishing when the test says so.
+let pendingDecodes: (() => void)[] = []
+
 const renderPanda = (props: ComponentProps<typeof PandaMascot> = {}) => {
     const { container, rerender } = render(createElement(PandaMascot, props))
     const svg = container.querySelector("svg") as SVGSVGElement
@@ -15,9 +18,11 @@ const renderPanda = (props: ComponentProps<typeof PandaMascot> = {}) => {
         update: (next: ComponentProps<typeof PandaMascot>) =>
             rerender(createElement(PandaMascot, next)),
         isIn: (state: string) => svg.classList.contains(`panda-mascot-${state}`),
-        loadLayers: () => {
-            for (const image of svg.querySelectorAll("image")) fireEvent.load(image)
-        }
+        isLoaded: () => svg.querySelector(".panda-mascot-loaded") !== null,
+        loadLayers: () =>
+            act(async () => {
+                for (const finish of pendingDecodes.splice(0)) finish()
+            })
     }
 }
 
@@ -27,6 +32,14 @@ describe("PandaMascot", () => {
     beforeEach(() => {
         vi.useFakeTimers()
         vi.stubGlobal("matchMedia", () => ({ matches: false }))
+        pendingDecodes = []
+        vi.stubGlobal(
+            "Image",
+            class {
+                src = ""
+                decode = () => new Promise<void>((resolve) => pendingDecodes.push(resolve))
+            }
+        )
         blinkTimes = []
         // jsdom has no Web Animations.
         Object.assign(Element.prototype, {
@@ -108,13 +121,15 @@ describe("PandaMascot", () => {
         expect(panda.isIn("dizzy")).toBe(false)
     })
 
-    it("changes pose only once its layers have loaded, and takes one pose at a time", () => {
+    it("appears and changes pose only once its layers have loaded, one pose at a time", async () => {
         const poses = ["photo", "listening", "hiding"]
         const shown = () => poses.filter((pose) => panda.isIn(pose))
         const panda = renderPanda({ isPhotographing: true })
         expect(shown()).toEqual([])
+        expect(panda.isLoaded()).toBe(false)
 
-        panda.loadLayers()
+        await panda.loadLayers()
+        expect(panda.isLoaded()).toBe(true)
         expect(shown()).toEqual(["photo"])
 
         panda.update({ isPhotographing: true, isListening: true })

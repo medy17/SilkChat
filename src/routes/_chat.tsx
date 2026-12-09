@@ -406,14 +406,14 @@ function NewChatSkeletonBody() {
     return (
         <div
             aria-hidden="true"
-            className="@container relative flex h-[calc(100dvh-var(--app-header-height))] flex-col items-center gap-4 overflow-y-auto px-4 py-3 [justify-content:safe_center] sm:gap-6 [@media(min-height:820px)]:gap-8"
+            className="@container relative flex h-[calc(100dvh-var(--app-header-height))] flex-col items-center gap-4 overflow-y-auto px-4 py-3 before:min-h-[calc(var(--app-header-height)-0.75rem)] before:flex-1 after:flex-1 sm:gap-6 [@media(min-height:820px)]:gap-8"
         >
             <div className="flex flex-col items-center">
                 <div className="relative mb-3 size-24 sm:mb-5 sm:size-28 [@media(max-height:620px)]:hidden [@media(min-height:820px)]:size-32">
                     <ChatSkeletonBlock className="absolute inset-0 rounded-[var(--radius-xl)]" />
                     <LogoSymbol className="absolute inset-1/4 size-1/2 text-muted-foreground/25" />
                 </div>
-                <div className="relative mb-1 hidden size-14 [@media(max-height:480px)]:hidden [@media(max-height:620px)]:block">
+                <div className="relative mb-1 hidden h-14 w-20 [@media(max-height:620px)]:block">
                     <ChatSkeletonBlock className="absolute inset-0 rounded-[var(--radius-xl)]" />
                 </div>
 
