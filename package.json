@@ -52,7 +52,7 @@
         "@codemirror/view": "^6.43.15",
         "@codesandbox/sandpack-react": "^2.20.0",
         "@convex-dev/aggregate": "^0.3.4",
-        "@convex-dev/better-auth": "0.12.7",
+        "@convex-dev/better-auth": "0.13.1",
         "@convex-dev/migrations": "^0.3.8",
         "@convex-dev/r2": "0.10.4",
         "@convex-dev/react-query": "0.1.0",
@@ -120,7 +120,7 @@
         "ai": "^7.0.176",
         "ai-sdk-ollama": "4.6.3",
         "babel-plugin-react-compiler": "^1.0.0",
-        "better-auth": "1.6.34",
+        "better-auth": "1.7.30",
         "class-variance-authority": "^0.7.1",
         "clsx": "^2.1.1",
         "cmdk": "^1.1.1",
@@ -212,18 +212,21 @@
         "wrangler": "^4.164.0"
     },
     "overrides": {
-        "@better-auth/api-key": "1.6.34",
-        "@better-auth/core": "1.6.34",
-        "@better-auth/passkey": "1.6.34",
+        "@better-auth/api-key": "1.7.30",
+        "@better-auth/core": "1.7.30",
+        "@better-auth/passkey": "1.7.30",
         "@hono/node-server": "^1.19.13",
-        "dompurify": "^3.4.9",
+        "cross-spawn": "^7.1.2",
+        "dompurify": "^3.5.1",
         "fast-uri": "^3.1.2",
         "hono": "^4.12.18",
         "ip-address": "^10.1.1",
         "mdast-util-to-hast": "^13.2.1",
+        "minimatch": "^11.0.12",
         "qs": "^6.15.2",
         "uuid": "^11.1.1",
-        "ws": "^8.20.1"
+        "ws": "^8.20.1",
+        "zod": "^4.6.7"
     },
     "packageManager": "bun@1.4.5",
     "lint-staged": {
@@ -239,7 +242,7 @@
     ],
     "patchedDependencies": {
         "@ai-sdk/openai@4.0.121": "patches/@ai-sdk%2Fopenai@4.0.121.patch",
-        "@convex-dev/better-auth@0.12.7": "patches/@convex-dev%2Fbetter-auth@0.12.7.patch",
+        "@convex-dev/better-auth@0.13.1": "patches/@convex-dev%2Fbetter-auth@0.13.1.patch",
         "@convex-dev/r2@0.10.4": "patches/@convex-dev%2Fr2@0.10.4.patch",
         "@openrouter/ai-sdk-provider@3.1.0": "patches/@openrouter%2Fai-sdk-provider@3.1.0.patch",
         "ai-sdk-ollama@4.6.3": "patches/ai-sdk-ollama@4.6.3.patch",

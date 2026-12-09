@@ -168,11 +168,14 @@ describe("moderation enforcement", () => {
         // A Gmail alias is the same identity, as for account deletion.
         const signUpWithAlias = () =>
             t.run(async (ctx) =>
-                (await createAuth(ctx).$context).internalAdapter.createUser({
-                    email: "janedoe+again@gmail.com",
-                    name: "Ban evader",
-                    emailVerified: true
-                })
+                (await createAuth(ctx).$context).internalAdapter.createUser(
+                    {
+                        email: "janedoe+again@gmail.com",
+                        name: "Ban evader",
+                        emailVerified: true
+                    },
+                    { method: "oauth", oauth: { providerId: "google" } }
+                )
             )
         const signUpRefusal = await signUpWithAlias().catch((error: Error) => error)
         expect(signUpRefusal).toMatchObject({ body: { code: "BANNED_USER" } })
