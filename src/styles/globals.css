@@ -355,14 +355,6 @@ html {
     border-color: var(--border);
 }
 
-.markdown-content
-    > :is([data-streamdown="ordered-list"], [data-streamdown="unordered-list"]):has(
-        > [data-streamdown="list-item"]:only-child
-    )
-    + p {
-    padding-inline-start: calc(var(--spacing) * 6.5);
-}
-
 /* View Transition Fade Effect */
 ::view-transition-old(root),
 ::view-transition-new(root) {
