@@ -299,6 +299,18 @@ html {
     padding-inline-start: calc(var(--spacing) * 1.5);
 }
 
+/* Streamdown makes these inline for its inside markers, which runs an item's paragraphs together. */
+.markdown-content [data-streamdown="list-item"] > p {
+    display: block;
+}
+
+.markdown-content
+    :is([data-streamdown="list-item"], [data-streamdown="blockquote"])
+    > :is(p, [data-streamdown="ordered-list"], [data-streamdown="unordered-list"])
+    + p {
+    margin-block-start: calc(var(--spacing) * 4);
+}
+
 .markdown-content [data-streamdown="list-item"]::marker {
     color: var(--muted-foreground);
 }
@@ -353,6 +365,7 @@ html {
 .markdown-content [data-streamdown="blockquote"] {
     color: var(--muted-foreground);
     border-color: var(--border);
+    font-style: normal;
 }
 
 /* View Transition Fade Effect */

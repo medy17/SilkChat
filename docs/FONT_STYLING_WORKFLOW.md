@@ -75,6 +75,10 @@ myFont: {
 }
 ```
 
+If the font is variable and its `ital` axis doesn't run from 0 to 1, Chromium renders its italics
+upright. Set `italicVariationSettings`, for example `'"ital" 100'`, to generate a separate italic
+face. Safari skips that face and slants the text itself.
+
 Once added there:
 
 - `@font-face` is generated automatically

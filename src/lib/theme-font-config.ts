@@ -23,6 +23,8 @@ type LocalThemeFontDefinition = {
     display: string
     weight: string
     style: string
+    /** Axis settings for a separate italic face, for fonts the browser can't slant itself. */
+    italicVariationSettings?: string
 }
 
 type ThemeOverrideTokens = Record<string, string>
@@ -42,7 +44,10 @@ export const LOCAL_THEME_FONTS = {
         ],
         display: "swap",
         weight: "200 800",
-        style: "normal"
+        style: "normal",
+        // This font's ital axis runs 0-125, not 0-1. Chromium sets it to 1 for italics and skips
+        // its synthetic slant, which leaves the text upright.
+        italicVariationSettings: '"ital" 100'
     }
 } as const satisfies Record<string, LocalThemeFontDefinition>
 
@@ -287,21 +292,35 @@ export function applyBuiltInThemeOverrides<T extends ThemePresetLike>(url: strin
 }
 
 export function getLocalThemeFontFaceCss() {
-    return Object.values(LOCAL_THEME_FONTS)
-        .map((font) => {
+    return Object.values<LocalThemeFontDefinition>(LOCAL_THEME_FONTS)
+        .flatMap((font) => {
             const src = font.sources
                 .map((source) => `url("${source.path}") format("${source.format}")`)
                 .join(", ")
 
+            const buildFace = (style: string, variationSettings?: string) =>
+                [
+                    "@font-face {",
+                    `    font-family: "${font.family}";`,
+                    `    src: ${src};`,
+                    `    font-style: ${style};`,
+                    `    font-weight: ${font.weight};`,
+                    `    font-display: ${font.display};`,
+                    ...(variationSettings
+                        ? [`    font-variation-settings: ${variationSettings};`]
+                        : []),
+                    "}"
+                ].join("\n")
+
+            if (!font.italicVariationSettings) return [buildFace(font.style)]
+
+            // Safari ignores font-variation-settings in @font-face, so this face would be upright
+            // there and replace the slant Safari adds itself. Only WebKit has -webkit-nbsp-mode.
+            const italicFace = buildFace("italic", font.italicVariationSettings)
             return [
-                "@font-face {",
-                `    font-family: "${font.family}";`,
-                `    src: ${src};`,
-                `    font-style: ${font.style};`,
-                `    font-weight: ${font.weight};`,
-                `    font-display: ${font.display};`,
-                "}"
-            ].join("\n")
+                buildFace(font.style),
+                `@supports not (-webkit-nbsp-mode: space) {\n${italicFace}\n}`
+            ]
         })
         .join("\n\n")
 }
