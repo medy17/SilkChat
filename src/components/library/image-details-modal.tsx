@@ -1090,28 +1090,34 @@ export const ImageDetailsModal = memo(function ImageDetailsModal({
                 >
                     {showDesktopNavButtons && (
                         <>
-                            <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon"
-                                className="glass-raised absolute top-1/2 -left-[4.5rem] z-20 h-11 w-11 -translate-y-1/2 rounded-[var(--radius-lg)] border text-foreground hover:bg-accent/80 disabled:pointer-events-none disabled:opacity-35"
-                                onClick={onPrevious}
-                                disabled={!canNavigatePrevious}
-                            >
-                                <span className="sr-only">Previous image</span>
-                                <ChevronLeft className="h-5 w-5" />
-                            </Button>
-                            <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon"
-                                className="glass-raised absolute top-1/2 -right-[4.5rem] z-20 h-11 w-11 -translate-y-1/2 rounded-[var(--radius-lg)] border text-foreground hover:bg-accent/80 disabled:pointer-events-none disabled:opacity-35"
-                                onClick={onNext}
-                                disabled={!canNavigateNext}
-                            >
-                                <span className="sr-only">Next image</span>
-                                <ChevronRight className="h-5 w-5" />
-                            </Button>
+                            {/* A disabled button lets clicks through to the overlay, which
+                                would close the viewer, so the wrapper catches them. */}
+                            <div className="absolute top-1/2 -left-[4.5rem] z-20 -translate-y-1/2">
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon"
+                                    className="glass-raised h-11 w-11 rounded-[var(--radius-lg)] border text-foreground hover:bg-accent/80 disabled:opacity-35"
+                                    onClick={onPrevious}
+                                    disabled={!canNavigatePrevious}
+                                >
+                                    <span className="sr-only">Previous image</span>
+                                    <ChevronLeft className="h-5 w-5" />
+                                </Button>
+                            </div>
+                            <div className="absolute top-1/2 -right-[4.5rem] z-20 -translate-y-1/2">
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon"
+                                    className="glass-raised h-11 w-11 rounded-[var(--radius-lg)] border text-foreground hover:bg-accent/80 disabled:opacity-35"
+                                    onClick={onNext}
+                                    disabled={!canNavigateNext}
+                                >
+                                    <span className="sr-only">Next image</span>
+                                    <ChevronRight className="h-5 w-5" />
+                                </Button>
+                            </div>
                         </>
                     )}
                     <Button
