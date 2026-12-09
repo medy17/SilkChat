@@ -69,26 +69,29 @@ export function Header() {
                         )}
                     >
                         <div className="h-8 w-8" aria-hidden="true" />
-                        <Tooltip>
-                            <TooltipTrigger asChild>
-                                <span className="inline-flex" aria-hidden={!isSidebarCollapsed}>
-                                    <Button
-                                        type="button"
-                                        variant="ghost"
-                                        size="icon"
-                                        className="h-8 w-8 text-muted-foreground transition-colors hover:text-foreground"
-                                        onClick={handleNewChat}
-                                        disabled={isNewChat || !isSidebarCollapsed}
-                                        aria-label="New chat"
-                                    >
-                                        <Plus className="h-4 w-4" />
-                                    </Button>
-                                </span>
-                            </TooltipTrigger>
-                            <TooltipContent side="bottom" sideOffset={4}>
-                                New chat
-                            </TooltipContent>
-                        </Tooltip>
+                        {/* The mobile library has no chats, so its cluster holds only the sidebar toggle. */}
+                        {!(isLibraryRoute && isMobile) && (
+                            <Tooltip>
+                                <TooltipTrigger asChild>
+                                    <span className="inline-flex" aria-hidden={!isSidebarCollapsed}>
+                                        <Button
+                                            type="button"
+                                            variant="ghost"
+                                            size="icon"
+                                            className="h-8 w-8 text-muted-foreground transition-colors hover:text-foreground"
+                                            onClick={handleNewChat}
+                                            disabled={isNewChat || !isSidebarCollapsed}
+                                            aria-label="New chat"
+                                        >
+                                            <Plus className="h-4 w-4" />
+                                        </Button>
+                                    </span>
+                                </TooltipTrigger>
+                                <TooltipContent side="bottom" sideOffset={4}>
+                                    New chat
+                                </TooltipContent>
+                            </Tooltip>
+                        )}
                     </div>
                     <SidebarTrigger
                         className={cn(
