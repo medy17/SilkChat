@@ -290,13 +290,48 @@ html {
     text-decoration-color: currentColor;
 }
 
+/* Replies clip their overflow, so the gutter has to hold the widest number. It fits two digits;
+   longer lists set --list-digits. */
 .markdown-content :is([data-streamdown="ordered-list"], [data-streamdown="unordered-list"]) {
-    padding-inline-start: calc(var(--spacing) * 6.5);
+    --list-digits: 1;
+    padding-inline-start: max(
+        calc(var(--spacing) * 7),
+        calc(var(--list-digits) * 1ch + var(--spacing) * 2)
+    );
     list-style-position: outside;
 }
 
 .markdown-content [data-streamdown="list-item"] {
-    padding-inline-start: calc(var(--spacing) * 1.5);
+    position: relative;
+    padding-inline-start: var(--spacing);
+}
+
+/* The checkbox takes the bullet's place, so wrapped lines align with the text. */
+.markdown-content .task-list-item {
+    list-style: none;
+}
+
+.markdown-content .task-list-item > input,
+.markdown-content .task-list-item > p > input {
+    position: absolute;
+    inset-inline-start: calc(var(--spacing) * -4.5);
+    inline-size: calc(var(--spacing) * 3.5);
+    block-size: calc(var(--spacing) * 3.5);
+    margin-block: calc((1lh - var(--spacing) * 3.5) / 2);
+}
+
+.markdown-content [data-message-code-block] {
+    margin-block: calc(var(--spacing) * 4);
+}
+
+.markdown-content > [data-message-code-block]:first-child,
+.markdown-content [data-streamdown="blockquote"] > [data-message-code-block]:first-child {
+    margin-block-start: 0;
+}
+
+.markdown-content > [data-message-code-block]:last-child,
+.markdown-content [data-streamdown="blockquote"] > [data-message-code-block]:last-child {
+    margin-block-end: 0;
 }
 
 /* Streamdown makes these inline for its inside markers, which runs an item's paragraphs together. */

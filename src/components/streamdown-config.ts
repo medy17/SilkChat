@@ -12,6 +12,28 @@ export const streamdownPlugins: PluginConfig = {
     math
 }
 
+const OrderedList = ({
+    className,
+    node,
+    start,
+    style,
+    ...props
+}: React.JSX.IntrinsicElements["ol"] & ExtraProps) => {
+    const itemCount =
+        node?.children.filter((child) => child.type === "element" && child.tagName === "li")
+            .length ?? 0
+    const lastNumber = Number(start ?? 1) + Math.max(itemCount - 1, 0)
+
+    return createElement("ol", {
+        className: cn("list-decimal whitespace-normal", className),
+        "data-streamdown": "ordered-list",
+        start,
+        // Widens the gutter in globals.css so long numbers aren't cut off.
+        style: { ...style, "--list-digits": String(lastNumber).length } as React.CSSProperties,
+        ...props
+    })
+}
+
 const TableHead = ({
     className,
     node: _node,
@@ -72,6 +94,7 @@ const TableCell = ({
 export const streamdownComponents: Components = {
     code: Codeblock as Components["code"],
     inlineCode: Codeblock as Components["inlineCode"],
+    ol: OrderedList,
     table: MarkdownTable,
     thead: TableHead,
     tbody: TableBody,

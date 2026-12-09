@@ -38,6 +38,10 @@
     font-size: 0.9375rem;
     font-style: italic;
 }
+/* Thoughts are already italic, so emphasis inside them goes upright. */
+.roleplay-scene .rp-thought .markdown-content em {
+    font-style: normal;
+}
 .roleplay-scene .rp-dialogue {
     width: fit-content;
     max-width: 100%;
