@@ -180,6 +180,9 @@ export const MultimodalInput = forwardRef<
         // False while the thread is still loading behind the route skeleton.
         isThreadHydrated?: boolean
         onInputActivityChange?: (isActive: boolean) => void
+        onIntentChange?: (intent: ComposerIntentId | null) => void
+        onFilesAdded?: () => void
+        onRecordingChange?: (isRecording: boolean) => void
         onExpandedChange?: (isExpanded: boolean) => void
         // Defaults to centered for an empty chat and docked otherwise.
         expandAnchor?: ComposerExpandAnchor
@@ -197,6 +200,9 @@ export const MultimodalInput = forwardRef<
         messages = [],
         isThreadHydrated = true,
         onInputActivityChange,
+        onIntentChange,
+        onFilesAdded,
+        onRecordingChange,
         onExpandedChange,
         expandAnchor
     },
@@ -369,8 +375,11 @@ export const MultimodalInput = forwardRef<
     }, [isActive])
     const uploadPolicy = queue.policy
     const handleFileUpload = useCallback(
-        (files: File[]) => queue.add(files.map((file) => ({ file }))),
-        [queue.add]
+        (files: File[]) => {
+            if (activeRef.current && files.length > 0) onFilesAdded?.()
+            return queue.add(files.map((file) => ({ file })))
+        },
+        [onFilesAdded, queue.add]
     )
     const activateDropTarget = useComposerDropTarget(
         draftKey,
@@ -718,6 +727,16 @@ export const MultimodalInput = forwardRef<
         },
         [onInputActivityChange]
     )
+
+    useEffect(() => {
+        onIntentChange?.(activeIntent)
+        return () => onIntentChange?.(null)
+    }, [activeIntent, onIntentChange])
+
+    useEffect(() => {
+        onRecordingChange?.(voiceState.isRecording)
+        return () => onRecordingChange?.(false)
+    }, [onRecordingChange, voiceState.isRecording])
 
     const handleVoiceButtonClick = () => {
         if (voiceState.isRecording) {

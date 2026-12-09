@@ -1,8 +1,8 @@
 # Artwork
 
-SilkChat's mascot is a panda, the intern mentioned on the sign-in page. He appears where the app
-has nothing else to show: signing in, a missing page, a crash, an update, and the larger empty
-states. All of it lives in `public/artwork`.
+SilkChat's mascot is a panda, the intern mentioned on the sign-in page. He sits above the composer in
+a new chat, and appears where the app has nothing else to show: signing in, a missing page, a crash,
+an update, and the larger empty states. All of it lives in `public/artwork`.
 
 Agents can't draw him. When new work adds a page or empty state that qualifies below, finish the
 code with an icon or an existing scene, then tell the user which artwork would fit and give them
@@ -13,6 +13,7 @@ the filled-in prompt and the reference image to attach. They generate it; you ch
 - **Full-page states** use a scene: a whole painting beside the message, in day and night versions.
 - **Empty states with room for a picture** use a spot: the panda alone on a transparent background,
   above the existing text.
+- **A new chat** has the puppet: the panda in layers, animated. It is the only place he moves.
 - **One-line messages** get nothing. That covers the sidebar, menus, pickers, cards that only hold a
   line of text, and operator pages such as moderation. The chat search palette does get a small spot,
   because its results list already has the height for one.
@@ -32,6 +33,7 @@ filter uses `no-matches`.
 | `no-matches.webp` | Looking through binoculars | Library, Files, theme, and chat searches |
 | `no-files.webp` | Peering into an empty cardboard box | Files, and the Library archive |
 | `no-memories.webp` | Thinking, with a pencil and a blank notebook | Memory |
+| `mascot/*.webp` | Head and shoulders, cut into layers | `PandaMascot` in a new chat |
 
 Scenes render through `StatusPage` (`src/components/status-page.tsx`) and spots through
 `EmptyStateArtwork` (`src/components/empty-state-artwork.tsx`).
@@ -99,6 +101,49 @@ The scenes used so far:
   puzzled
 - **`no-memories`:** he sits with a blank open notebook on his lap, tapping a pencil against his chin
   and looking up, deep in thought
+
+## The puppet
+
+`src/components/panda-mascot.tsx` stacks painted cut-outs in an SVG and moves them with CSS. Layers can
+move, rotate, scale, and fade, but not bend, so a new expression is another painted layer.
+
+| Layer | What it is |
+|---|---|
+| `head` | Every pose's head, with the eyes painted out. The eyes are drawn in the component. |
+| `body`, `paw` | The everyday pose. The paw and pencil sit in front of his chin. |
+| `hiding-body`, `hiding-arm-left`, `hiding-arm-right` | Paws over his eyes |
+| `hiding-smile` | A patch over his mouth, also used when he is poked or taking a photo |
+| `photo-neck`, `photo-front` | Holding the camera up |
+| `listening-body`, `listening-arm` | A paw behind his ear. The arm sits behind the head. |
+
+**Generating a pose.** Attach `docs/artwork/mascot-base.webp`, the full-size painting the layers come
+from, and ask for an edit of it:
+
+> Edit this image. **[The new pose: what each paw does, what he holds, and which eye or part of his face
+> it covers, by its side of the image]**. Remove the pencil and the notebook. Keep his head in exactly
+> the same position, size and tilt, and keep his ears, nose, cheeks, legs and grass exactly as they are.
+> Same ink line work, watercolor washes and soft charcoal fur, with clear dark outlines around his paws.
+> Fully transparent background.
+
+Be exact about positions. "The camera covers one eye" had him peering over the top of it. "The viewfinder
+window sits directly in front of his eye on the left side of the image" worked.
+
+**Cutting it.**
+
+- Compare it with the base first. When his head hasn't moved, pieces of the two paintings can be mixed
+  freely.
+- Keep the one shared `head`, even if he turned it in the new painting, and tilt that instead. Fading
+  between two heads doubles his face for a few frames.
+- Trace each moving part along its ink outline, and paint fur in behind it wherever the movement could
+  open a gap.
+- Export at half size as WebP. Positions in the component are the painting's pixels minus (220, 290).
+
+**Animating it.**
+
+- Check it at 128px, its real size, in both themes. Small changes such as closed eyes barely show there.
+  A changed outline does.
+- Change bodies one at a time: the new one covers the old, then the old one fades.
+- Look at frames from the middle of each movement, in both directions, not only the finished poses.
 
 ## Adding an image
 

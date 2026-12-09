@@ -135,13 +135,22 @@ current stage's height, using the composer's shared timing from `src/components/
 
 Image/reference cards use a horizontally scrollable snap row because their thumbnails need useful
 visual area. Action lists use responsive grids that collapse to fewer columns on narrow screens.
-Card dimensions shrink on short viewports. On very short screens the full mascot is replaced by a
-face crop, and the mascot is hidden entirely below the smallest height breakpoint.
+Card dimensions and the mascot shrink on short viewports, and the mascot is hidden entirely below the
+smallest height breakpoint.
 
-`src/components/chat-mascot.tsx` is a standalone, theme-token-driven SVG component. When the
-composer is focused and contains text, its head, pupils, and thicker cocked eyebrow shift toward the
-composer; the eyebrow occasionally glints. Ambient motion and the glint respect
-`prefers-reduced-motion`.
+`src/components/panda-mascot.tsx` is the panda, animated from painted layers. He breathes, blinks, and
+glances around, and dozes off when nobody touches the page for a minute. He reacts to the composer:
+
+- Focused with text in it: he looks down at it.
+- The image intent: he raises his camera. `MultimodalInput` reports the intent through
+  `onIntentChange`.
+- Voice recording: he puts a paw behind his ear. This wins over the camera.
+- A temporary chat: he covers his eyes, and peeks while there is text. This wins over both.
+
+Attaching a file or clicking him makes him smile, and five quick clicks make him dizzy. Asleep in a
+window that isn't focused, his breathing animation pauses so the page has nothing to redraw. The poses still change under `prefers-reduced-motion`, without the
+movement between them or the breathing, blinking, and glancing. [ARTWORK.md](./ARTWORK.md) covers the
+layers and how to add a pose.
 
 ## Accessibility and Theming
 
@@ -149,7 +158,8 @@ composer; the eyebrow occasionally glints. Ambient motion and the glint respect
   icon alone does not communicate the action.
 - Decorative imagery and icons are hidden from assistive technology where appropriate.
 - Loading state is expressed with both an animation and the text “Finding what’s trending…”.
-- The mascot has a title and description.
+- The mascot has an accessible name.
+- The mascot's colors are painted, so he is the same in every theme.
 - Colors, borders, and radii use theme variables. New intent UI must not introduce hardcoded color
   or radius values.
 - Motion is brief and positional continuity is preferred over resizing the hero between stages.
@@ -180,7 +190,7 @@ composer; the eyebrow occasionally glints. Ambient motion and the glint respect
 - `src/components/multimodal-input.tsx`: state, tool enabling, prompt mutations, uploads, and live
   data loading
 - `src/components/chat.tsx`: empty-chat hero, visibility gate, and mascot activity state
-- `src/components/chat-mascot.tsx`: themed animated mascot
+- `src/components/panda-mascot.tsx`: the animated panda
 - `src/lib/google-trends.ts`: browser locale resolution, response validation, and trend prompts
 - `src/lib/google-trends-rss.ts`: server-side RSS parsing and country normalization
 - `src/routes/api/search-trends.ts`: same-origin Google Trends endpoint and caching

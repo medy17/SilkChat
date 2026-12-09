@@ -25,6 +25,7 @@ import { useThreadSync } from "@/hooks/use-thread-sync"
 import { hasPdfAttachmentInMessages } from "@/lib/attachment-support"
 import { useChatHydrationStore } from "@/lib/chat-hydration-store"
 import { type ChatMessage, type UploadedFile, useChatStore } from "@/lib/chat-store"
+import type { ComposerIntentId } from "@/lib/composer-intents"
 import { publishComposerHeight } from "@/lib/composer-expand"
 import { useDiskCachedQuery } from "@/lib/convex-cached-query"
 import { DefaultSettings } from "@/lib/default-user-settings"
@@ -52,9 +53,9 @@ import {
     useRef,
     useState
 } from "react"
-import { ChatMascot } from "./chat-mascot"
 import { FullPageDropOverlay } from "./full-page-drop-overlay"
 import { MultimodalInput, type MultimodalInputRef } from "./multimodal-input"
+import { PandaMascot } from "./panda-mascot"
 import { SignupMessagePrompt } from "./signup-message-prompt"
 import { StickToBottomButton } from "./stick-to-bottom-button"
 import { TemporaryChatKeepChip } from "./temporary-chat-control"
@@ -87,6 +88,10 @@ const ChatContent = ({ threadId: routeThreadId, folderId, isActiveRoute = true }
     const { models: sharedModels } = useSharedModels()
     const multimodalInputRef = useRef<MultimodalInputRef>(null)
     const [isComposerActive, setIsComposerActive] = useState(false)
+    const [composerIntent, setComposerIntent] = useState<ComposerIntentId | null>(null)
+    const [isRecordingVoice, setIsRecordingVoice] = useState(false)
+    const [filesAddedCount, setFilesAddedCount] = useState(0)
+    const handleFilesAdded = useCallback(() => setFilesAddedCount((count) => count + 1), [])
     const [isComposerExpanded, setIsComposerExpanded] = useState(false)
 
     useDynamicTitle({ threadId, enabled: isActiveRoute })
@@ -582,19 +587,14 @@ const ChatContent = ({ threadId: routeThreadId, folderId, isActiveRoute = true }
                                         rounded="full"
                                     />
                                 ) : (
-                                    <>
-                                        <ChatMascot
-                                            isCurious={isComposerActive}
-                                            isHiding={isTemporaryDraft}
-                                            className="mb-3 size-24 sm:mb-5 sm:size-28 [@media(max-height:620px)]:hidden [@media(min-height:820px)]:size-32"
-                                        />
-                                        <ChatMascot
-                                            variant="face"
-                                            isCurious={isComposerActive}
-                                            isHiding={isTemporaryDraft}
-                                            className="mb-1 hidden size-14 [@media(max-height:480px)]:hidden [@media(max-height:620px)]:block"
-                                        />
-                                    </>
+                                    <PandaMascot
+                                        isCurious={isComposerActive}
+                                        isHiding={isTemporaryDraft}
+                                        isPhotographing={composerIntent === "image"}
+                                        isListening={isRecordingVoice}
+                                        cheerCount={filesAddedCount}
+                                        className="mb-3 size-24 sm:mb-5 sm:size-28 [@media(max-height:480px)]:hidden [@media(max-height:620px)]:mb-1 [@media(max-height:620px)]:size-14 [@media(min-height:820px)]:size-32"
+                                    />
                                 )}
                                 <motion.div
                                     initial={{ opacity: 0, y: 10 }}
@@ -729,6 +729,9 @@ const ChatContent = ({ threadId: routeThreadId, folderId, isActiveRoute = true }
                         messages={deferredMessages}
                         isThreadHydrated={isHydrationSettled}
                         onInputActivityChange={setIsComposerActive}
+                        onIntentChange={setComposerIntent}
+                        onFilesAdded={handleFilesAdded}
+                        onRecordingChange={setIsRecordingVoice}
                         onExpandedChange={setIsComposerExpanded}
                     />
                 </div>
