@@ -311,13 +311,11 @@ html {
     list-style: none;
 }
 
-.markdown-content .task-list-item > input,
-.markdown-content .task-list-item > p > input {
+.markdown-content .task-list-item > [data-slot="checkbox"],
+.markdown-content .task-list-item > p > [data-slot="checkbox"] {
     position: absolute;
-    inset-inline-start: calc(var(--spacing) * -4.5);
-    inline-size: calc(var(--spacing) * 3.5);
-    block-size: calc(var(--spacing) * 3.5);
-    margin-block: calc((1lh - var(--spacing) * 3.5) / 2);
+    inset-inline-start: calc(var(--spacing) * -5);
+    margin-block: calc((1lh - var(--spacing) * 4) / 2);
 }
 
 .markdown-content [data-message-code-block] {
@@ -399,8 +397,12 @@ html {
 
 .markdown-content [data-streamdown="blockquote"] {
     color: var(--muted-foreground);
-    border-color: var(--border);
     font-style: normal;
+}
+
+/* Some themes, the default dark one included, set --border to almost the page color. */
+.markdown-content :is([data-streamdown="blockquote"], [data-streamdown="horizontal-rule"]) {
+    border-color: color-mix(in oklab, var(--foreground) 14%, transparent);
 }
 
 /* View Transition Fade Effect */

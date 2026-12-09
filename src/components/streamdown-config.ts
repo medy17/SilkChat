@@ -6,6 +6,7 @@ import { createElement } from "react"
 import type { Components, ExtraProps, PluginConfig } from "streamdown"
 import { Codeblock } from "./codeblock"
 import { MarkdownTable } from "./markdown-table"
+import { Checkbox } from "./ui/checkbox"
 
 export const streamdownPlugins: PluginConfig = {
     code,
@@ -33,6 +34,15 @@ const OrderedList = ({
         ...props
     })
 }
+
+// Markdown only produces an input for a task list item.
+const TaskCheckbox = ({ checked }: React.JSX.IntrinsicElements["input"] & ExtraProps) =>
+    createElement(Checkbox, {
+        checked: Boolean(checked),
+        disabled: true,
+        className:
+            "border-muted-foreground/50 disabled:cursor-default disabled:opacity-100 dark:bg-transparent"
+    })
 
 const TableHead = ({
     className,
@@ -94,6 +104,7 @@ const TableCell = ({
 export const streamdownComponents: Components = {
     code: Codeblock as Components["code"],
     inlineCode: Codeblock as Components["inlineCode"],
+    input: TaskCheckbox,
     ol: OrderedList,
     table: MarkdownTable,
     thead: TableHead,
