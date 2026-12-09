@@ -11,6 +11,18 @@ import {
 import { isLargePasteMediaType } from "@/lib/attachment-tile"
 import { getToolFailureAttempt, getToolFailureAttempts } from "@/lib/blocked-tool-attempt"
 import { useChatStore } from "@/lib/chat-store"
+import {
+    CHAT_SCROLL_CONFIG,
+    type ProgrammaticScrollRange,
+    canArmForVisibleResponse,
+    classifyScrollEvent,
+    computeRetryPinSpacePx,
+    computeSendScrollPlan,
+    createResponseAutoScrollController,
+    isAdoptedNewThreadTransition,
+    isScrollInterruptionKey,
+    shouldShowTypingLoader
+} from "@/lib/chat-scroll"
 import { createJumpToBottomIntent } from "@/lib/jump-to-bottom-intent"
 import {
     SEND_BUBBLE_ENTRANCE_DURATION_MS,
@@ -22,6 +34,7 @@ import {
 } from "@/lib/send-scroll-animation"
 import { SEND_HANDOFF_CONFIG, playSendHandoff, takeSendHandoffSource } from "@/lib/send-handoff"
 import { getChatWidthClass, useChatWidthStore } from "@/lib/chat-width-store"
+import { readRootLengthPx } from "@/lib/composer-expand"
 import { getFileTypeInfo } from "@/lib/file_constants"
 import { playResponseCompleteHaptic, playResponseStartHaptic } from "@/lib/haptics"
 import { getMessageCodeExecutions } from "@/lib/message-code-executions"
@@ -123,48 +136,6 @@ const getFileIcon = (part: { url: string; filename?: string; mediaType?: string 
     if (isCode) return <Code className="size-4 text-green-500" />
     if (isPdf) return <FileType2 className="size-4 text-gray-500" />
     return <FileType className="size-4 text-gray-500" />
-}
-
-const hasVisibleAssistantContent = (message: UIMessage | undefined) => {
-    if (message?.role !== "assistant" || !message.parts?.length) {
-        return false
-    }
-
-    const reasoning = getMessageReasoningDetails(message)
-
-    return message.parts.some((part) => {
-        switch (part.type) {
-            case "text":
-                return part.text.trim() !== ""
-            case "reasoning":
-                return Boolean(reasoning)
-            case "file":
-            case "dynamic-tool":
-                return true
-            default:
-                return part.type.startsWith("tool-")
-        }
-    })
-}
-
-export const shouldShowTypingLoader = ({
-    messages,
-    status
-}: {
-    messages: UIMessage[]
-    status: string
-}) => {
-    const lastMessage = messages[messages.length - 1]
-
-    if (lastMessage?.role !== "assistant") {
-        return status === "submitted"
-    }
-
-    if (status !== "submitted" && status !== "streaming") {
-        return false
-    }
-
-    return !hasVisibleAssistantContent(lastMessage)
 }
 
 const FileAttachment = memo(
@@ -466,10 +437,7 @@ const BOTTOM_TRIP_SETTLE_MS = 150
 const BOTTOM_TRIP_MAX_CORRECTIONS = 3
 const SCROLL_IDLE_DELAY_MS = 2_000
 const ACCORDION_SCROLL_FOLLOW_PAUSE_MS = 200
-const STREAMING_ANCHOR_TOP_GAP_PX = 16
-// Keep loading and the first response content the same height, allowing longer
-// replies to grow naturally once they exceed the reserved space.
-const RESPONSE_SPACE_CLASS = "min-h-[min(24rem,50dvh)]"
+const PROGRAMMATIC_SCROLL_WINDOW_MS = 120
 const REASONING_MARKDOWN_CLASS =
     "prose max-w-none prose-pre:bg-transparent p-4 prose-pre:p-0 [font-weight:450] prose-headings:font-semibold prose-strong:font-medium prose-pre:text-foreground leading-7 [&_.ignore-pre-bg>div]:bg-transparent [&_pre>div]:border-0.5 [&_pre>div]:border-border [&_pre>div]:bg-background"
 
@@ -1122,12 +1090,18 @@ export type MessageScrollDirection = "up" | "down" | "idle"
 
 type PendingSendScroll = {
     previousLastUserMessageId: string | undefined
+    preSendScrollTop: number
     preparedAt: number
 }
 
 type ActiveSendScrollAnimation = {
     frameId: number
     messageId: string | undefined
+}
+
+type ReservedResponseSpace = {
+    userMessageId: string
+    heightPx: number
 }
 
 export const Messages = forwardRef<
@@ -1181,7 +1155,10 @@ export const Messages = forwardRef<
             useChatStore()
         const { chatWidthState } = useChatWidthStore()
         const scrollerRef = useRef<HTMLDivElement>(null)
+        const paddedWrapperRef = useRef<HTMLDivElement>(null)
         const contentContainerRef = useRef<HTMLDivElement>(null)
+        const responseSlotRef = useRef<HTMLDivElement>(null)
+        const trailingSpacerRef = useRef<HTMLDivElement>(null)
         const virtualizerRef = useRef<VirtualizerHandle>(null)
         const virtualizedMessageCount = getVirtualizedMessageCount(messages.length)
         const shouldVirtualize = shouldVirtualizeMessageList(messages.length)
@@ -1189,15 +1166,23 @@ export const Messages = forwardRef<
         const jumpToBottomIntentRef = useRef(createJumpToBottomIntent())
         const isJumpToBottomVisibleRef = useRef(false)
         const lastScrollOffsetRef = useRef<number | null>(null)
+        const lastDistanceFromBottomRef = useRef<number | null>(null)
         const scrollDirectionRef = useRef<MessageScrollDirection>("idle")
         const scrollIdleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-        const shouldStickToBottomRef = useRef(true)
-        const allowUnboundedStreamingFollowRef = useRef(false)
+        const responseAutoScrollRef = useRef(createResponseAutoScrollController())
+        const programmaticScrollRef = useRef<ProgrammaticScrollRange | null>(null)
         const autoFollowPausedUntilRef = useRef(0)
         const pendingSendScrollRef = useRef<PendingSendScroll | null>(null)
         const sendScrollAnimationRef = useRef<ActiveSendScrollAnimation | null>(null)
         const lastUserMessageIdRef = useRef<string | undefined>(undefined)
+        const lastSentUserMessageIdRef = useRef<string | undefined>(undefined)
+        const previousThreadIdRef = useRef<string | undefined>(threadId)
+        const wasStreamingOrSubmittedRef = useRef(false)
         const sendHandoffCancelRef = useRef<(() => void) | null>(null)
+        const [reservedResponseSpace, setReservedResponseSpace] =
+            useState<ReservedResponseSpace | null>(null)
+        const reservedResponseSpaceRef = useRef<ReservedResponseSpace | null>(reservedResponseSpace)
+        reservedResponseSpaceRef.current = reservedResponseSpace
         const onRetryRef = useRef(onRetry)
         const onBranchRef = useRef(onBranch)
         const onEditAndRetryRef = useRef(onEditAndRetry)
@@ -1205,10 +1190,54 @@ export const Messages = forwardRef<
         onBranchRef.current = onBranch
         onEditAndRetryRef.current = onEditAndRetry
 
+        const pinMessageForRetry = useCallback((userMessageId: string) => {
+            const scroller = scrollerRef.current
+            const content = contentContainerRef.current
+            if (!scroller || !content) return
+
+            const targetRow = content.querySelector<HTMLElement>(
+                `[data-message-id="${CSS.escape(userMessageId)}"]`
+            )
+            if (!targetRow) return
+
+            const scrollerRect = scroller.getBoundingClientRect()
+            const paddedWrapper = paddedWrapperRef.current
+            const paddedBottom = paddedWrapper
+                ? Number.parseFloat(getComputedStyle(paddedWrapper).paddingBottom) || 0
+                : 0
+            const scrollerBottom = Number.parseFloat(getComputedStyle(scroller).paddingBottom) || 0
+            const trailingSpacerHeight =
+                trailingSpacerRef.current?.getBoundingClientRect().height ?? 48
+            const trailingHeight = trailingSpacerHeight + paddedBottom + scrollerBottom
+            const userRowRect = targetRow.getBoundingClientRect()
+            const editControlsHeight =
+                targetRow
+                    .querySelector<HTMLElement>("[data-edit-controls]")
+                    ?.getBoundingClientRect().height ?? 0
+            const userMessageBottom =
+                scroller.scrollTop + userRowRect.bottom - editControlsHeight - scrollerRect.top
+
+            const pinSpacePx = computeRetryPinSpacePx({
+                currentScrollTop: scroller.scrollTop,
+                viewportHeight: scroller.clientHeight,
+                trailingHeight,
+                userMessageBottom
+            })
+
+            if (lastUserMessageIdRef.current === userMessageId && responseSlotRef.current) {
+                responseSlotRef.current.style.minHeight = pinSpacePx > 0 ? `${pinSpacePx}px` : ""
+            }
+            const next = pinSpacePx > 0 ? { userMessageId, heightPx: pinSpacePx } : null
+            reservedResponseSpaceRef.current = next
+            setReservedResponseSpace(next)
+        }, [])
+
         const stableOnRetry = useCallback(
-            (message: UIMessage, configOverride?: AssistantConfigOverride) =>
-                onRetryRef.current?.(message, configOverride),
-            []
+            (message: UIMessage, configOverride?: AssistantConfigOverride) => {
+                pinMessageForRetry(message.id)
+                return onRetryRef.current?.(message, configOverride)
+            },
+            [pinMessageForRetry]
         )
         const stableOnBranch = useCallback(
             (message: UIMessage) => onBranchRef.current?.(message),
@@ -1226,7 +1255,6 @@ export const Messages = forwardRef<
 
         const handleEdit = useCallback(
             (message: UIMessage) => {
-                shouldStickToBottomRef.current = false
                 setTargetFromMessageId(message.id)
                 setTargetMode("edit")
             },
@@ -1241,6 +1269,7 @@ export const Messages = forwardRef<
                 config?: GenerationConfig
             ) => {
                 if (targetFromMessageId && onEditAndRetryRef.current) {
+                    pinMessageForRetry(targetFromMessageId)
                     return onEditAndRetryRef.current(
                         targetFromMessageId,
                         newContent,
@@ -1251,11 +1280,10 @@ export const Messages = forwardRef<
                 }
                 return Promise.resolve(false)
             },
-            [targetFromMessageId]
+            [pinMessageForRetry, targetFromMessageId]
         )
 
         const handleCancelEdit = useCallback(() => {
-            shouldStickToBottomRef.current = false
             setTargetFromMessageId(undefined)
             setTargetMode("normal")
         }, [setTargetFromMessageId, setTargetMode])
@@ -1465,47 +1493,95 @@ export const Messages = forwardRef<
         }, [endBottomTrip])
 
         const isStreamingOrSubmitted = status === "streaming" || status === "submitted"
+        const isStreamingOrSubmittedRef = useRef(isStreamingOrSubmitted)
+        isStreamingOrSubmittedRef.current = isStreamingOrSubmitted
+        const lastMessageRef = useRef(lastMessage)
+        lastMessageRef.current = lastMessage
 
-        const getStreamingAnchorMaxScrollTop = useCallback(() => {
+        const measureScrollLayout = useCallback((assistantMessageId?: string) => {
             const scroller = scrollerRef.current
-            if (!scroller) return null
-
-            const userMessages = contentContainerRef.current?.querySelectorAll<HTMLElement>(
-                '[data-message-role="user"]'
-            )
-            const latestUserMessage = userMessages?.[userMessages.length - 1]
-            if (!latestUserMessage) return null
+            const content = contentContainerRef.current
+            if (!scroller || !content) return null
 
             const scrollerRect = scroller.getBoundingClientRect()
-            const userMessageRect = latestUserMessage.getBoundingClientRect()
-            const userMessageBottom = scroller.scrollTop + userMessageRect.bottom - scrollerRect.top
+            const viewportHeight = scroller.clientHeight
+            const paddedWrapper = paddedWrapperRef.current
+            const paddedBottom = paddedWrapper
+                ? Number.parseFloat(getComputedStyle(paddedWrapper).paddingBottom) || 0
+                : 0
+            const scrollerBottom = Number.parseFloat(getComputedStyle(scroller).paddingBottom) || 0
+            const trailingSpacerHeight =
+                trailingSpacerRef.current?.getBoundingClientRect().height ?? 48
+            const trailingHeight = trailingSpacerHeight + paddedBottom + scrollerBottom
 
-            return Math.max(0, userMessageBottom - STREAMING_ANCHOR_TOP_GAP_PX)
-        }, [])
+            const userMessages = content.querySelectorAll<HTMLElement>('[data-message-role="user"]')
+            const latestUserMessage = userMessages[userMessages.length - 1]
+            let userMessageTop: number | null = null
+            let userMessageBottom: number | null = null
 
-        const getStreamingTarget = useCallback(() => {
-            const scroller = scrollerRef.current
-            if (!scroller) return null
+            if (latestUserMessage) {
+                const bubbleElement =
+                    latestUserMessage.firstElementChild instanceof HTMLElement
+                        ? latestUserMessage.firstElementChild
+                        : latestUserMessage
+                const bubbleRect = bubbleElement.getBoundingClientRect()
+                const userRowRect = latestUserMessage.getBoundingClientRect()
+                userMessageTop = scroller.scrollTop + bubbleRect.top - scrollerRect.top
+                userMessageBottom = scroller.scrollTop + userRowRect.bottom - scrollerRect.top
+            }
 
-            const bottomScrollTop = Math.max(0, scroller.scrollHeight - scroller.clientHeight)
-            let targetScrollTop = bottomScrollTop
+            let responseTop: number | null = userMessageBottom
+            let responseBottom: number | null = null
 
-            if (isStreamingOrSubmitted && !allowUnboundedStreamingFollowRef.current) {
-                const maximumFollowScrollTop = getStreamingAnchorMaxScrollTop()
-                if (maximumFollowScrollTop !== null) {
-                    targetScrollTop = Math.min(bottomScrollTop, maximumFollowScrollTop)
+            if (assistantMessageId) {
+                const assistantElement = content.querySelector<HTMLElement>(
+                    `[data-message-id="${CSS.escape(assistantMessageId)}"]`
+                )
+                if (assistantElement) {
+                    const assistantRect = assistantElement.getBoundingClientRect()
+                    responseTop ??= scroller.scrollTop + assistantRect.top - scrollerRect.top
+                    responseBottom = scroller.scrollTop + assistantRect.bottom - scrollerRect.top
                 }
             }
 
-            return {
-                bottomScrollTop,
-                targetScrollTop,
-                reachedStreamingLimit: targetScrollTop < bottomScrollTop
-            }
-        }, [getStreamingAnchorMaxScrollTop, isStreamingOrSubmitted])
+            const headerHeight = readRootLengthPx("--app-header-height")
+            const streamingAnchorTopGapPx =
+                headerHeight > 0
+                    ? headerHeight + CHAT_SCROLL_CONFIG.streamingAnchorHeaderGapPx
+                    : CHAT_SCROLL_CONFIG.streamingAnchorTopGapPx
 
-        const getStreamingTargetRef = useRef(getStreamingTarget)
-        getStreamingTargetRef.current = getStreamingTarget
+            return {
+                viewportHeight,
+                trailingHeight,
+                streamingAnchorTopGapPx,
+                userMessageTop,
+                userMessageBottom,
+                responseTop,
+                responseBottom
+            }
+        }, [])
+
+        const applyReservedResponseSpace = useCallback(
+            (userMessageId: string, heightPx: number) => {
+                const normalizedHeight = Math.max(0, Math.ceil(heightPx))
+                const slot = responseSlotRef.current
+                if (slot) {
+                    slot.style.minHeight = normalizedHeight > 0 ? `${normalizedHeight}px` : ""
+                }
+                const current = reservedResponseSpaceRef.current
+                if (
+                    current?.userMessageId === userMessageId &&
+                    current.heightPx === normalizedHeight
+                ) {
+                    return
+                }
+                const next =
+                    normalizedHeight > 0 ? { userMessageId, heightPx: normalizedHeight } : null
+                reservedResponseSpaceRef.current = next
+                setReservedResponseSpace(next)
+            },
+            []
+        )
 
         const syncBottomStateFromOffset = useCallback(
             (offset?: number) => {
@@ -1518,17 +1594,6 @@ export const Messages = forwardRef<
                 const distanceFromBottom = Math.max(0, scrollSize - viewportSize - scrollOffset)
                 const isAtBottom = distanceFromBottom <= BOTTOM_SCROLL_THRESHOLD_PX
 
-                if (isStreamingOrSubmitted && !allowUnboundedStreamingFollowRef.current) {
-                    const maximumFollowScrollTop = getStreamingAnchorMaxScrollTop()
-                    if (
-                        maximumFollowScrollTop !== null &&
-                        scrollOffset > maximumFollowScrollTop + BOTTOM_SCROLL_THRESHOLD_PX
-                    ) {
-                        allowUnboundedStreamingFollowRef.current = true
-                    }
-                }
-
-                shouldStickToBottomRef.current = isAtBottom
                 updateBottomState(isAtBottom)
                 updateJumpToBottomVisible(
                     jumpToBottomIntentRef.current.sample({
@@ -1539,12 +1604,7 @@ export const Messages = forwardRef<
                     })
                 )
             },
-            [
-                getStreamingAnchorMaxScrollTop,
-                isStreamingOrSubmitted,
-                updateBottomState,
-                updateJumpToBottomVisible
-            ]
+            [updateBottomState, updateJumpToBottomVisible]
         )
 
         const syncBottomStateFromOffsetRef = useRef(syncBottomStateFromOffset)
@@ -1588,28 +1648,84 @@ export const Messages = forwardRef<
             return true
         }, [])
 
-        // Any scroll input of the reader's own ends automated scroll motion, so it never fights them.
+        // Any scroll input of the reader's own ends automated scroll motion and stops
+        // response auto-scroll for the current response, so it never fights them.
         useEffect(() => {
             const scroller = scrollerRef.current
             if (!scroller) return
 
-            const handleReaderScrollInput = () => {
+            const interruptAllAutomatedScroll = () => {
+                const hadActiveSendGlide =
+                    Boolean(sendScrollAnimationRef.current) || hasPendingSendScroll()
                 endBottomTrip()
                 cancelSendScrollAnimation({ clearPending: true, syncBottomState: true })
+                if (hadActiveSendGlide && isStreamingOrSubmittedRef.current) {
+                    responseAutoScrollRef.current.stop()
+                } else {
+                    responseAutoScrollRef.current.interrupt()
+                }
             }
 
-            const events = ["wheel", "touchstart", "pointerdown", "keydown"] as const
-            for (const event of events) {
-                scroller.addEventListener(event, handleReaderScrollInput, { passive: true })
+            const isAccordionPauseTarget = (target: EventTarget | null) =>
+                target instanceof Element &&
+                Boolean(target.closest("[data-pause-chat-scroll-follow]"))
+
+            const handleWheel = () => {
+                interruptAllAutomatedScroll()
             }
-            return () => {
-                for (const event of events) {
-                    scroller.removeEventListener(event, handleReaderScrollInput)
+
+            const handleTouchMove = () => {
+                interruptAllAutomatedScroll()
+            }
+
+            const handleTouchStart = (event: TouchEvent) => {
+                if (isAccordionPauseTarget(event.target)) return
+                const hadActiveSendGlide =
+                    Boolean(sendScrollAnimationRef.current) || hasPendingSendScroll()
+                const hadActiveMotion =
+                    Boolean(bottomTripRef.current) ||
+                    hadActiveSendGlide ||
+                    responseAutoScrollRef.current.getMode() === "following"
+                endBottomTrip()
+                cancelSendScrollAnimation({ clearPending: true, syncBottomState: true })
+                if (hadActiveSendGlide && isStreamingOrSubmittedRef.current) {
+                    responseAutoScrollRef.current.stop()
+                } else if (hadActiveMotion) {
+                    responseAutoScrollRef.current.interrupt()
                 }
+            }
+
+            const handlePointerDown = (event: PointerEvent) => {
+                if (isAccordionPauseTarget(event.target)) return
+                if (event.target === scroller) {
+                    interruptAllAutomatedScroll()
+                    return
+                }
+                if (bottomTripRef.current || sendScrollAnimationRef.current) {
+                    interruptAllAutomatedScroll()
+                }
+            }
+
+            const handleKeyDown = (event: KeyboardEvent) => {
+                if (!isScrollInterruptionKey(event.key)) return
+                interruptAllAutomatedScroll()
+            }
+
+            scroller.addEventListener("wheel", handleWheel, { passive: true })
+            scroller.addEventListener("touchmove", handleTouchMove, { passive: true })
+            scroller.addEventListener("touchstart", handleTouchStart, { passive: true })
+            scroller.addEventListener("pointerdown", handlePointerDown, { passive: true })
+            scroller.addEventListener("keydown", handleKeyDown, { passive: true })
+            return () => {
+                scroller.removeEventListener("wheel", handleWheel)
+                scroller.removeEventListener("touchmove", handleTouchMove)
+                scroller.removeEventListener("touchstart", handleTouchStart)
+                scroller.removeEventListener("pointerdown", handlePointerDown)
+                scroller.removeEventListener("keydown", handleKeyDown)
                 endBottomTrip()
                 cancelSendScrollAnimation({ clearPending: true })
             }
-        }, [cancelSendScrollAnimation, endBottomTrip])
+        }, [cancelSendScrollAnimation, endBottomTrip, hasPendingSendScroll])
 
         useEffect(
             () => () => {
@@ -1623,19 +1739,48 @@ export const Messages = forwardRef<
 
         const handleScroll = useCallback(
             (offset: number) => {
-                // Keep our own eased send-scroll frames from dropping stickiness, flipping
-                // header scroll direction, or flashing the Scroll to bottom pill.
+                const scroller = scrollerRef.current
+                const maxScrollTop = scroller
+                    ? Math.max(0, scroller.scrollHeight - scroller.clientHeight)
+                    : offset
+                const distanceFromBottom = Math.max(0, maxScrollTop - offset)
+
+                // Keep our own eased send-scroll frames from flipping header scroll direction,
+                // triggering user-interruption detection, or flashing the Scroll to bottom pill.
                 if (sendScrollAnimationRef.current) {
                     lastScrollOffsetRef.current = offset
+                    lastDistanceFromBottomRef.current = distanceFromBottom
                     return
+                }
+
+                const now = performance.now()
+                const previousOffset = lastScrollOffsetRef.current
+                const scrollClass = classifyScrollEvent({
+                    offset,
+                    previousOffset,
+                    maxScrollTop,
+                    distanceFromBottom,
+                    previousDistanceFromBottom: lastDistanceFromBottomRef.current,
+                    now,
+                    programmatic: programmaticScrollRef.current,
+                    programmaticWindowMs: PROGRAMMATIC_SCROLL_WINDOW_MS,
+                    bottomThresholdPx: BOTTOM_SCROLL_THRESHOLD_PX
+                })
+
+                if (scrollClass.reachedProgrammaticTarget) {
+                    programmaticScrollRef.current = null
+                }
+
+                if (scrollClass.isUserScroll && !bottomTripRef.current) {
+                    responseAutoScrollRef.current.interrupt()
                 }
 
                 syncBottomStateFromOffset(offset)
                 scheduleScrollIdle()
                 checkBottomTripLanding()
 
-                const previousOffset = lastScrollOffsetRef.current
                 lastScrollOffsetRef.current = offset
+                lastDistanceFromBottomRef.current = distanceFromBottom
 
                 if (previousOffset === null || offset === previousOffset) {
                     return
@@ -1665,8 +1810,6 @@ export const Messages = forwardRef<
 
         const scrollToBottom = useCallback(
             (behavior: ScrollBehavior = "auto") => {
-                allowUnboundedStreamingFollowRef.current = true
-                shouldStickToBottomRef.current = true
                 updateBottomState(true)
 
                 const scroller = scrollerRef.current
@@ -1676,6 +1819,7 @@ export const Messages = forwardRef<
 
                 endBottomTrip()
                 cancelSendScrollAnimation({ clearPending: true })
+                responseAutoScrollRef.current.interrupt()
                 bottomTripRef.current = { corrections: 0 }
                 const viewportSize = scroller.clientHeight
                 const bottomOffset = scroller.scrollHeight - viewportSize
@@ -1703,6 +1847,7 @@ export const Messages = forwardRef<
             cancelSendScrollAnimation()
             pendingSendScrollRef.current = {
                 previousLastUserMessageId: lastUserMessageIdRef.current,
+                preSendScrollTop: scrollerRef.current?.scrollTop ?? 0,
                 preparedAt: performance.now()
             }
         }, [cancelSendScrollAnimation, endBottomTrip])
@@ -1757,21 +1902,138 @@ export const Messages = forwardRef<
             )
         }, [])
 
+        const recordScrollPosition = useCallback((scroller: HTMLDivElement) => {
+            const offset = scroller.scrollTop
+            const maxScrollTop = Math.max(0, scroller.scrollHeight - scroller.clientHeight)
+            lastScrollOffsetRef.current = offset
+            lastDistanceFromBottomRef.current = Math.max(0, maxScrollTop - offset)
+        }, [])
+
+        const stepResponseAutoScroll = useCallback(() => {
+            if (useChatStore.getState().targetMode === "edit") return
+            if (!isStreamingOrSubmittedRef.current) return
+            if (hasPendingSendScroll() || sendScrollAnimationRef.current) return
+            if (Date.now() < autoFollowPausedUntilRef.current) return
+
+            const scroller = scrollerRef.current
+            if (!scroller) return
+
+            const latest = lastMessageRef.current
+            if (latest?.role !== "assistant") return
+
+            const layout = measureScrollLayout(latest.id)
+            if (!layout || layout.responseTop === null || layout.responseBottom === null) {
+                return
+            }
+
+            const result = responseAutoScrollRef.current.step({
+                currentScrollTop: scroller.scrollTop,
+                responseTop: layout.responseTop,
+                responseBottom: layout.responseBottom,
+                viewportHeight: layout.viewportHeight,
+                trailingHeight: layout.trailingHeight,
+                streamingAnchorTopGapPx: layout.streamingAnchorTopGapPx
+            })
+
+            if (result.nextScrollTop !== null) {
+                const maxScrollTop = Math.max(0, scroller.scrollHeight - scroller.clientHeight)
+                const clampedTarget = Math.min(result.nextScrollTop, maxScrollTop)
+                if (clampedTarget > scroller.scrollTop + CHAT_SCROLL_CONFIG.scrollThresholdPx) {
+                    const now = performance.now()
+                    const existing = programmaticScrollRef.current
+                    const from =
+                        existing && now - existing.at <= PROGRAMMATIC_SCROLL_WINDOW_MS
+                            ? Math.min(existing.from, scroller.scrollTop)
+                            : scroller.scrollTop
+                    programmaticScrollRef.current = {
+                        from,
+                        target: clampedTarget,
+                        at: now
+                    }
+                    scroller.scrollTo({ top: clampedTarget, behavior: "auto" })
+                    recordScrollPosition(scroller)
+                }
+            }
+
+            if (result.reachedTopLimit) {
+                updateBottomState(false)
+            }
+        }, [hasPendingSendScroll, measureScrollLayout, recordScrollPosition, updateBottomState])
+
+        const stepResponseAutoScrollRef = useRef(stepResponseAutoScroll)
+        stepResponseAutoScrollRef.current = stepResponseAutoScroll
+
         const startSendScrollAnimation = useCallback(
-            (sentMessageId: string) => {
+            (sentMessageId: string, preSendScrollTop?: number) => {
                 if (useChatStore.getState().targetMode === "edit") return
                 const scroller = scrollerRef.current
                 if (!scroller) return
 
                 endBottomTrip()
                 cancelSendScrollAnimation()
-
-                allowUnboundedStreamingFollowRef.current = false
-                shouldStickToBottomRef.current = true
+                lastSentUserMessageIdRef.current = sentMessageId
                 updateJumpToBottomVisible(jumpToBottomIntentRef.current.reset())
 
-                const initialTarget = getStreamingTargetRef.current()
-                if (!initialTarget) {
+                const latestAssistantId =
+                    lastMessageRef.current?.role === "assistant"
+                        ? lastMessageRef.current.id
+                        : undefined
+                const initialLayout = measureScrollLayout(latestAssistantId)
+                if (
+                    !initialLayout ||
+                    initialLayout.userMessageTop === null ||
+                    initialLayout.userMessageBottom === null
+                ) {
+                    responseAutoScrollRef.current.arm()
+                    animateSentUserBubble(sentMessageId, 0)
+                    return
+                }
+
+                const baselineScrollTop =
+                    preSendScrollTop !== undefined
+                        ? Math.min(preSendScrollTop, scroller.scrollTop)
+                        : scroller.scrollTop
+                const initialPlan = computeSendScrollPlan({
+                    viewportHeight: initialLayout.viewportHeight,
+                    trailingHeight: initialLayout.trailingHeight,
+                    userMessageTop: initialLayout.userMessageTop,
+                    userMessageBottom: initialLayout.userMessageBottom,
+                    currentScrollTop: baselineScrollTop,
+                    streamingAnchorTopGapPx: initialLayout.streamingAnchorTopGapPx
+                })
+
+                applyReservedResponseSpace(sentMessageId, initialPlan.reservedResponseSpacePx)
+
+                const maxScrollTop = Math.max(0, scroller.scrollHeight - scroller.clientHeight)
+                const initialTargetOffset = Math.min(initialPlan.targetScrollTop, maxScrollTop)
+                const armOrStopAfterLanding = (landedOffset: number, maxAnchor: number) => {
+                    if (!isStreamingOrSubmittedRef.current) {
+                        responseAutoScrollRef.current.reset()
+                        syncBottomStateFromOffsetRef.current(landedOffset)
+                        return
+                    }
+                    if (landedOffset >= maxAnchor - CHAT_SCROLL_CONFIG.scrollThresholdPx) {
+                        responseAutoScrollRef.current.stop()
+                        updateBottomState(false)
+                    } else {
+                        responseAutoScrollRef.current.arm()
+                        syncBottomStateFromOffsetRef.current(landedOffset)
+                        stepResponseAutoScrollRef.current()
+                    }
+                }
+
+                // Short or brand-new threads already have room beneath the sent message, so
+                // skip the send glide and simply arm response auto-scroll.
+                if (
+                    !initialPlan.shouldScroll ||
+                    initialTargetOffset <=
+                        scroller.scrollTop + SEND_SCROLL_CONFIG.minAnimatedDistancePx
+                ) {
+                    recordScrollPosition(scroller)
+                    armOrStopAfterLanding(
+                        scroller.scrollTop,
+                        initialPlan.maxResponseAnchorScrollTop
+                    )
                     animateSentUserBubble(sentMessageId, 0)
                     return
                 }
@@ -1781,33 +2043,41 @@ export const Messages = forwardRef<
                 ).matches
                 const startOffset = resolveSendScrollStartOffset({
                     currentOffset: scroller.scrollTop,
-                    targetOffset: initialTarget.targetScrollTop,
+                    targetOffset: initialTargetOffset,
                     viewportSize: scroller.clientHeight
                 })
-                const distance = initialTarget.targetScrollTop - startOffset
+                const distance = initialTargetOffset - startOffset
 
-                if (
-                    prefersReducedMotion ||
-                    Math.abs(distance) < SEND_SCROLL_CONFIG.minAnimatedDistancePx
-                ) {
-                    if (initialTarget.reachedStreamingLimit) {
-                        shouldStickToBottomRef.current = false
-                        updateBottomState(false)
-                    } else {
-                        updateBottomState(true)
+                if (prefersReducedMotion || distance < SEND_SCROLL_CONFIG.minAnimatedDistancePx) {
+                    programmaticScrollRef.current = {
+                        from: scroller.scrollTop,
+                        target: initialTargetOffset,
+                        at: performance.now()
                     }
-                    scroller.scrollTo({ top: initialTarget.targetScrollTop, behavior: "auto" })
-                    lastScrollOffsetRef.current = scroller.scrollTop
+                    scroller.scrollTo({ top: initialTargetOffset, behavior: "auto" })
+                    recordScrollPosition(scroller)
+                    armOrStopAfterLanding(
+                        scroller.scrollTop,
+                        initialPlan.maxResponseAnchorScrollTop
+                    )
                     animateSentUserBubble(sentMessageId, 0)
                     return
                 }
 
-                updateBottomState(!initialTarget.reachedStreamingLimit)
+                // Yield response auto-scroll while the send glide owns scrollTop.
+                responseAutoScrollRef.current.reset()
+                updateBottomState(
+                    initialTargetOffset <
+                        initialPlan.maxResponseAnchorScrollTop -
+                            CHAT_SCROLL_CONFIG.scrollThresholdPx
+                )
 
                 // The clock starts on the first painted frame, not here: the send's commit is
                 // heavy, and a clock started now would spend most of the glide before the
                 // reader sees any of it.
                 let animation: ReturnType<typeof createSendScrollAnimation> | null = null
+                let highestTargetOffset = initialTargetOffset
+                let settledInitialTarget = false
 
                 const tick = (frameTime: number) => {
                     const activeScroller = scrollerRef.current
@@ -1816,36 +2086,104 @@ export const Messages = forwardRef<
                         return
                     }
 
-                    const liveTarget = getStreamingTargetRef.current()
-                    if (!liveTarget) {
+                    const liveAssistantId =
+                        lastMessageRef.current?.role === "assistant"
+                            ? lastMessageRef.current.id
+                            : undefined
+                    const liveLayout = measureScrollLayout(liveAssistantId)
+                    if (
+                        !liveLayout ||
+                        liveLayout.userMessageTop === null ||
+                        liveLayout.userMessageBottom === null
+                    ) {
                         sendScrollAnimationRef.current = null
                         return
                     }
 
-                    animation ??= createSendScrollAnimation({
-                        startOffset,
-                        initialTargetOffset: liveTarget.targetScrollTop,
-                        startTime: frameTime
+                    const livePlan = computeSendScrollPlan({
+                        viewportHeight: liveLayout.viewportHeight,
+                        trailingHeight: liveLayout.trailingHeight,
+                        userMessageTop: liveLayout.userMessageTop,
+                        userMessageBottom: liveLayout.userMessageBottom,
+                        currentScrollTop: startOffset,
+                        streamingAnchorTopGapPx: liveLayout.streamingAnchorTopGapPx
                     })
+
+                    // On the first painted frame, composer ResizeObserver has updated
+                    // --chat-composer-height after clearing the draft. Re-settle reserved space
+                    // before launching the curve so a tall cleared draft never overshoots.
+                    if (!settledInitialTarget) {
+                        settledInitialTarget = true
+                        applyReservedResponseSpace(sentMessageId, livePlan.reservedResponseSpacePx)
+                    }
+
+                    const liveMaxScrollTop = Math.max(
+                        0,
+                        activeScroller.scrollHeight - activeScroller.clientHeight
+                    )
+                    const liveRequiredScrollTop =
+                        liveLayout.responseBottom !== null
+                            ? Math.max(
+                                  0,
+                                  liveLayout.responseBottom +
+                                      liveLayout.trailingHeight -
+                                      liveLayout.viewportHeight
+                              )
+                            : 0
+                    const rawTarget = Math.min(
+                        Math.max(livePlan.targetScrollTop, liveRequiredScrollTop),
+                        livePlan.maxResponseAnchorScrollTop
+                    )
+                    const settledTarget = Math.min(liveMaxScrollTop, rawTarget)
+
+                    if (!animation) {
+                        if (
+                            settledTarget <=
+                            startOffset + SEND_SCROLL_CONFIG.minAnimatedDistancePx
+                        ) {
+                            sendScrollAnimationRef.current = null
+                            armOrStopAfterLanding(
+                                activeScroller.scrollTop,
+                                livePlan.maxResponseAnchorScrollTop
+                            )
+                            return
+                        }
+                        highestTargetOffset = settledTarget
+                        animation = createSendScrollAnimation({
+                            startOffset,
+                            initialTargetOffset: settledTarget,
+                            startTime: frameTime
+                        })
+                    }
+
+                    // Keep the glide target monotonically non-decreasing within the live scroll
+                    // range so mid-flight message state changes never fling the view back up.
+                    const targetOffset = Math.min(
+                        liveMaxScrollTop,
+                        Math.max(highestTargetOffset, settledTarget)
+                    )
+                    highestTargetOffset = targetOffset
 
                     const { offset, done } = animation.step({
                         time: frameTime,
-                        targetOffset: liveTarget.targetScrollTop
+                        targetOffset
                     })
 
                     activeScroller.scrollTop = offset
-                    lastScrollOffsetRef.current = activeScroller.scrollTop
+                    recordScrollPosition(activeScroller)
 
                     if (done) {
                         sendScrollAnimationRef.current = null
-                        if (liveTarget.reachedStreamingLimit) {
-                            shouldStickToBottomRef.current = false
-                            updateBottomState(false)
-                        } else {
-                            shouldStickToBottomRef.current = true
-                            updateBottomState(true)
+                        programmaticScrollRef.current = {
+                            from: startOffset,
+                            target: activeScroller.scrollTop,
+                            at: performance.now()
                         }
                         updateJumpToBottomVisible(jumpToBottomIntentRef.current.reset())
+                        armOrStopAfterLanding(
+                            activeScroller.scrollTop,
+                            livePlan.maxResponseAnchorScrollTop
+                        )
                         return
                     }
 
@@ -1862,7 +2200,7 @@ export const Messages = forwardRef<
 
                 if (startOffset !== scroller.scrollTop) {
                     scroller.scrollTo({ top: startOffset, behavior: "auto" })
-                    lastScrollOffsetRef.current = scroller.scrollTop
+                    recordScrollPosition(scroller)
                 }
 
                 // After the glide's frame is queued, so each frame the handoff reads the
@@ -1871,28 +2209,15 @@ export const Messages = forwardRef<
             },
             [
                 animateSentUserBubble,
+                applyReservedResponseSpace,
                 cancelSendScrollAnimation,
                 endBottomTrip,
+                measureScrollLayout,
+                recordScrollPosition,
                 updateBottomState,
                 updateJumpToBottomVisible
             ]
         )
-
-        const scrollToStreamingEdge = useCallback(() => {
-            if (useChatStore.getState().targetMode === "edit") return
-            const scroller = scrollerRef.current
-            if (!scroller) return
-
-            const target = getStreamingTarget()
-            if (!target) return
-
-            if (target.reachedStreamingLimit) {
-                shouldStickToBottomRef.current = false
-                updateBottomState(false)
-            }
-
-            scroller.scrollTo({ top: target.targetScrollTop, behavior: "auto" })
-        }, [getStreamingTarget, updateBottomState])
 
         useImperativeHandle(
             ref,
@@ -1909,10 +2234,29 @@ export const Messages = forwardRef<
         )
         lastUserMessageIdRef.current = lastUserMessage?.id
 
-        useEffect(() => {
-            void lastUserMessage?.id
-            allowUnboundedStreamingFollowRef.current = false
-        }, [lastUserMessage?.id])
+        const activeReservedSpacePx = useMemo(() => {
+            if (!reservedResponseSpace) return 0
+            if (lastUserMessage?.id === reservedResponseSpace.userMessageId) {
+                return reservedResponseSpace.heightPx
+            }
+            // Carry the previous turn's reserved height onto the incoming loader until
+            // useLayoutEffect measures the newly committed user message, preventing a
+            // 1-frame scrollHeight collapse and browser scrollTop clamp.
+            if (
+                pendingSendScrollRef.current &&
+                showTypingLoader &&
+                lastMessage?.role !== "assistant"
+            ) {
+                return reservedResponseSpace.heightPx
+            }
+            return 0
+        }, [lastMessage?.role, lastUserMessage?.id, reservedResponseSpace, showTypingLoader])
+
+        const responseSlotStyle = useMemo(
+            () =>
+                activeReservedSpacePx > 0 ? { minHeight: `${activeReservedSpacePx}px` } : undefined,
+            [activeReservedSpacePx]
+        )
         const handleSwitchModel = useMemo(
             () =>
                 lastUserMessage
@@ -1990,57 +2334,67 @@ export const Messages = forwardRef<
                 <Loader variant="typing" size="md" />
             </div>
         )
-        const renderedMessageRows = messageRows.map((row) => (
-            <div
-                key={row.message.id}
-                className={
-                    row.message.role === "assistant" && row.message.id === lastMessage?.id
-                        ? RESPONSE_SPACE_CLASS
-                        : undefined
-                }
-            >
-                {showTypingLoader &&
-                row.message.role === "assistant" &&
-                row.message.id === lastMessage?.id ? (
-                    typingLoader
-                ) : (
-                    <MessageRow
-                        message={row.message}
-                        renderFingerprint={row.renderFingerprint}
-                        liveRenderFingerprint={row.liveRenderFingerprint}
-                        footerMetadataKey={row.footerMetadataKey}
-                        isStreamingMessage={row.isStreamingMessage}
-                        isEditing={row.isEditing}
-                        initialConfig={
-                            row.isEditing
-                                ? getRetryTargetAssistantConfig(
-                                      messages as Parameters<
-                                          typeof getRetryTargetAssistantConfig
-                                      >[0],
-                                      row.message.id
-                                  )
-                                : undefined
-                        }
-                        folderId={folderId}
-                        isFirstMessage={row.isFirstMessage}
-                        hasActiveTarget={row.hasActiveTarget}
-                        retryMessage={row.retryMessage}
-                        onRetry={onRetry ? stableOnRetry : undefined}
-                        onSwitchModel={copyOnlyActions ? undefined : handleSwitchModel}
-                        onBranch={onBranch ? stableOnBranch : undefined}
-                        onEdit={copyOnlyActions ? undefined : handleEdit}
-                        onSaveEdit={handleSaveEdit}
-                        onCancelEdit={handleCancelEdit}
-                        onFilePreview={handleFilePreview}
-                        requiresVisionForModelSelection={threadHasVisionImageAttachments}
-                        requiresNativePdfForModelSelection={threadHasPdfAttachments}
-                        threadId={threadId}
-                        sharedThreadId={sharedThreadId}
-                        copyOnlyActions={copyOnlyActions}
-                    />
-                )}
-            </div>
-        ))
+        const errorNotice =
+            status === "error" &&
+            !lastMessage?.parts.some((part) => part.type === "data-context-error") ? (
+                <ChatErrorNotice
+                    error={error}
+                    onRetry={lastUserMessage ? () => stableOnRetry(lastUserMessage) : undefined}
+                    onSwitchModel={handleSwitchModel}
+                />
+            ) : null
+        const rendersTrailingResponseSlot =
+            lastMessage?.role !== "assistant" && (showTypingLoader || activeReservedSpacePx > 0)
+        const renderedMessageRows = messageRows.map((row) => {
+            const isLastAssistantRow =
+                row.message.role === "assistant" && row.message.id === lastMessage?.id
+            return (
+                <div
+                    key={row.message.id}
+                    ref={isLastAssistantRow ? responseSlotRef : undefined}
+                    style={isLastAssistantRow ? responseSlotStyle : undefined}
+                >
+                    {showTypingLoader && isLastAssistantRow ? (
+                        typingLoader
+                    ) : (
+                        <MessageRow
+                            message={row.message}
+                            renderFingerprint={row.renderFingerprint}
+                            liveRenderFingerprint={row.liveRenderFingerprint}
+                            footerMetadataKey={row.footerMetadataKey}
+                            isStreamingMessage={row.isStreamingMessage}
+                            isEditing={row.isEditing}
+                            initialConfig={
+                                row.isEditing
+                                    ? getRetryTargetAssistantConfig(
+                                          messages as Parameters<
+                                              typeof getRetryTargetAssistantConfig
+                                          >[0],
+                                          row.message.id
+                                      )
+                                    : undefined
+                            }
+                            folderId={folderId}
+                            isFirstMessage={row.isFirstMessage}
+                            hasActiveTarget={row.hasActiveTarget}
+                            retryMessage={row.retryMessage}
+                            onRetry={onRetry ? stableOnRetry : undefined}
+                            onSwitchModel={copyOnlyActions ? undefined : handleSwitchModel}
+                            onBranch={onBranch ? stableOnBranch : undefined}
+                            onEdit={copyOnlyActions ? undefined : handleEdit}
+                            onSaveEdit={handleSaveEdit}
+                            onCancelEdit={handleCancelEdit}
+                            onFilePreview={handleFilePreview}
+                            requiresVisionForModelSelection={threadHasVisionImageAttachments}
+                            requiresNativePdfForModelSelection={threadHasPdfAttachments}
+                            threadId={threadId}
+                            sharedThreadId={sharedThreadId}
+                            copyOnlyActions={copyOnlyActions}
+                        />
+                    )}
+                </div>
+            )
+        })
         const virtualizedMessageRows = renderedMessageRows.slice(0, virtualizedMessageCount)
         const directMessageRows = renderedMessageRows.slice(virtualizedMessageCount)
 
@@ -2048,6 +2402,10 @@ export const Messages = forwardRef<
             void messages.length
             void lastMessage?.id
             void status
+            void showTypingLoader
+
+            const wasStreaming = wasStreamingOrSubmittedRef.current
+            wasStreamingOrSubmittedRef.current = isStreamingOrSubmitted
 
             const pendingSend = hasPendingSendScroll() ? pendingSendScrollRef.current : null
             if (pendingSend) {
@@ -2056,7 +2414,7 @@ export const Messages = forwardRef<
                     lastUserMessage.id !== pendingSend.previousLastUserMessageId
                 ) {
                     pendingSendScrollRef.current = null
-                    startSendScrollAnimation(lastUserMessage.id)
+                    startSendScrollAnimation(lastUserMessage.id, pendingSend.preSendScrollTop)
                     return
                 }
                 if (status === "error") {
@@ -2071,19 +2429,52 @@ export const Messages = forwardRef<
                 return
             }
 
-            if (!shouldStickToBottomRef.current || Date.now() < autoFollowPausedUntilRef.current) {
+            if (!isStreamingOrSubmitted) {
+                if (wasStreaming) {
+                    responseAutoScrollRef.current.reset()
+                }
                 return
             }
 
-            scrollToStreamingEdge()
+            // A non-send turn started (retry, edit-and-retry, or remote stream): reset any stale
+            // state from earlier turns and arm response auto-scroll only if the response start is
+            // currently in view and above the top cap.
+            if (!wasStreaming) {
+                responseAutoScrollRef.current.reset()
+                const scroller = scrollerRef.current
+                const layout = measureScrollLayout(
+                    lastMessage?.role === "assistant" ? lastMessage.id : undefined
+                )
+                if (
+                    scroller &&
+                    layout &&
+                    layout.responseTop !== null &&
+                    canArmForVisibleResponse({
+                        currentScrollTop: scroller.scrollTop,
+                        responseTop: layout.responseTop,
+                        viewportHeight: layout.viewportHeight,
+                        streamingAnchorTopGapPx: layout.streamingAnchorTopGapPx
+                    })
+                ) {
+                    responseAutoScrollRef.current.arm()
+                } else {
+                    responseAutoScrollRef.current.stop()
+                }
+            }
+
+            stepResponseAutoScroll()
         }, [
-            lastMessage?.id,
             hasPendingSendScroll,
+            isStreamingOrSubmitted,
+            lastMessage?.id,
+            lastMessage?.role,
             lastUserMessage?.id,
+            measureScrollLayout,
             messages.length,
-            scrollToStreamingEdge,
+            showTypingLoader,
             startSendScrollAnimation,
-            status
+            status,
+            stepResponseAutoScroll
         ])
 
         useEffect(() => {
@@ -2108,19 +2499,33 @@ export const Messages = forwardRef<
         useEffect(() => {
             void threadKey
 
+            const previousThreadId = previousThreadIdRef.current
+            previousThreadIdRef.current = threadId
+
             // Creating a new thread swaps threadKey from "chat" (or folder id) to the
-            // persisted thread id while the first message's send glide may still be in
-            // flight. Preserve that glide instead of cutting it short.
-            const activeSendMessageId = sendScrollAnimationRef.current?.messageId
-            if (activeSendMessageId && activeSendMessageId === lastUserMessageIdRef.current) {
+            // persisted thread id once POST /chat returns. Preserve the in-flight glide,
+            // reserved response space, and response auto-scroll state instead of resetting
+            // and jumping to the bottom.
+            if (
+                isAdoptedNewThreadTransition({
+                    previousThreadId,
+                    nextThreadId: threadId,
+                    lastSentUserMessageId: lastSentUserMessageIdRef.current,
+                    currentLastUserMessageId: lastUserMessageIdRef.current
+                })
+            ) {
                 return
             }
 
             endBottomTrip()
             cancelSendScrollAnimation({ clearPending: true })
-            shouldStickToBottomRef.current = true
-            allowUnboundedStreamingFollowRef.current = false
+            responseAutoScrollRef.current.reset()
+            programmaticScrollRef.current = null
+            lastSentUserMessageIdRef.current = undefined
+            reservedResponseSpaceRef.current = null
+            setReservedResponseSpace(null)
             lastScrollOffsetRef.current = null
+            lastDistanceFromBottomRef.current = null
             if (scrollIdleTimerRef.current !== null) {
                 clearTimeout(scrollIdleTimerRef.current)
                 scrollIdleTimerRef.current = null
@@ -2140,6 +2545,7 @@ export const Messages = forwardRef<
             cancelSendScrollAnimation,
             endBottomTrip,
             scrollToBottom,
+            threadId,
             threadKey,
             updateBottomState,
             updateJumpToBottomVisible,
@@ -2154,10 +2560,12 @@ export const Messages = forwardRef<
 
             let frameId: number | null = null
             const observer = new ResizeObserver(() => {
+                const mode = responseAutoScrollRef.current.getMode()
                 if (
+                    !isStreamingOrSubmittedRef.current ||
                     hasPendingSendScroll() ||
                     sendScrollAnimationRef.current ||
-                    !shouldStickToBottomRef.current ||
+                    (mode !== "armed" && mode !== "following") ||
                     Date.now() < autoFollowPausedUntilRef.current
                 ) {
                     return
@@ -2168,18 +2576,20 @@ export const Messages = forwardRef<
                 }
 
                 frameId = requestAnimationFrame(() => {
-                    if (
-                        hasPendingSendScroll() ||
-                        sendScrollAnimationRef.current ||
-                        !shouldStickToBottomRef.current ||
-                        Date.now() < autoFollowPausedUntilRef.current
-                    )
-                        return
-                    scrollToStreamingEdge()
+                    frameId = null
+                    stepResponseAutoScrollRef.current()
                 })
             })
 
             observer.observe(target)
+            if (lastMessage?.role === "assistant" && !showTypingLoader) {
+                const assistantElement = target.querySelector<HTMLElement>(
+                    `[data-message-id="${CSS.escape(lastMessage.id)}"]`
+                )
+                if (assistantElement) {
+                    observer.observe(assistantElement)
+                }
+            }
 
             return () => {
                 if (frameId !== null) {
@@ -2187,7 +2597,7 @@ export const Messages = forwardRef<
                 }
                 observer.disconnect()
             }
-        }, [hasPendingSendScroll, scrollToStreamingEdge])
+        }, [hasPendingSendScroll, lastMessage?.id, lastMessage?.role, showTypingLoader])
 
         useEffect(() => {
             if (!onQuoteSelection) {
@@ -2278,6 +2688,7 @@ export const Messages = forwardRef<
                     }
                 >
                     <div
+                        ref={paddedWrapperRef}
                         className={cn(
                             // Room for the docked composer, plus the temporary chat's Keep pill
                             // when it floats above it.
@@ -2300,26 +2711,17 @@ export const Messages = forwardRef<
                             ) : null}
                             {directMessageRows}
 
-                            {showTypingLoader && lastMessage?.role !== "assistant" && (
-                                <div className={RESPONSE_SPACE_CLASS}>{typingLoader}</div>
+                            {/* A failed send keeps its reserved room, so the notice sits inside it,
+                                right under the message, instead of below the composer. */}
+                            {rendersTrailingResponseSlot ? (
+                                <div ref={responseSlotRef} style={responseSlotStyle}>
+                                    {showTypingLoader ? typingLoader : errorNotice}
+                                </div>
+                            ) : (
+                                errorNotice
                             )}
 
-                            {status === "error" &&
-                                !lastMessage?.parts.some(
-                                    (part) => part.type === "data-context-error"
-                                ) && (
-                                    <ChatErrorNotice
-                                        error={error}
-                                        onRetry={
-                                            lastUserMessage
-                                                ? () => onRetry?.(lastUserMessage)
-                                                : undefined
-                                        }
-                                        onSwitchModel={handleSwitchModel}
-                                    />
-                                )}
-
-                            <div className="min-h-12" aria-hidden="true" />
+                            <div ref={trailingSpacerRef} className="min-h-12" aria-hidden="true" />
                         </div>
                     </div>
                 </div>

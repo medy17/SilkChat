@@ -293,12 +293,17 @@ const ChatContent = ({ threadId: routeThreadId, folderId, isActiveRoute = true }
     const chatColumnRef = useRef<HTMLDivElement>(null)
     const isAtBottomRef = useRef(isAtBottom)
     isAtBottomRef.current = isAtBottom
+    const isLiveMessageStreamRef = useRef(isLiveMessageStream)
+    isLiveMessageStreamRef.current = isLiveMessageStream
     useLayoutEffect(() => {
         const column = chatColumnRef.current
         if (!column || !reservesKeepPillSpace) return
         column.style.setProperty("--chat-keep-pill-space", KEEP_PILL_SPACE)
-        // Growing the room doesn't scroll, so a reader at the bottom is carried down to it.
-        if (isAtBottomRef.current) messagesRef.current?.scrollToBottom("smooth")
+        // Growing the room doesn't scroll, so an idle reader at the bottom is carried down to it.
+        // Skip during an active send/stream so we never hijack the send glide or response auto-scroll.
+        if (isAtBottomRef.current && !isLiveMessageStreamRef.current) {
+            messagesRef.current?.scrollToBottom("smooth")
+        }
         return () => {
             column.style.removeProperty("--chat-keep-pill-space")
         }
