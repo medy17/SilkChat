@@ -1,16 +1,56 @@
+import { rehypeCallouts, remarkKeepListNumbers } from "@/lib/reply-markdown-plugins"
 import { cn } from "@/lib/utils"
+import { cjk } from "@streamdown/cjk"
 import { code } from "@streamdown/code"
 import { math } from "@streamdown/math"
 import type React from "react"
 import { createElement } from "react"
-import type { Components, ExtraProps, PluginConfig } from "streamdown"
+import {
+    type Components,
+    type ExtraProps,
+    type PluginConfig,
+    defaultComponents,
+    defaultRehypePlugins,
+    defaultRemarkPlugins
+} from "streamdown"
 import { Codeblock } from "./codeblock"
+import { MarkdownBlockquote } from "./markdown-blockquote"
 import { MarkdownTable } from "./markdown-table"
 import { Checkbox } from "./ui/checkbox"
 
 export const streamdownPlugins: PluginConfig = {
+    cjk,
     code,
     math
+}
+
+export const streamdownRemarkPlugins = [
+    ...Object.values(defaultRemarkPlugins),
+    remarkKeepListNumbers
+]
+
+export const streamdownRehypePlugins = [...Object.values(defaultRehypePlugins), rehypeCallouts]
+
+// Streamdown opens every link in a new tab, footnote jumps included. Footnote ids repeat across
+// replies, so the jump stays inside the reply it was clicked in.
+const MarkdownLink = (props: React.JSX.IntrinsicElements["a"] & ExtraProps) => {
+    const { href } = props
+    if (!href?.startsWith("#")) {
+        return createElement(defaultComponents.a as React.ComponentType<typeof props>, props)
+    }
+
+    const { node: _node, target: _target, rel: _rel, ...anchorProps } = props
+    return createElement("a", {
+        ...anchorProps,
+        "data-streamdown": "link",
+        onClick: (event: React.MouseEvent<HTMLAnchorElement>) => {
+            event.preventDefault()
+            event.currentTarget
+                .closest(".markdown-content")
+                ?.querySelector(`[id="${CSS.escape(href.slice(1))}"]`)
+                ?.scrollIntoView({ block: "center" })
+        }
+    })
 }
 
 const OrderedList = ({
@@ -20,10 +60,11 @@ const OrderedList = ({
     style,
     ...props
 }: React.JSX.IntrinsicElements["ol"] & ExtraProps) => {
-    const itemCount =
-        node?.children.filter((child) => child.type === "element" && child.tagName === "li")
-            .length ?? 0
-    const lastNumber = Number(start ?? 1) + Math.max(itemCount - 1, 0)
+    let lastNumber = Number(start ?? 1) - 1
+    for (const child of node?.children ?? []) {
+        if (child.type !== "element" || child.tagName !== "li") continue
+        lastNumber = Number(child.properties.value ?? lastNumber + 1)
+    }
 
     return createElement("ol", {
         className: cn("list-decimal whitespace-normal", className),
@@ -102,6 +143,8 @@ const TableCell = ({
     )
 
 export const streamdownComponents: Components = {
+    a: MarkdownLink,
+    blockquote: MarkdownBlockquote,
     code: Codeblock as Components["code"],
     inlineCode: Codeblock as Components["inlineCode"],
     input: TaskCheckbox,

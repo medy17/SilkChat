@@ -80,6 +80,12 @@ const COPIED_SOURCES = [
         license: "CC0-1.0",
         url: "https://github.com/simple-icons/simple-icons",
         texts: ["LICENSE.md"]
+    },
+    {
+        name: "T3 Code",
+        license: "MIT",
+        url: "https://github.com/pingdotgg/t3code",
+        texts: ["LICENSE"]
     }
 ]
 

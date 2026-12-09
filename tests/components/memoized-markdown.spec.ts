@@ -35,6 +35,62 @@ Object.defineProperty(window, "matchMedia", {
 })
 
 describe("MemoizedMarkdown", () => {
+    const renderMarkdown = (content: string) =>
+        render(React.createElement(MemoizedMarkdown, { content })).container
+
+    it("keeps list numbers that skip ahead and counts the ones that don't", () => {
+        const numbersOf = (content: string) =>
+            Array.from(renderMarkdown(content).querySelectorAll("li"), (item) =>
+                item.getAttribute("value")
+            )
+
+        expect(numbersOf("3. Third\n5. Fifth\n6. Sixth")).toEqual([null, "5", null])
+        expect(numbersOf("1. A\n1. B\n1. C")).toEqual([null, null, null])
+    })
+
+    it("turns GitHub callouts into labeled quotes and leaves other quotes alone", () => {
+        const container = renderMarkdown(
+            "> [!WARNING]\n> Careful **here**.\n\nBetween\n\n> [!OTHER]\n> Plain"
+        )
+        const [callout, quote] = Array.from(container.querySelectorAll("blockquote"))
+
+        expect(callout.getAttribute("data-callout")).toBe("warning")
+        expect(callout.textContent?.trim()).toBe("Warning\nCareful here.")
+        expect(quote.hasAttribute("data-callout")).toBe(false)
+        expect(quote.textContent).toContain("[!OTHER]")
+    })
+
+    it("closes bold text and links next to Japanese punctuation", () => {
+        const container = renderMarkdown(
+            "**「重要」**です。これは**注意：**必要です。 https://example.com/a。次へ"
+        )
+
+        expect(
+            Array.from(
+                container.querySelectorAll('[data-streamdown="strong"]'),
+                (bold) => bold.textContent
+            )
+        ).toEqual(["「重要」", "注意："])
+        expect(container.querySelector("a")?.getAttribute("href")).toBe("https://example.com/a")
+    })
+
+    it("jumps to a footnote in the same reply instead of opening a tab", () => {
+        const first = renderMarkdown("First[^1]\n\n[^1]: First note")
+        const second = renderMarkdown("Second[^1]\n\n[^1]: Second note")
+        const jumps: Element[] = []
+        Element.prototype.scrollIntoView = function () {
+            jumps.push(this)
+        }
+
+        const link = second.querySelector("a[data-footnote-ref]") as HTMLAnchorElement
+        expect(link.target).toBe("")
+        link.click()
+
+        expect(jumps).toHaveLength(1)
+        expect(second.contains(jumps[0])).toBe(true)
+        expect(first.contains(jumps[0])).toBe(false)
+    })
+
     it("shows the rest of a finished reply after an unclosed carousel", () => {
         render(
             React.createElement(MemoizedMarkdown, {

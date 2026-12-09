@@ -24,7 +24,12 @@ import { RecipeCard } from "./recipe-card"
 import { SilkAppBlock, type SilkAppSourceProps } from "./silk-app/silk-app-block"
 import { VideoEmbed } from "./video-embed"
 import { VisualReferences } from "./visual-references"
-import { streamdownComponents, streamdownPlugins } from "./streamdown-config"
+import {
+    streamdownComponents,
+    streamdownPlugins,
+    streamdownRehypePlugins,
+    streamdownRemarkPlugins
+} from "./streamdown-config"
 
 const MAYBE_LINK_DEFINITION_PATTERN = /^ {0,3}\[(?!\^)[^\]\n]+\]:/m
 const CODE_FENCE_BLOCK_PATTERN = /^ {0,3}(`{3,}|~{3,})/
@@ -62,6 +67,8 @@ const MarkdownBody = memo(({ content, isAnimating }: { content: string; isAnimat
         parseIncompleteMarkdown={isAnimating}
         parseMarkdownIntoBlocksFn={parseBlocksWithLinkDefinitions}
         plugins={streamdownPlugins}
+        rehypePlugins={streamdownRehypePlugins}
+        remarkPlugins={streamdownRemarkPlugins}
     >
         {normalizeMarkdownMathDelimiters(content, { streaming: isAnimating })}
     </Streamdown>
