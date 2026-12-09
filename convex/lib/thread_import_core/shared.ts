@@ -1,7 +1,14 @@
+import { collapseBlankLines, replaceOutsideFences } from "@/lib/markdown-scan"
+import { isDocumentExtension, isSupportedFile } from "../file_constants"
 import type { ImportedMessageRole, ParsedAttachmentReference } from "./types"
 
-const IMAGE_ATTACHMENT_REGEX = /!\[([^\]]*)\]\(\s*(https?:\/\/[\s\S]*?)\s*\)/g
-const FILE_ATTACHMENT_REGEX = /\[([^\]]+)\]\(\s*(https?:\/\/[\s\S]*?)\s*\)/g
+// Exports put each attachment alone on its own line, so anything inside a sentence stays there.
+// Older SilkChat exports list reference images as bullets. URLs may hold balanced brackets, as in
+// "notes (1).txt".
+const IMAGE_ATTACHMENT_REGEX =
+    /^(?:- )?!\[([^\]\n]*)\]\(\s*(https?:\/\/(?:[^()]|\([^()]*\))*?)\s*\)[ \t]*$/gm
+const FILE_ATTACHMENT_REGEX =
+    /^\[([^\]\n]+)\]\(\s*(https?:\/\/(?:[^()]|\([^()]*\))*?)\s*\)[ \t]*$/gm
 
 const MIME_EXTENSION_MAP: Record<string, string> = {
     "image/png": ".png",
@@ -23,10 +30,7 @@ const MIME_EXTENSION_MAP: Record<string, string> = {
 }
 
 export const normalizeSpacing = (value: string) =>
-    value
-        .replace(/\r\n/g, "\n")
-        .replace(/\n{3,}/g, "\n\n")
-        .trim()
+    collapseBlankLines(value.replace(/\r\n/g, "\n")).trim()
 
 export const normalizeTitle = (value: string) =>
     value
@@ -150,10 +154,13 @@ export const inferFilenameFromUrl = (url: string) => {
     }
 }
 
-export const stripAttachmentMarkup = (content: string) => {
+// Moves images and attached files out of the text. Other services' exports don't mark their
+// attachments, so a link only counts as a file when its name or address has a file type.
+// `allLinksAreFiles` is for text known to hold nothing but attachments.
+export const stripAttachmentMarkup = (content: string, { allLinksAreFiles = false } = {}) => {
     const attachments: ParsedAttachmentReference[] = []
 
-    const withoutImages = content.replace(IMAGE_ATTACHMENT_REGEX, (_, alt: string, url: string) => {
+    const withoutImages = replaceOutsideFences(content, IMAGE_ATTACHMENT_REGEX, (_, alt, url) => {
         const normalizedUrl = url.replace(/\s+/g, "")
         const filename = sanitizeFilename(alt || inferFilenameFromUrl(normalizedUrl), "image")
         attachments.push({
@@ -164,10 +171,19 @@ export const stripAttachmentMarkup = (content: string) => {
         return ""
     })
 
-    const withoutFiles = withoutImages.replace(
+    const withoutFiles = replaceOutsideFences(
+        withoutImages,
         FILE_ATTACHMENT_REGEX,
-        (_, label: string, url: string) => {
+        (match, label, url) => {
             const normalizedUrl = url.replace(/\s+/g, "")
+            const urlFilename = inferFilenameFromUrl(normalizedUrl)
+            const isFile =
+                allLinksAreFiles ||
+                isSupportedFile(label) ||
+                isDocumentExtension(urlFilename) ||
+                /\.pdf$/i.test(urlFilename)
+            if (!isFile) return match
+
             const filename = sanitizeFilename(
                 label || inferFilenameFromUrl(normalizedUrl),
                 "attachment"

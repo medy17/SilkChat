@@ -1,5 +1,11 @@
 import { z } from "zod"
+import { maskMarkdownFences, replaceOutsideFences } from "@/lib/markdown-scan"
 import { parseRoleplayPortraits } from "@/lib/roleplay-portraits"
+import {
+    ATTACHMENTS_MARKER,
+    MESSAGE_HEADING_PATTERN,
+    THREAD_EXPORT_FORMAT
+} from "@/lib/thread-export-format"
 import {
     extractLeadingFrontmatter,
     mapRoleHeaderToRole,
@@ -10,8 +16,38 @@ import {
 } from "../shared"
 import type { ParsedThreadImportDocument } from "../types"
 
-const SECTION_HEADER_REGEX = /^###\s+(User|Assistant(?:\s*\(([^)]+)\))?|System)\s*$/gm
-const DETAILS_BLOCK_REGEX = /<details[\s\S]*?<\/details>/gi
+// T3 Chat puts reasoning in a <details> and a --- before and after every message. Other
+// collapsible sections and dividers are part of the message.
+const REASONING_BLOCK_REGEX = /<details>\s*<summary>\s*Reasoning\s*<\/summary>[\s\S]*?<\/details>/gi
+const LEADING_REASONING_REGEX = new RegExp(`^\\s*(?:${REASONING_BLOCK_REGEX.source})`)
+const TRAILING_SEPARATOR_REGEX = /(?:^|\n)---$/
+
+const readT3Section = (section: string) =>
+    stripAttachmentMarkup(
+        replaceOutsideFences(section, REASONING_BLOCK_REGEX, () => "")
+            .trim()
+            .replace(TRAILING_SEPARATOR_REGEX, "")
+    )
+
+const followsSeparator = (markdown: string, index: number) =>
+    /(?:^|\n)---\s*$/.test(markdown.slice(Math.max(0, index - 20), index))
+
+// SilkChat's own exports put reasoning first and mark where the attachments start, so the text
+// between them is kept exactly.
+const readSilkChatSection = (rawSection: string) => {
+    const section = rawSection.replace(LEADING_REASONING_REGEX, "")
+    const markerIndex = maskMarkdownFences(section).lastIndexOf(ATTACHMENTS_MARKER)
+    if (markerIndex === -1) return { text: normalizeSpacing(section), attachments: [] }
+
+    const { text, attachments } = stripAttachmentMarkup(
+        section.slice(markerIndex + ATTACHMENTS_MARKER.length),
+        { allLinksAreFiles: true }
+    )
+    return {
+        text: [normalizeSpacing(section.slice(0, markerIndex)), text].filter(Boolean).join("\n\n"),
+        attachments
+    }
+}
 
 const T3HeaderSchema = z.object({
     roleHeader: z.string().min(1),
@@ -70,11 +106,24 @@ const extractTitle = (markdown: string) => {
 export const tryParseT3ChatMarkdown = (markdown: string): ParsedThreadImportDocument | null => {
     const { body, frontmatter } = extractLeadingFrontmatter(markdown)
     const normalizedMarkdown = body.replace(/\r\n/g, "\n")
-    const sectionMatches = Array.from(normalizedMarkdown.matchAll(SECTION_HEADER_REGEX))
+    const isSilkChatExport = frontmatter.format === THREAD_EXPORT_FORMAT
+    // Our exports close every fence, so a heading inside one is an example. Elsewhere a reply that
+    // stopped mid-code leaves its fence open, and masking would swallow the messages after it.
+    const headingMatches = Array.from(
+        (isSilkChatExport ? maskMarkdownFences(normalizedMarkdown) : normalizedMarkdown).matchAll(
+            MESSAGE_HEADING_PATTERN
+        )
+    )
 
-    if (sectionMatches.length === 0) {
+    if (headingMatches.length === 0) {
         return null
     }
+
+    // When the first message follows a separator they all do, so any other heading is content.
+    const sectionMatches =
+        !isSilkChatExport && followsSeparator(normalizedMarkdown, headingMatches[0].index)
+            ? headingMatches.filter((match) => followsSeparator(normalizedMarkdown, match.index))
+            : headingMatches
 
     const parseWarnings: string[] = []
     const title = extractTitle(normalizedMarkdown)
@@ -96,13 +145,8 @@ export const tryParseT3ChatMarkdown = (markdown: string): ParsedThreadImportDocu
         const start = (match.index || 0) + match[0].length
         const end = nextMatch?.index ?? normalizedMarkdown.length
 
-        const sectionContent = normalizedMarkdown
-            .slice(start, end)
-            .replace(/^---\s*$/gm, "")
-            .replace(DETAILS_BLOCK_REGEX, "")
-            .trim()
-
-        const extracted = stripAttachmentMarkup(sectionContent)
+        const section = normalizedMarkdown.slice(start, end)
+        const extracted = isSilkChatExport ? readSilkChatSection(section) : readT3Section(section)
         if (!extracted.text && extracted.attachments.length === 0) {
             continue
         }

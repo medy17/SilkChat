@@ -68,6 +68,85 @@ Yes, here's the summary.
         })
     })
 
+    it("reads T3 Chat's layout without taking links, dividers, or headings from a message", () => {
+        const document = parseThreadImportContent({
+            fileName: "thread.md",
+            content: `# Roles
+Created: 14/09/2026, 07:19:06\\
+Last Updated: 14/09/2026, 07:19:06
+
+---
+
+### User
+
+What do the roles do?
+
+![image.png](https://files.example.com/f/abc)
+[summary.pdf](https://files.example.com/f/def)
+
+---
+
+### Assistant (model-1)
+
+<details>
+<summary>Reasoning</summary>
+
+Thinking
+
+
+</details>
+
+See [the docs](https://example.com/docs) and ![a badge](https://example.com/badge.png).
+
+### System
+
+Sets the rules.
+
+---
+
+<details><summary>More</summary>Extra</details>
+
+[Example site](https://example.com/about)
+
+
+---
+`
+        })
+
+        expect(document.title).toBe("Roles")
+        expect(document.messages).toEqual([
+            {
+                role: "user",
+                text: "What do the roles do?",
+                attachments: [
+                    {
+                        type: "image",
+                        url: "https://files.example.com/f/abc",
+                        filename: "image.png"
+                    },
+                    {
+                        type: "file",
+                        url: "https://files.example.com/f/def",
+                        filename: "summary.pdf"
+                    }
+                ]
+            },
+            {
+                role: "assistant",
+                text: [
+                    "See [the docs](https://example.com/docs) and ![a badge](https://example.com/badge.png).",
+                    "### System",
+                    "Sets the rules.",
+                    "---",
+                    "<details><summary>More</summary>Extra</details>",
+                    "[Example site](https://example.com/about)"
+                ].join("\n\n"),
+                attachments: [],
+                metadata: { modelName: "model-1" }
+            }
+        ])
+    })
+
     it("parses ChatGPT Exporter JSON and preserves expected warnings", () => {
         const document = parseThreadImportContent({
             fileName: "export.json",

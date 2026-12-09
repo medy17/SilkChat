@@ -251,6 +251,105 @@ describe("thread-export", () => {
         })
     })
 
+    const roundTrip = (text: string, files: { data: string; filename: string }[] = []) => {
+        const message = { updatedAt: 1, metadata: { modelName: "Sample (beta (free))" } }
+        const exported = serializeThreadToMarkdown({
+            thread: { _id: "round-trip", title: "Round trip", createdAt: 1, updatedAt: 1 },
+            messages: [
+                {
+                    ...message,
+                    messageId: "a",
+                    role: "assistant",
+                    createdAt: 1,
+                    parts: [
+                        { type: "text", text },
+                        ...files.map((file) => ({ type: "file" as const, ...file }))
+                    ]
+                },
+                {
+                    ...message,
+                    messageId: "b",
+                    role: "user",
+                    createdAt: 2,
+                    parts: [{ type: "text", text: "Thanks" }]
+                }
+            ],
+            publicAssetBaseUrl: "https://r2.example.com"
+        })
+        const imported = parseThreadImportContent({
+            content: exported.markdown,
+            fileName: exported.fileName
+        })
+        expect(imported.messages.map((entry) => entry.role)).toEqual(["assistant", "user"])
+        expect(imported.messages[0].metadata).toEqual({ modelName: "Sample (beta (free))" })
+        return imported.messages[0]
+    }
+
+    it.each([
+        [
+            "links",
+            "See [the docs](https://example.com/docs).\n\n[report.pdf](https://example.com/report.pdf)"
+        ],
+        ["images", "Before\n\n![Chart](https://example.com/chart.png)\n\nAfter"],
+        ["dividers", "One\n\n---\n\nTwo"],
+        ["collapsible sections", "<details><summary>More</summary>\n\nHidden\n\n</details>"],
+        ["blank lines in code", "```python\na = 1\n\n\n\nb = 2\n```"],
+        ["message headings in code", "```md\n### User\n\nHi\n```\n\nAfter"]
+    ])("keeps %s in the text across an export and re-import", (_name, text) => {
+        expect(roundTrip(text)).toMatchObject({ text, attachments: [] })
+    })
+
+    it("keeps a reply with headings named after roles in one message", () => {
+        expect(roundTrip("### System\n\nSets rules.\n\n### User\n\nAsks.").text).toBe(
+            "### System ###\n\nSets rules.\n\n### User ###\n\nAsks."
+        )
+    })
+
+    it("restores attachments of any type, even after a reply that stopped mid-code", () => {
+        expect(
+            roundTrip("```js\nconst a = 1", [
+                { data: "attachments/u/notes (1).zip", filename: "notes (1).zip" }
+            ])
+        ).toMatchObject({
+            text: "```js\nconst a = 1\n```",
+            attachments: [
+                {
+                    type: "file",
+                    filename: "notes (1).zip",
+                    url: "https://r2.example.com/attachments/u/notes%20%281%29.zip"
+                }
+            ]
+        })
+    })
+
+    it("exports reasoning in its own section and leaves it out of re-imported text", () => {
+        const exported = serializeThreadToMarkdown({
+            thread: { _id: "reasoning", title: "Reasoning", createdAt: 1, updatedAt: 1 },
+            messages: [
+                {
+                    messageId: "a",
+                    role: "assistant",
+                    createdAt: 1,
+                    updatedAt: 1,
+                    parts: [
+                        { type: "reasoning", reasoning: "Compare </details>\n\n### User" },
+                        { type: "text", text: "<details>Kept</details>" },
+                        { type: "reasoning", reasoning: "Then check." }
+                    ]
+                }
+            ],
+            publicAssetBaseUrl: "https://r2.example.com"
+        })
+
+        expect(exported.markdown).toContain(
+            "<details>\n<summary>Reasoning</summary>\n\nCompare &lt;/details&gt;\n\n### User ###\n\nThen check.\n\n</details>\n\n<details>Kept</details>"
+        )
+        expect(
+            parseThreadImportContent({ content: exported.markdown, fileName: exported.fileName })
+                .messages
+        ).toEqual([{ role: "assistant", text: "<details>Kept</details>", attachments: [] }])
+    })
+
     it("throws when a thread has no exportable content", () => {
         expect(() =>
             serializeThreadToMarkdown({

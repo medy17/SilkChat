@@ -1,5 +1,11 @@
 import { getFileTypeInfo } from "@/lib/file_constants"
+import { closeOpenFence, collapseBlankLines, replaceOutsideFences } from "@/lib/markdown-scan"
 import { parseRoleplayPortraits, type RoleplayPortrait } from "@/lib/roleplay-portraits"
+import {
+    ATTACHMENTS_MARKER,
+    MESSAGE_HEADING_PATTERN,
+    THREAD_EXPORT_FORMAT
+} from "@/lib/thread-export-format"
 import type { VisualSelection } from "@/lib/visual-selections"
 
 type ExportableRole = "user" | "assistant" | "system"
@@ -22,6 +28,7 @@ type ExportableMessagePart =
       }
     | {
           type: "reasoning"
+          reasoning?: string
       }
     | {
           type: "tool-invocation"
@@ -89,11 +96,14 @@ const textEncoder = new TextEncoder()
 const isExternalFileReference = (value: string) =>
     value.startsWith("http://") || value.startsWith("https://") || value.startsWith("data:")
 
-const normalizeSpacing = (value: string) =>
-    value
-        .replace(/\r\n/g, "\n")
-        .replace(/\n{3,}/g, "\n\n")
-        .trim()
+const normalizeSpacing = (value: string) => collapseBlankLines(value.replace(/\r\n/g, "\n")).trim()
+
+// A heading in the text that reads like the start of a message gets a closing ###. It renders the
+// same and no longer matches.
+const protectMessageText = (text: string) =>
+    closeOpenFence(
+        replaceOutsideFences(text, MESSAGE_HEADING_PATTERN, (heading) => `${heading.trimEnd()} ###`)
+    )
 
 const normalizeTitle = (value: string) =>
     value
@@ -180,12 +190,13 @@ const buildAttachmentLine = ({
     const resolvedFileName = filename || inferAttachmentFilename({ url, fallback: "attachment" })
     const fileTypeInfo = getFileTypeInfo(resolvedFileName, mimeType)
     const label = escapeMarkdownLabel(resolvedFileName || "attachment")
+    const target = url.replaceAll("(", "%28").replaceAll(")", "%29")
 
     if (fileTypeInfo.isImage) {
-        return `![${label}](${url})`
+        return `![${label}](${target})`
     }
 
-    return `[${label}](${url})`
+    return `[${label}](${target})`
 }
 
 const buildPreparedImageGenerationBlock = ({
@@ -239,7 +250,7 @@ const buildPreparedImageGenerationBlock = ({
             const label =
                 card.references?.[index]?.label ??
                 inferAttachmentFilename({ url, fallback: "reference" })
-            lines.push(`- ${buildAttachmentLine({ url, filename: label, mimeType: "image/*" })}`)
+            lines.push(buildAttachmentLine({ url, filename: label, mimeType: "image/*" }))
         })
     }
 
@@ -278,6 +289,24 @@ const buildMarkdownHeader = ({
     }
 
     return "### User"
+}
+
+// T3 Chat's layout, so either app's export reads the same. A closing tag in the reasoning would end
+// the section early.
+const buildReasoningBlock = (parts: ExportableMessagePart[]) => {
+    const reasoning = normalizeSpacing(
+        parts
+            .map((part) => (part.type === "reasoning" ? part.reasoning?.trim() : undefined))
+            .filter(Boolean)
+            .join("\n\n")
+    )
+    if (!reasoning) return ""
+
+    return [
+        "<details>\n<summary>Reasoning</summary>",
+        protectMessageText(reasoning).replace(/<\/details>/gi, "&lt;/details&gt;"),
+        "</details>"
+    ].join("\n\n")
 }
 
 const buildMessageBlock = ({
@@ -367,11 +396,15 @@ const buildMessageBlock = ({
             ? normalizeTitle(message.metadata?.modelName || message.metadata?.modelId || "")
             : undefined
 
-    const bodyLines = [textContent, attachmentLines.join("\n"), visualLines.join("\n\n")].filter(
-        Boolean
-    )
-
-    return [buildMarkdownHeader({ role: message.role, modelLabel }), "", ...bodyLines].join("\n")
+    return [
+        buildMarkdownHeader({ role: message.role, modelLabel }),
+        buildReasoningBlock(message.parts),
+        protectMessageText(textContent),
+        ...visualLines,
+        ...(attachmentLines.length > 0 ? [ATTACHMENTS_MARKER, attachmentLines.join("\n")] : [])
+    ]
+        .filter(Boolean)
+        .join("\n\n")
 }
 
 const buildThreadFrontmatter = ({
@@ -385,7 +418,7 @@ const buildThreadFrontmatter = ({
 }) => {
     const lines = [
         "---",
-        `format: ${escapeFrontmatterString("intern3-chat-markdown-v1")}`,
+        `format: ${escapeFrontmatterString(THREAD_EXPORT_FORMAT)}`,
         `thread_id: ${escapeFrontmatterString(thread._id)}`,
         `created_at: ${escapeFrontmatterString(toIsoString(thread.createdAt))}`,
         `updated_at: ${escapeFrontmatterString(toIsoString(thread.updatedAt))}`,
