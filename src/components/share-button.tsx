@@ -1,3 +1,4 @@
+import { CopyStateIcon } from "@/components/copy-state-icon"
 import { Button } from "@/components/ui/button"
 import {
     Dialog,
@@ -13,7 +14,7 @@ import { api } from "@/convex/_generated/api"
 import type { Id } from "@/convex/_generated/dataModel"
 import { copyToClipboard } from "@/lib/utils"
 import { useAction } from "convex/react"
-import { Check, Copy, Share2 } from "lucide-react"
+import { Share2 } from "lucide-react"
 import { type ReactNode, useState } from "react"
 
 interface ShareButtonProps {
@@ -123,11 +124,7 @@ export function ShareButton({
                                     className="flex-1"
                                 />
                                 <Button variant="outline" size="icon" onClick={handleCopy}>
-                                    {copied ? (
-                                        <Check className="h-4 w-4" />
-                                    ) : (
-                                        <Copy className="h-4 w-4" />
-                                    )}
+                                    <CopyStateIcon copied={copied} className="h-4 w-4" />
                                 </Button>
                             </div>
                             <p className="text-muted-foreground text-sm">

@@ -1,3 +1,4 @@
+import { CopyStateIcon } from "@/components/copy-state-icon"
 import { useImageViewerLoad } from "@/hooks/use-image-viewer-load"
 import { useImageViewerActions } from "@/hooks/use-image-viewer-actions"
 import { ImageLoadIndicator } from "@/components/library/image-load-indicator"
@@ -56,7 +57,6 @@ import { cn } from "@/lib/utils"
 import { useAction, useConvex, useMutation } from "convex/react"
 import {
     Archive,
-    Check,
     ChevronLeft,
     ChevronRight,
     Clipboard,
@@ -1025,11 +1025,11 @@ export const ImageDetailsModal = memo(function ImageDetailsModal({
                                                 isPromptCopied ? "Prompt copied" : "Copy prompt"
                                             }
                                         >
-                                            {isPromptCopied ? (
-                                                <Check className="h-4 w-4" />
-                                            ) : (
-                                                <Clipboard className="h-4 w-4" />
-                                            )}
+                                            <CopyStateIcon
+                                                copied={isPromptCopied}
+                                                icon={Clipboard}
+                                                className="h-4 w-4"
+                                            />
                                             <span className="sr-only">
                                                 {isPromptCopied ? "Copied" : "Copy Prompt"}
                                             </span>
@@ -1235,11 +1235,11 @@ export const ImageDetailsModal = memo(function ImageDetailsModal({
                                     onClick={handleCopyPrompt}
                                     aria-label={isPromptCopied ? "Prompt copied" : "Copy prompt"}
                                 >
-                                    {isPromptCopied ? (
-                                        <Check className="h-4 w-4" />
-                                    ) : (
-                                        <Clipboard className="h-4 w-4" />
-                                    )}
+                                    <CopyStateIcon
+                                        copied={isPromptCopied}
+                                        icon={Clipboard}
+                                        className="h-4 w-4"
+                                    />
                                     <span className="sr-only">
                                         {isPromptCopied ? "Copied" : "Copy Prompt"}
                                     </span>

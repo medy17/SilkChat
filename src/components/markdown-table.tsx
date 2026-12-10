@@ -1,3 +1,4 @@
+import { CopyStateIcon } from "@/components/copy-state-icon"
 import { MarkdownIcon } from "@/components/brand-icons"
 import { Button } from "@/components/ui/button"
 import {
@@ -16,7 +17,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { SPOTLIGHT_CARD_CLASS } from "@/components/renderers/spotlight-frame"
 import { cn } from "@/lib/utils"
 import * as ScrollAreaPrimitive from "@radix-ui/react-scroll-area"
-import { Check, Code, Copy, Download, FileText, Maximize2, Minimize2 } from "lucide-react"
+import { Code, Download, FileText, Maximize2, Minimize2 } from "lucide-react"
 import type React from "react"
 import { useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
@@ -245,11 +246,7 @@ export const MarkdownTable = ({
                                     type="button"
                                     variant="ghost"
                                 >
-                                    {copyFeedback ? (
-                                        <Check className="size-4" />
-                                    ) : (
-                                        <Copy className="size-4" />
-                                    )}
+                                    <CopyStateIcon copied={Boolean(copyFeedback)} />
                                 </Button>
                             </TooltipTrigger>
                         </ContextMenuTrigger>

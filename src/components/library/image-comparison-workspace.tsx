@@ -1,3 +1,4 @@
+import { CopyStateIcon } from "@/components/copy-state-icon"
 import { AnimatePresence, MotionConfig, motion, useReducedMotion } from "motion/react"
 import { useImageViewerLoad } from "@/hooks/use-image-viewer-load"
 import { useImageViewerActions } from "@/hooks/use-image-viewer-actions"
@@ -20,7 +21,6 @@ import { useSharedModels } from "@/lib/shared-models"
 import { cn } from "@/lib/utils"
 import {
     ArrowLeftRight,
-    Check,
     ChevronsLeftRight,
     Clipboard,
     Columns2,
@@ -299,11 +299,7 @@ function PanelActions({ image, label }: { image: GeneratedImage; label: "A" | "B
                     onClick={handleCopyPrompt}
                     aria-label={isPromptCopied ? "Prompt copied" : `Copy prompt for image ${label}`}
                 >
-                    {isPromptCopied ? (
-                        <Check className="h-4 w-4" />
-                    ) : (
-                        <Clipboard className="h-4 w-4" />
-                    )}
+                    <CopyStateIcon copied={isPromptCopied} icon={Clipboard} className="h-4 w-4" />
                     <span className="sr-only">{isPromptCopied ? "Copied" : "Copy Prompt"}</span>
                 </Button>
             </div>

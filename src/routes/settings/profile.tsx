@@ -1,3 +1,4 @@
+import { CopyStateIcon } from "@/components/copy-state-icon"
 import { PrototypeCreditsCard } from "@/components/credits/prototype-credits"
 import {
     AccountSettingsSkeleton,
@@ -47,7 +48,6 @@ import { createFileRoute, useNavigate, useRouter } from "@tanstack/react-router"
 import { useAction, useMutation as useConvexMutation, useQuery } from "convex/react"
 import {
     Check,
-    Copy,
     Download,
     Edit,
     Globe,
@@ -718,11 +718,10 @@ export function AccountSettingsContent() {
                                             aria-label="Copy ZIP password"
                                             onClick={() => void handleCopyAccountExportKey()}
                                         >
-                                            {accountExportKeyCopied ? (
-                                                <Check className="h-4 w-4" />
-                                            ) : (
-                                                <Copy className="h-4 w-4" />
-                                            )}
+                                            <CopyStateIcon
+                                                copied={accountExportKeyCopied}
+                                                className="h-4 w-4"
+                                            />
                                         </Button>
                                     </TooltipTrigger>
                                     <TooltipContent className="z-[80]">

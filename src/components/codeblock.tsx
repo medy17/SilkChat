@@ -1,3 +1,4 @@
+import { CopyStateIcon } from "@/components/copy-state-icon"
 import { Button } from "@/components/ui/button"
 import {
     ContextMenu,
@@ -18,7 +19,6 @@ import { SILK_APP_LANGUAGE } from "@/lib/silk-app/protocol"
 import { copyToClipboard } from "@/lib/utils"
 import {
     AlignLeft,
-    CheckIcon,
     ChevronDown,
     ChevronUp,
     Code,
@@ -413,11 +413,7 @@ export const Codeblock = memo(
                                                     }, 1000)
                                                 }}
                                             >
-                                                {didRecentlyCopied ? (
-                                                    <CheckIcon className="size-4" />
-                                                ) : (
-                                                    <CopyIcon className="size-4" />
-                                                )}
+                                                <CopyStateIcon copied={didRecentlyCopied} />
                                             </Button>
                                         </TooltipTrigger>
                                         <TooltipContent>
@@ -544,11 +540,7 @@ export const Codeblock = memo(
                                                 }, 1000)
                                             }}
                                         >
-                                            {didRecentlyCopied ? (
-                                                <CheckIcon className="size-4" />
-                                            ) : (
-                                                <CopyIcon className="size-4" />
-                                            )}
+                                            <CopyStateIcon copied={didRecentlyCopied} />
                                         </Button>
                                     </TooltipTrigger>
                                     <TooltipContent>

@@ -27,21 +27,10 @@ import { useMessageFooterStore } from "@/lib/message-footer-store"
 import { getPublicR2AssetUrl } from "@/lib/r2-public-url"
 import { captureBrowserEvent } from "@/lib/telemetry/browser"
 import { TELEMETRY_EVENTS } from "@/lib/telemetry/events"
+import { CopyStateIcon } from "@/components/copy-state-icon"
 import { cn, copyToClipboard } from "@/lib/utils"
 import type { UIMessage } from "ai"
-import {
-    Check,
-    Clock3,
-    Copy,
-    Cpu,
-    DollarSign,
-    Download,
-    Edit3,
-    Key,
-    PenOff,
-    RotateCcw,
-    Zap
-} from "lucide-react"
+import { Clock3, Cpu, DollarSign, Download, Edit3, Key, PenOff, RotateCcw, Zap } from "lucide-react"
 import {
     type CSSProperties,
     type ComponentType,
@@ -506,18 +495,7 @@ export const ChatActions = memo(
                                 className="glass-surface h-7 w-7 border text-foreground hover:bg-accent hover:text-primary"
                                 onClick={handleCopy}
                             >
-                                <div className="relative">
-                                    <Copy
-                                        className={`h-3.5 w-3.5 transition-all duration-200 ${
-                                            copied ? "scale-75 opacity-0" : "scale-100 opacity-100"
-                                        }`}
-                                    />
-                                    <Check
-                                        className={`absolute inset-0 h-3.5 w-3.5 transition-all duration-200 ${
-                                            copied ? "scale-100 opacity-100" : "scale-75 opacity-0"
-                                        }`}
-                                    />
-                                </div>
+                                <CopyStateIcon copied={copied} className="h-3.5 w-3.5" />
                             </Button>
                         </TooltipTrigger>
                         <TooltipContent side="bottom">{copied ? "Copied!" : "Copy"}</TooltipContent>

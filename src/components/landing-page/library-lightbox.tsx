@@ -1,14 +1,7 @@
 "use client"
 
-import {
-    Check,
-    ChevronLeft,
-    ChevronRight,
-    Clipboard,
-    Download,
-    ExternalLink,
-    X
-} from "lucide-react"
+import { CopyStateIcon } from "@/components/copy-state-icon"
+import { ChevronLeft, ChevronRight, Clipboard, Download, ExternalLink, X } from "lucide-react"
 import { type TouchEvent as ReactTouchEvent, useEffect, useMemo, useRef, useState } from "react"
 
 import type { GalleryImage } from "@/components/landing-page/content"
@@ -579,7 +572,7 @@ export function LibraryLightbox({ images, index, onClose, onNavigate }: LibraryL
                 onClick={handleCopyPrompt}
                 aria-label={isPromptCopied ? "Prompt copied" : "Copy prompt"}
             >
-                {isPromptCopied ? <Check className="h-4 w-4" /> : <Clipboard className="h-4 w-4" />}
+                <CopyStateIcon copied={isPromptCopied} icon={Clipboard} className="h-4 w-4" />
                 <span className="sr-only">{isPromptCopied ? "Copied" : "Copy Prompt"}</span>
             </Button>
         </div>

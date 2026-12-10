@@ -1,3 +1,4 @@
+import { CopyStateIcon } from "@/components/copy-state-icon"
 import { UserPreview } from "@/components/auth/impersonation"
 import {
     CaseDetails,
@@ -24,8 +25,6 @@ import {
     ArrowLeft,
     CalendarMinus,
     CalendarPlus,
-    Check,
-    Copy,
     Download,
     Gavel,
     History,
@@ -335,7 +334,7 @@ function DataCopyStep({
                             void navigator.clipboard.writeText(password).then(() => setCopied(true))
                         }
                     >
-                        {copied ? <Check className="size-4" /> : <Copy className="size-4" />}
+                        <CopyStateIcon copied={copied} />
                     </Button>
                 </div>
                 <div className="flex justify-end">
