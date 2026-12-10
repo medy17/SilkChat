@@ -1,18 +1,13 @@
+import { SettingsFaq, type SettingsFaqItem } from "@/components/settings/settings-faq"
+import { SettingsPageBackLink } from "@/components/settings/settings-back-button"
 import { SettingsLayout } from "@/components/settings/settings-layout"
-import {
-    Accordion,
-    AccordionContent,
-    AccordionItem,
-    AccordionTrigger
-} from "@/components/ui/accordion"
 import { Link, createFileRoute } from "@tanstack/react-router"
-import type { ReactNode } from "react"
 
 export const Route = createFileRoute("/settings/computer-guide")({
     component: ComputerGuidePage
 })
 
-const QUESTIONS: Array<{ id: string; question: string; answer: ReactNode }> = [
+const QUESTIONS: SettingsFaqItem[] = [
     {
         id: "what",
         question: "What is a key?",
@@ -184,17 +179,12 @@ const QUESTIONS: Array<{ id: string; question: string; answer: ReactNode }> = [
 
 function ComputerGuidePage() {
     return (
-        <SettingsLayout title="Keys guide" description="How Silky uses the keys you add.">
-            <Accordion type="single" collapsible>
-                {QUESTIONS.map(({ id, question, answer }) => (
-                    <AccordionItem key={id} value={id}>
-                        <AccordionTrigger>{question}</AccordionTrigger>
-                        <AccordionContent className="text-muted-foreground">
-                            {answer}
-                        </AccordionContent>
-                    </AccordionItem>
-                ))}
-            </Accordion>
+        <SettingsLayout
+            back={<SettingsPageBackLink label="Computer" to="/settings/computer" />}
+            title="Keys guide"
+            description="How Silky uses the keys you add."
+        >
+            <SettingsFaq items={QUESTIONS} />
         </SettingsLayout>
     )
 }

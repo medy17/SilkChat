@@ -1,4 +1,5 @@
 import { SettingsBackButton } from "@/components/settings/settings-back-button"
+import { SettingsHop } from "@/components/settings/settings-hop"
 import { SettingsLayout } from "@/components/settings/settings-layout"
 import {
     Select,
@@ -157,10 +158,14 @@ export const Route = createLazyFileRoute("/settings")({
 // Sections render their own header and skeleton, so the shell only gates on sign-in.
 const Inner = () => {
     const session = useSession()
+    const { pathname } = useLayoutLocation(isSettingsPath)
+
     if (session.user?.id) {
         return (
             <>
-                <Outlet />
+                <SettingsHop pathname={pathname}>
+                    <Outlet />
+                </SettingsHop>
                 <UsageResetTicketsDialog />
             </>
         )

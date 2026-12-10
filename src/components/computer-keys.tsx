@@ -1,3 +1,4 @@
+import { SettingsHopLink } from "@/components/settings/settings-hop"
 import {
     ClaudeIcon,
     CloudflareIcon,
@@ -36,7 +37,6 @@ import {
     type ComputerKeyPreset,
     getComputerKeyExpiry
 } from "@/convex/lib/computer_keys"
-import { Link } from "@tanstack/react-router"
 import { useMutation, useQuery } from "convex/react"
 import { endOfDay, startOfDay } from "date-fns"
 import { ExternalLink, Key, Plus, Trash2 } from "lucide-react"
@@ -443,12 +443,12 @@ export function ComputerKeysSection() {
                 description={
                     <>
                         Silky can use any key that's on, without asking.{" "}
-                        <Link
+                        <SettingsHopLink
                             to="/settings/computer-guide"
                             className="underline underline-offset-4"
                         >
                             How keys work
-                        </Link>
+                        </SettingsHopLink>
                     </>
                 }
                 action={

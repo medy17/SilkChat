@@ -65,16 +65,27 @@ export function SectionNavRow({
     )
 }
 
-// One view at a time, swapped in place like moderation's account steps.
-export function SectionSwitcher({ view, children }: { view: string; children: ReactNode }) {
+// The swap between views, shared with SettingsHop's swap between a guide and its page:
+// the old view fades out, then the new one fades in.
+export const SECTION_SWAP_TRANSITION = { duration: 0.15 }
+
+// A long view leaves the page scrolled past the shorter one that replaces it, so bring the
+// top of the swapped area back into view. Attach the ref to an element with `scroll-mt-4`.
+export function useSwapScrollReset(view: string) {
     const rootRef = useRef<HTMLDivElement>(null)
 
-    // A long section leaves the page scrolled past the shorter view that replaces it.
     // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the view changes.
     useLayoutEffect(() => {
         const root = rootRef.current
         if (root && root.getBoundingClientRect().top < 0) root.scrollIntoView({ block: "start" })
     }, [view])
+
+    return rootRef
+}
+
+// One view at a time, swapped in place like moderation's account steps.
+export function SectionSwitcher({ view, children }: { view: string; children: ReactNode }) {
+    const rootRef = useSwapScrollReset(view)
 
     return (
         <div ref={rootRef} className="scroll-mt-4">
@@ -84,7 +95,7 @@ export function SectionSwitcher({ view, children }: { view: string; children: Re
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}
                     exit={{ opacity: 0 }}
-                    transition={{ duration: 0.15 }}
+                    transition={SECTION_SWAP_TRANSITION}
                 >
                     {children}
                 </motion.div>
