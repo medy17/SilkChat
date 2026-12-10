@@ -473,6 +473,7 @@ export const MultimodalInput = forwardRef<
             is_new_thread: !threadId,
             intent: activeIntent
         })
+        const sentExpanded = isExpanded
         const outcome = await submitComposerDraft(
             draftSession,
             { text: inputValue, attachments: uploadedFiles },
@@ -481,6 +482,9 @@ export const MultimodalInput = forwardRef<
                 // Where the words sat, for the bubble that flies out of the composer.
                 captureSendHandoffSource(promptInputRef.current?.getElement())
                 promptInputRef.current?.clear()
+                // An expanded composer covers the thread, so it steps back as the words leave
+                // and the bubble lands in view instead of behind it.
+                setExpandedHeight(null)
                 return onSubmit(text, files)
             }
         )
@@ -488,7 +492,9 @@ export const MultimodalInput = forwardRef<
             // The sent chat keeps the intent's tool.
             intentToolRef.current = null
             setActiveIntent(null)
-            setExpandedHeight(null)
+        } else if (sentExpanded && draftSession.getState().text.trim()) {
+            // The draft came back, so give it back the room it was written in.
+            setExpandedHeight(measureExpandedHeight())
         }
     }
 
