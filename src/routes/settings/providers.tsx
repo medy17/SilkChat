@@ -615,7 +615,8 @@ function OllamaProviderCard({
     onSave
 }: {
     provider?: CustomProviderSettings
-    onSave: (update: CustomProviderUpdate, message: string) => Promise<void>
+    // null removes the saved server and key.
+    onSave: (update: CustomProviderUpdate | null, message: string) => Promise<void>
 }) {
     const isEnabled = provider?.enabled === true
     const savedEndpoint = provider?.endpoint ?? ""
@@ -630,21 +631,26 @@ function OllamaProviderCard({
     const [removingKey, setRemovingKey] = useState(false)
     const [pending, setPending] = useState(false)
 
+    // Opening reads the saved URL; closing after a save would only see the pre-save one.
+    const openEditor = (mode: "setup" | "edit") => {
+        setEndpoint(savedEndpoint)
+        setEditMode(mode)
+    }
+
     const closeEditor = () => {
         setEditMode(null)
-        setEndpoint(savedEndpoint)
         setNewKey("")
         setReplacingKey(false)
         setRemovingKey(false)
     }
 
     const save = async (
-        update: Omit<CustomProviderUpdate, "name" | "apiMode">,
+        update: Omit<CustomProviderUpdate, "name" | "apiMode"> | null,
         message: string
     ) => {
         setPending(true)
         try {
-            await onSave({ ...update, name: "Ollama", apiMode: "ollama" }, message)
+            await onSave(update && { ...update, name: "Ollama", apiMode: "ollama" }, message)
             return true
         } catch {
             // The parent reports the error.
@@ -660,7 +666,7 @@ function OllamaProviderCard({
             return
         }
         if (checked && !savedEndpoint) {
-            setEditMode("setup")
+            openEditor("setup")
             return
         }
         closeEditor()
@@ -670,7 +676,15 @@ function OllamaProviderCard({
         )
     }
 
+    // Saving an emptied server URL clears Ollama, like an emptied Personalization field.
+    const isClearing = editMode === "edit" && !endpoint.trim()
+    const keptKey = hasExistingKey && !removingKey
+
     const handleSaveEditor = async () => {
+        if (isClearing) {
+            if (await save(null, "Ollama removed")) closeEditor()
+            return
+        }
         const saved = await save(
             {
                 enabled: true,
@@ -712,7 +726,7 @@ function OllamaProviderCard({
                             variant="ghost"
                             size="icon"
                             aria-label="Edit Ollama"
-                            onClick={() => setEditMode("edit")}
+                            onClick={() => openEditor("edit")}
                         >
                             <Pencil className="size-4" />
                         </Button>
@@ -734,7 +748,7 @@ function OllamaProviderCard({
                     </div>
                     <SecretField
                         id="ollama-key"
-                        hasExistingKey={hasExistingKey && !removingKey}
+                        hasExistingKey={keptKey}
                         replacing={replacingKey}
                         onReplace={() => setReplacingKey(true)}
                         onRemove={() => setRemovingKey(true)}
@@ -748,7 +762,7 @@ function OllamaProviderCard({
                     />
                     <SettingsFormActions
                         isSaving={pending}
-                        canSave={Boolean(endpoint.trim())}
+                        canSave={Boolean(endpoint.trim()) || isClearing}
                         saveLabel={editMode === "setup" ? "Turn on" : undefined}
                         onSave={() => void handleSaveEditor()}
                         onCancel={closeEditor}
@@ -807,7 +821,7 @@ export function ProvidersSettingsContent() {
 
     const handleSaveCustomProvider = async (
         providerId: string,
-        update: CustomProviderUpdate,
+        update: CustomProviderUpdate | null,
         message: string
     ) => {
         try {
