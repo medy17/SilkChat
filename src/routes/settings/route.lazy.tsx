@@ -130,6 +130,7 @@ type SettingsNavHref = (typeof settingsNavItems)[number]["href"]
 
 const legacySettingsRouteMap: Record<string, SettingsNavHref> = {
     "/settings/computer-guide": "/settings/computer",
+    "/settings/ollama-guide": "/settings/ai-setup",
     "/settings/profile": "/settings/account",
     "/settings/providers": "/settings/ai-setup",
     "/settings/models": "/settings/ai-setup",

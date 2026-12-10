@@ -1,3 +1,4 @@
+import { SettingsHopLink } from "@/components/settings/settings-hop"
 import { OllamaIcon } from "@/components/brand-icons"
 import { SecretField } from "@/components/settings/secret-field"
 import { SettingsFormActions, SettingsSectionHeader } from "@/components/settings/settings-section"
@@ -39,7 +40,7 @@ import { cn } from "@/lib/utils"
 import { useConvexQuery } from "@convex-dev/react-query"
 import { createFileRoute, useNavigate } from "@tanstack/react-router"
 import { useMutation } from "convex/react"
-import { Bot, CheckCircle, Pencil, Plus, Trash2 } from "lucide-react"
+import { Bot, CheckCircle, Pencil, Plus, Trash2, TriangleAlert } from "lucide-react"
 import { memo, useEffect, useState } from "react"
 import { toast } from "sonner"
 
@@ -760,6 +761,20 @@ function OllamaProviderCard({
                                 : "Leave empty if your server has no key"
                         }
                     />
+                    {!keptKey && !newKey.trim() && (
+                        <p className="flex items-start gap-2 text-destructive text-xs">
+                            <TriangleAlert className="mt-px size-3.5 shrink-0" aria-hidden="true" />
+                            <span>
+                                Without a key, anyone who finds this URL can use your server.{" "}
+                                <SettingsHopLink
+                                    to="/settings/ollama-guide"
+                                    className="underline underline-offset-4"
+                                >
+                                    Read the recommended setup guide
+                                </SettingsHopLink>
+                            </span>
+                        </p>
+                    )}
                     <SettingsFormActions
                         isSaving={pending}
                         canSave={Boolean(endpoint.trim()) || isClearing}

@@ -51,6 +51,7 @@ import { Route as SettingsFilesRouteImport } from './routes/settings/files'
 import { Route as SettingsMemoryRouteImport } from './routes/settings/memory'
 import { Route as SettingsModelsRouteImport } from './routes/settings/models'
 import { Route as SettingsModerationRouteImport } from './routes/settings/moderation'
+import { Route as SettingsOllamaGuideRouteImport } from './routes/settings/ollama-guide'
 import { Route as SettingsPersonalizationRouteImport } from './routes/settings/personalization'
 import { Route as SettingsPersonasRouteImport } from './routes/settings/personas'
 import { Route as SettingsPrivacyRouteImport } from './routes/settings/privacy'
@@ -291,6 +292,11 @@ const SettingsModerationRoute = SettingsModerationRouteImport.update({
   path: '/moderation',
   getParentRoute: () => SettingsRouteLazyRoute,
 } as any)
+const SettingsOllamaGuideRoute = SettingsOllamaGuideRouteImport.update({
+  id: '/ollama-guide',
+  path: '/ollama-guide',
+  getParentRoute: () => SettingsRouteLazyRoute,
+} as any)
 const SettingsPersonalizationRoute = SettingsPersonalizationRouteImport.update({
   id: '/personalization',
   path: '/personalization',
@@ -413,6 +419,7 @@ export interface FileRoutesByFullPath {
   '/settings/memory': typeof SettingsMemoryRoute
   '/settings/models': typeof SettingsModelsRoute
   '/settings/moderation': typeof SettingsModerationRoute
+  '/settings/ollama-guide': typeof SettingsOllamaGuideRoute
   '/settings/personalization': typeof SettingsPersonalizationRoute
   '/settings/personas': typeof SettingsPersonasRoute
   '/settings/privacy': typeof SettingsPrivacyRoute
@@ -470,6 +477,7 @@ export interface FileRoutesByTo {
   '/settings/memory': typeof SettingsMemoryRoute
   '/settings/models': typeof SettingsModelsRoute
   '/settings/moderation': typeof SettingsModerationRoute
+  '/settings/ollama-guide': typeof SettingsOllamaGuideRoute
   '/settings/personalization': typeof SettingsPersonalizationRoute
   '/settings/personas': typeof SettingsPersonasRoute
   '/settings/privacy': typeof SettingsPrivacyRoute
@@ -530,6 +538,7 @@ export interface FileRoutesById {
   '/settings/memory': typeof SettingsMemoryRoute
   '/settings/models': typeof SettingsModelsRoute
   '/settings/moderation': typeof SettingsModerationRoute
+  '/settings/ollama-guide': typeof SettingsOllamaGuideRoute
   '/settings/personalization': typeof SettingsPersonalizationRoute
   '/settings/personas': typeof SettingsPersonasRoute
   '/settings/privacy': typeof SettingsPrivacyRoute
@@ -591,6 +600,7 @@ export interface FileRouteTypes {
     | '/settings/memory'
     | '/settings/models'
     | '/settings/moderation'
+    | '/settings/ollama-guide'
     | '/settings/personalization'
     | '/settings/personas'
     | '/settings/privacy'
@@ -648,6 +658,7 @@ export interface FileRouteTypes {
     | '/settings/memory'
     | '/settings/models'
     | '/settings/moderation'
+    | '/settings/ollama-guide'
     | '/settings/personalization'
     | '/settings/personas'
     | '/settings/privacy'
@@ -707,6 +718,7 @@ export interface FileRouteTypes {
     | '/settings/memory'
     | '/settings/models'
     | '/settings/moderation'
+    | '/settings/ollama-guide'
     | '/settings/personalization'
     | '/settings/personas'
     | '/settings/privacy'
@@ -1052,6 +1064,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsModerationRouteImport
       parentRoute: typeof SettingsRouteLazyRoute
     }
+    '/settings/ollama-guide': {
+      id: '/settings/ollama-guide'
+      path: '/ollama-guide'
+      fullPath: '/settings/ollama-guide'
+      preLoaderRoute: typeof SettingsOllamaGuideRouteImport
+      parentRoute: typeof SettingsRouteLazyRoute
+    }
     '/settings/personalization': {
       id: '/settings/personalization'
       path: '/personalization'
@@ -1209,6 +1228,7 @@ interface SettingsRouteLazyRouteChildren {
   SettingsMemoryRoute: typeof SettingsMemoryRoute
   SettingsModelsRoute: typeof SettingsModelsRoute
   SettingsModerationRoute: typeof SettingsModerationRoute
+  SettingsOllamaGuideRoute: typeof SettingsOllamaGuideRoute
   SettingsPersonalizationRoute: typeof SettingsPersonalizationRoute
   SettingsPersonasRoute: typeof SettingsPersonasRoute
   SettingsPrivacyRoute: typeof SettingsPrivacyRoute
@@ -1236,6 +1256,7 @@ const SettingsRouteLazyRouteChildren: SettingsRouteLazyRouteChildren = {
   SettingsMemoryRoute: SettingsMemoryRoute,
   SettingsModelsRoute: SettingsModelsRoute,
   SettingsModerationRoute: SettingsModerationRoute,
+  SettingsOllamaGuideRoute: SettingsOllamaGuideRoute,
   SettingsPersonalizationRoute: SettingsPersonalizationRoute,
   SettingsPersonasRoute: SettingsPersonasRoute,
   SettingsPrivacyRoute: SettingsPrivacyRoute,
