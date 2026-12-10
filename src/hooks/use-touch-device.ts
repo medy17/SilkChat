@@ -42,10 +42,9 @@ function notifyTouchSubscribers() {
 const getTouchSnapshot = () => getTouchMediaQuery()?.matches ?? false
 const getServerTouchSnapshot = () => false
 
+// For event handlers and effects that only need the answer at that moment.
+export const isTouchDevice = getTouchSnapshot
+
 export function useIsTouchDevice() {
-    return useSyncExternalStore(
-        subscribeToTouchChanges,
-        getTouchSnapshot,
-        getServerTouchSnapshot
-    )
+    return useSyncExternalStore(subscribeToTouchChanges, getTouchSnapshot, getServerTouchSnapshot)
 }

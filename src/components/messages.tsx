@@ -2,6 +2,8 @@ import { getRetryTargetAssistantConfig, type GenerationConfig } from "@/lib/assi
 import { EditableMessage } from "./composer/message-editor"
 import type { useChatIntegration } from "@/hooks/use-chat-integration"
 import { useMessageRenderFingerprints } from "@/hooks/use-message-render-fingerprints"
+import { KEYBOARD_RESIZE_WAIT_MS } from "@/hooks/use-keyboard-settled-value"
+import { isTouchDevice } from "@/hooks/use-touch-device"
 import { MessageEditContent } from "@/components/message-edit-content"
 import type { AssistantConfigOverride } from "@/lib/assistant-config"
 import {
@@ -426,6 +428,63 @@ const MESSAGE_EDIT_ANIMATION_OPTIONS = {
     easing: "cubic-bezier(0, 0, 0.58, 1)"
 }
 
+// A viewport this much shorter than before the edit still has the keyboard up.
+const KEYBOARD_MIN_HEIGHT_PX = 100
+
+function isKeyboardUp(keyboardFreeHeight: number | null) {
+    return (
+        keyboardFreeHeight !== null &&
+        isTouchDevice() &&
+        window.innerHeight < keyboardFreeHeight - KEYBOARD_MIN_HEIGHT_PX
+    )
+}
+
+// A frozen, inert copy of the editor's controls row. It keeps the editor's container
+// width and control tints, which come from the editor's root rather than the row,
+// and remembers how far below the top of the shell the row sat.
+function snapshotEditControls(controls: HTMLElement, shell: HTMLElement) {
+    const rect = controls.getBoundingClientRect()
+    const styles = getComputedStyle(controls)
+    const snapshot = document.createElement("div")
+    snapshot.inert = true
+    snapshot.setAttribute("aria-hidden", "true")
+    snapshot.style.width = `${rect.width}px`
+    snapshot.style.height = `${rect.height}px`
+    snapshot.style.overflow = "hidden"
+    snapshot.style.containerType = "inline-size"
+    snapshot.style.pointerEvents = "none"
+    for (const property of ["--glass-control", "--glass-control-hover"]) {
+        snapshot.style.setProperty(property, styles.getPropertyValue(property))
+    }
+    const row = controls.cloneNode(true) as HTMLElement
+    row.removeAttribute("data-edit-controls")
+    snapshot.append(row)
+    return { element: snapshot, offsetTop: rect.top - shell.getBoundingClientRect().top }
+}
+
+// Calls `onClosed` once the viewport is back to its keyboard-free height, or after a
+// wait for a resize that may never come. Returns a function that stops waiting.
+function onceKeyboardCloses(keyboardFreeHeight: number, onClosed: () => void) {
+    if (!isKeyboardUp(keyboardFreeHeight)) {
+        onClosed()
+        return () => undefined
+    }
+    const onResize = () => {
+        if (!isKeyboardUp(keyboardFreeHeight)) finish()
+    }
+    const timer = window.setTimeout(() => finish(), KEYBOARD_RESIZE_WAIT_MS)
+    const stop = () => {
+        window.clearTimeout(timer)
+        window.removeEventListener("resize", onResize)
+    }
+    const finish = () => {
+        stop()
+        onClosed()
+    }
+    window.addEventListener("resize", onResize)
+    return stop
+}
+
 const MESSAGE_VIRTUALIZER_BUFFER = 700
 const MESSAGE_VIRTUALIZER_ITEM_SIZE = 208
 const BOTTOM_SCROLL_THRESHOLD_PX = 4
@@ -629,8 +688,24 @@ const MessageRowComponent = ({
     const contentViewportAnimationRef = useRef<Animation | null>(null)
     const bubbleAnimationRef = useRef<Animation | null>(null)
     const controlsAnimationRef = useRef<Animation | null>(null)
-    const bubbleRectRef = useRef<{ width: number; height: number } | null>(null)
-    const prevIsEditingRef = useRef(isEditing)
+    const bubbleRectRef = useRef<{ width: number; height: number; padding: string } | null>(null)
+    // Viewport height when the edit began, before its keyboard opened.
+    const keyboardFreeHeightRef = useRef<number | null>(null)
+    // Closing the editor drops the on-screen keyboard, and Chrome holds page frames
+    // while the viewport resizes, so a collapse started now would twitch, freeze,
+    // then jump. The editor stays on screen, controls and all, until the keyboard
+    // is down. Decided during render so the editor never unmounts in between.
+    const [editorHeld, setEditorHeld] = useState(false)
+    const [lastIsEditing, setLastIsEditing] = useState(isEditing)
+    if (lastIsEditing !== isEditing) {
+        setLastIsEditing(isEditing)
+        setEditorHeld(!isEditing && isKeyboardUp(keyboardFreeHeightRef.current))
+    }
+    const showEditor = isEditing || editorHeld
+    const prevShowEditorRef = useRef(showEditor)
+    // The editor's controls row as it looked when the edit closed. The editor
+    // unmounts as the collapse starts, so this copy folds away in its place.
+    const controlsSnapshotRef = useRef<ReturnType<typeof snapshotEditControls> | null>(null)
 
     const captureCurrentBubbleLayout = useCallback(() => {
         const element = bubbleRef.current
@@ -638,7 +713,13 @@ const MessageRowComponent = ({
 
         const rect = element.getBoundingClientRect()
 
-        bubbleRectRef.current = { width: rect.width, height: rect.height }
+        bubbleRectRef.current = {
+            width: rect.width,
+            height: rect.height,
+            padding: getComputedStyle(element).padding
+        }
+        const controls = element.querySelector<HTMLElement>("[data-edit-controls]")
+        controlsSnapshotRef.current = controls ? snapshotEditControls(controls, element) : null
         // Reserve the current space before React swaps rendered markdown for
         // raw text (or vice versa). A snapshot alone cannot prevent scroll clamping.
         element.style.height = `${rect.height}px`
@@ -650,6 +731,7 @@ const MessageRowComponent = ({
             // refreshed these coordinates by accident. Capture them at the actual
             // interaction boundary so the first edit is independent of fetch timing.
             captureCurrentBubbleLayout()
+            keyboardFreeHeightRef.current = window.innerHeight
             onEdit?.(selectedMessage)
         },
         [captureCurrentBubbleLayout, onEdit]
@@ -682,8 +764,13 @@ const MessageRowComponent = ({
         const element = bubbleRef.current
         if (!element) return
 
-        const editingChanged = prevIsEditingRef.current !== isEditing
-        if (!editingChanged) return
+        const editingChanged = prevShowEditorRef.current !== showEditor
+        if (!editingChanged) {
+            // An edit reopened while its editor was still held never changes shape,
+            // so nothing else releases the space reserved for the collapse.
+            if (isEditing && !bubbleAnimationRef.current) element.style.removeProperty("height")
+            return
+        }
 
         contentAnimationRef.current?.cancel()
         contentViewportAnimationRef.current?.cancel()
@@ -707,9 +794,12 @@ const MessageRowComponent = ({
               parseFloat(shellStyle.borderBottomWidth)
             : rect.height
         const prevRect = bubbleRectRef.current
+        const controlsSnapshot = controlsSnapshotRef.current
+        controlsSnapshotRef.current = null
 
-        bubbleRectRef.current = { width: nextWidth, height: nextHeight }
-        prevIsEditingRef.current = isEditing
+        const nextPadding = shellStyle.padding
+        bubbleRectRef.current = { width: nextWidth, height: nextHeight, padding: nextPadding }
+        prevShowEditorRef.current = showEditor
 
         if (prevRect === null) {
             element.style.removeProperty("height")
@@ -745,14 +835,18 @@ const MessageRowComponent = ({
         }
         bubbleAnimationRef.current = element.animate(
             [
+                // The editor and the bubble inset their content differently, so the
+                // padding travels with the size instead of snapping at the swap.
                 {
                     width: `${prevRect.width}px`,
                     height: `${prevRect.height}px`,
+                    padding: prevRect.padding,
                     maxWidth: "none"
                 },
                 {
                     width: `${nextWidth}px`,
                     height: `${nextHeight}px`,
+                    padding: nextPadding,
                     maxWidth: "none"
                 }
             ],
@@ -775,7 +869,35 @@ const MessageRowComponent = ({
                 animationOptions
             )
         }
+        if (!showEditor && controlsSnapshot && content) {
+            // The reverse of the open: the controls row folds away below the text
+            // while the shell closes over it, instead of leaving an empty band.
+            const snapshot = controlsSnapshot.element
+            content.after(snapshot)
+            // The message text sits higher than the editor's did, so hold the row
+            // where it was in the shell rather than letting it ride up with the text.
+            const offsetTop =
+                snapshot.getBoundingClientRect().top - element.getBoundingClientRect().top
+            snapshot.style.marginTop = `${Math.max(0, controlsSnapshot.offsetTop - offsetTop)}px`
+            const snapshotAnimation = snapshot.animate(
+                [{ height: snapshot.style.height }, { height: "0px" }],
+                animationOptions
+            )
+            controlsAnimationRef.current = snapshotAnimation
+            const removeSnapshot = () => snapshot.remove()
+            void snapshotAnimation.finished.then(removeSnapshot, removeSnapshot)
+        }
     })
+
+    useEffect(() => {
+        const keyboardFreeHeight = keyboardFreeHeightRef.current
+        if (!editorHeld || keyboardFreeHeight === null) return
+        return onceKeyboardCloses(keyboardFreeHeight, () => {
+            // The collapse starts from the shell as it stands once the keyboard is down.
+            captureCurrentBubbleLayout()
+            setEditorHeld(false)
+        })
+    }, [editorHeld, captureCurrentBubbleLayout])
 
     useLayoutEffect(() => {
         return () => {
@@ -797,10 +919,21 @@ const MessageRowComponent = ({
             )
             editor?.focus()
         }
+        const bubbleAnimation = bubbleAnimationRef.current
+        // Focus raises the on-screen keyboard, and Chrome holds page frames while the
+        // keyboard resizes the viewport. The shell's height animates on the main
+        // thread, so it would freeze partway and then jump to its end. On touch,
+        // the keyboard waits for the shell to settle.
+        if (bubbleAnimation && isTouchDevice()) {
+            void bubbleAnimation.finished.then(focusEditor).catch(() => undefined)
+            return () => {
+                cancelled = true
+            }
+        }
         // Let native focus scrolling reveal the editor, then repeat once its
         // shell has settled. Exiting does not reposition the page.
         const timer = setTimeout(focusEditor, 0)
-        void bubbleAnimationRef.current?.finished.then(focusEditor).catch(() => undefined)
+        void bubbleAnimation?.finished.then(focusEditor).catch(() => undefined)
         return () => {
             cancelled = true
             clearTimeout(timer)
@@ -848,12 +981,12 @@ const MessageRowComponent = ({
                     // opening the thread (persona speaks first) needs the same gap
                     // below the header.
                     message.role === "assistant" && isFirstMessage && "mt-12",
-                    message.role === "user" && !isEditing && USER_MESSAGE_BUBBLE_CLASS,
+                    message.role === "user" && !showEditor && USER_MESSAGE_BUBBLE_CLASS,
                     message.role === "user" &&
-                        isEditing &&
+                        showEditor &&
                         "my-12 ml-auto w-full border border-input bg-message-edit p-3 text-user-message-foreground transition-[border-color,box-shadow] has-[.cm-focused]:border-ring/45 has-[.cm-focused]:ring-[3px] has-[.cm-focused]:ring-ring/12"
                 )}
-                style={isEditing ? { borderRadius: "var(--radius-lg)" } : undefined}
+                style={showEditor ? { borderRadius: "var(--radius-lg)" } : undefined}
             >
                 <div>
                     <div
@@ -862,7 +995,7 @@ const MessageRowComponent = ({
                     >
                         <VisualSelectionContext.Provider value={visualContext}>
                             <MessageEditContent
-                                editing={isEditing}
+                                editing={showEditor}
                                 editor={
                                     <EditableMessage
                                         message={message}
