@@ -65,6 +65,9 @@
     --glass-rim: color-mix(in oklab, white 75%, transparent);
     --glass-rim-low: color-mix(in oklab, white 25%, transparent);
     --glass-sheen: color-mix(in oklab, white 22%, transparent);
+    /* The sheen fades over the top of the surface, capped in pixels so a tall
+     * menu curves at its top edge like a short pill instead of washing flat. */
+    --glass-sheen-depth: min(55%, 1.75rem);
     --glass-composer-edge: var(--glass-edge);
 
     --glass-shadow-ink: black;
@@ -150,7 +153,8 @@
         );
         border-color: var(--glass-edge);
         background:
-            linear-gradient(to bottom, var(--glass-sheen), transparent 55%), var(--glass-fill);
+            linear-gradient(to bottom, var(--glass-sheen), transparent var(--glass-sheen-depth)),
+            var(--glass-fill);
         -webkit-backdrop-filter: blur(var(--glass-filter-blur)) saturate(var(--glass-saturation));
         backdrop-filter: blur(var(--glass-filter-blur)) saturate(var(--glass-saturation));
         box-shadow:
