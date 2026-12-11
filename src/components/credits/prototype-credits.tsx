@@ -19,6 +19,7 @@ import type {
     PrototypeCreditDevStatePayload,
     PrototypeCreditSummary
 } from "@/lib/prototype-credits"
+import { HEADER_POPOVER_SIDE_OFFSET } from "@/lib/header-toolbar-slot"
 import { cn } from "@/lib/utils"
 import { useUsageResetTicketsStore } from "@/lib/usage-reset-tickets-store"
 import {
@@ -552,6 +553,7 @@ export const PrototypeCreditsQuickView = memo(function PrototypeCreditsQuickView
             <ResponsivePopoverContent
                 side="bottom"
                 align="end"
+                sideOffset={HEADER_POPOVER_SIDE_OFFSET}
                 title="Usage"
                 className="w-full max-w-none overflow-hidden p-0 md:w-[22rem] md:p-4"
             >

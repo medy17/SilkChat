@@ -140,9 +140,11 @@ function ThemeButton({ theme, isSelected, onSelect, onDelete, currentMode }: The
 }
 
 export function ThemeSwitcher({
-    buttonVariant = "outline"
+    buttonVariant = "outline",
+    popoverSideOffset
 }: {
     buttonVariant?: "outline" | "ghost"
+    popoverSideOffset?: number
 }) {
     const isMobile = useIsMobile()
     const [isImportDialogOpen, setIsImportDialogOpen] = useState(false)
@@ -217,6 +219,7 @@ export function ThemeSwitcher({
 
                     <ResponsivePopoverContent
                         align="end"
+                        sideOffset={popoverSideOffset}
                         className="flex h-[85dvh] min-h-0 w-full flex-col overflow-hidden p-0 md:h-auto md:max-h-[min(32rem,var(--radix-popover-content-available-height))] md:w-80"
                         title="Theme Selector"
                         description="Choose a theme for your interface"

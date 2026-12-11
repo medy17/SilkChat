@@ -16,3 +16,8 @@ export const useHeaderToolbarSlotStore = create<HeaderToolbarSlotStore>()((set) 
     setElement: (element) => set({ element }),
     setHidden: (isHidden) => set({ isHidden })
 }))
+
+// Menus opened from the header bar's buttons. The buttons sit inside the bar's
+// 8px padding and 1px border, so the default 4px offset would overlap the bar;
+// this clears it and leaves the usual 4px gap below its edge.
+export const HEADER_POPOVER_SIDE_OFFSET = 13

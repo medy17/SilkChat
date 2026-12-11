@@ -5,7 +5,7 @@ import { useSession } from "@/hooks/auth-hooks"
 import { useChatLayoutLocation } from "@/hooks/use-layout-location"
 import { useShowContextualDevTools } from "@/lib/dev-tools"
 import { useHeaderActionsStore } from "@/lib/header-actions-store"
-import { useHeaderToolbarSlotStore } from "@/lib/header-toolbar-slot"
+import { HEADER_POPOVER_SIDE_OFFSET, useHeaderToolbarSlotStore } from "@/lib/header-toolbar-slot"
 import { isNewChatPath } from "@/lib/last-chat-route"
 import { cn } from "@/lib/utils"
 import { useNavigate } from "@tanstack/react-router"
@@ -172,7 +172,10 @@ export function Header() {
                                 />
                             )}
                             {!isMobile && <SidebarShortcutsHelper />}
-                            <ThemeSwitcher buttonVariant="ghost" />
+                            <ThemeSwitcher
+                                buttonVariant="ghost"
+                                popoverSideOffset={HEADER_POPOVER_SIDE_OFFSET}
+                            />
                         </div>
                         <div className="h-4 w-px bg-border" />
                         <UserButton />

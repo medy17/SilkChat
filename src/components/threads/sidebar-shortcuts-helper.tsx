@@ -11,6 +11,7 @@ import {
     getShortcutDisplayTokens,
     getShortcutHelpSections
 } from "@/lib/keyboard-shortcuts"
+import { HEADER_POPOVER_SIDE_OFFSET } from "@/lib/header-toolbar-slot"
 import { cn } from "@/lib/utils"
 import { useConvexAuth } from "@convex-dev/react-query"
 import { Keyboard } from "lucide-react"
@@ -62,6 +63,7 @@ export function SidebarShortcutsHelper() {
             <ResponsivePopoverContent
                 side="bottom"
                 align="end"
+                sideOffset={HEADER_POPOVER_SIDE_OFFSET}
                 title="Shortcuts"
                 description="The list below is wired to the actual shortcut definitions."
                 className="w-[min(28rem,calc(100vw-2rem))] overflow-hidden p-0"
