@@ -1,28 +1,40 @@
 "use client"
 
-import { useRouter } from "@tanstack/react-router"
+import { Link, useRouter } from "@tanstack/react-router"
 import { useState } from "react"
 import { useQuery } from "convex/react"
 import { api } from "@/convex/_generated/api"
 import { ImpersonationPicker } from "@/components/auth/impersonation"
 import { switchImpersonation } from "@/lib/impersonation-client"
 import { toast } from "sonner"
-import { ArrowLeft, Info, Loader2, LogOutIcon, SettingsIcon, UserIcon } from "lucide-react"
-import { InstagramIcon } from "@/components/brand-icons"
+import {
+    ArrowLeft,
+    Info,
+    Loader2,
+    LogOutIcon,
+    SettingsIcon,
+    UserIcon,
+    UserRoundSearch
+} from "lucide-react"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import {
     DropdownMenu,
     DropdownMenuContent,
     DropdownMenuItem,
-    DropdownMenuLabel,
-    DropdownMenuSeparator,
     DropdownMenuTrigger
 } from "@/components/ui/dropdown-menu"
 import { useSession } from "@/hooks/auth-hooks"
 import { authClient } from "@/lib/auth-client"
 import { HEADER_POPOVER_SIDE_OFFSET } from "@/lib/header-toolbar-slot"
 import { queryClient } from "@/providers"
+
+// "Ahmed's Profile" by first name; while impersonating, the row says whose account this is.
+const getProfileLabel = (name: string | null | undefined, isImpersonating: boolean) => {
+    const firstName = name?.trim().split(/\s+/)[0]
+    if (isImpersonating) return `Impersonating ${firstName || "User"}`
+    return firstName ? `${firstName}'s Profile` : "Your Profile"
+}
 
 export function UserButton() {
     const { data: session, isPending } = useSession()
@@ -99,44 +111,20 @@ export function UserButton() {
                     sideOffset={HEADER_POPOVER_SIDE_OFFSET}
                     forceMount
                 >
-                    <DropdownMenuLabel className="font-normal">
-                        <div className="flex flex-col space-y-1">
-                            <p className="font-medium text-sm leading-none">
-                                {session.session.impersonatedBy ? "Viewing as " : ""}
-                                {session.user.name || "User"}
-                            </p>
-                            <p className="text-muted-foreground text-xs leading-none">
-                                {session.user.email}
-                            </p>
-                        </div>
-                    </DropdownMenuLabel>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem onClick={() => router.navigate({ to: "/settings" })}>
-                        <SettingsIcon className="h-4 w-4" />
-                        <span>Settings</span>
-                    </DropdownMenuItem>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem onClick={() => router.navigate({ to: "/settings/about" })}>
-                        <Info className="h-4 w-4" />
-                        <span>About</span>
-                    </DropdownMenuItem>
+                    {/* The identity row is a command, not a caption: it opens the profile. */}
                     <DropdownMenuItem asChild>
-                        <a
-                            href="https://instagram.com/_medy__"
-                            target="_blank"
-                            rel="noopener noreferrer"
-                        >
-                            <InstagramIcon className="h-4 w-4" />
-                            <span>Instagram</span>
-                        </a>
+                        <Link to="/settings/profile">
+                            <UserIcon className="h-4 w-4" />
+                            <span className="truncate">
+                                {getProfileLabel(
+                                    session.user.name,
+                                    Boolean(session.session.impersonatedBy)
+                                )}
+                            </span>
+                        </Link>
                     </DropdownMenuItem>
-
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem onClick={handleSignOut}>
-                        <LogOutIcon className="h-4 w-4" />
-                        <span>Sign Out</span>
-                    </DropdownMenuItem>
-                    {session.session.impersonatedBy ? (
+                    {/* The way out of someone else's account sits right under their name. */}
+                    {session.session.impersonatedBy && (
                         <DropdownMenuItem
                             onClick={() =>
                                 void switchImpersonation(session.user.id).catch((error) =>
@@ -147,12 +135,29 @@ export function UserButton() {
                             <ArrowLeft className="h-4 w-4" />
                             <span>Return to My Account</span>
                         </DropdownMenuItem>
-                    ) : currentUser?.canImpersonate ? (
+                    )}
+                    <DropdownMenuItem asChild>
+                        <Link to="/settings">
+                            <SettingsIcon className="h-4 w-4" />
+                            <span>Settings</span>
+                        </Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem asChild>
+                        <Link to="/settings/about">
+                            <Info className="h-4 w-4" />
+                            <span>About</span>
+                        </Link>
+                    </DropdownMenuItem>
+                    {!session.session.impersonatedBy && currentUser?.canImpersonate && (
                         <DropdownMenuItem onClick={() => setImpersonationOpen(true)}>
-                            <UserIcon className="h-4 w-4" />
+                            <UserRoundSearch className="h-4 w-4" />
                             <span>Impersonate User</span>
                         </DropdownMenuItem>
-                    ) : null}
+                    )}
+                    <DropdownMenuItem onClick={handleSignOut}>
+                        <LogOutIcon className="h-4 w-4" />
+                        <span>Sign Out</span>
+                    </DropdownMenuItem>
                 </DropdownMenuContent>
             </DropdownMenu>
             {currentUser?.canImpersonate && (

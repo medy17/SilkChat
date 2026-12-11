@@ -1,4 +1,5 @@
 import { BlurText } from "@/components/blur-text"
+import { InstagramIcon } from "@/components/brand-icons"
 import { cn } from "@/lib/utils"
 import type { ReactNode } from "react"
 
@@ -180,17 +181,28 @@ export function AboutContent({ compact = false }: { compact?: boolean }) {
                             compact ? "size-14 rounded-xl" : "h-20 w-20 rounded-2xl"
                         )}
                     />
-                    <p
-                        className={
-                            compact
-                                ? "text-muted-foreground text-sm"
-                                : "text-foreground/90 text-lg leading-relaxed"
-                        }
-                    >
-                        SilkChat is built by me, Ahmed. I read your feedback, I fix bugs (or create
-                        them 😅), and I decide what gets built next. I'll always be here to... add
-                        one more feature. Just one more, I promise.
-                    </p>
+                    <div className={compact ? "space-y-2" : "space-y-4"}>
+                        <p
+                            className={
+                                compact
+                                    ? "text-muted-foreground text-sm"
+                                    : "text-foreground/90 text-lg leading-relaxed"
+                            }
+                        >
+                            SilkChat is built by me, Ahmed. I read your feedback, I fix bugs (or
+                            create them 😅), and I decide what gets built next. I'll always be here
+                            to... add one more feature. Just one more, I promise.
+                        </p>
+                        <a
+                            href="https://instagram.com/_medy__"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1.5 text-muted-foreground text-sm transition-colors hover:text-foreground"
+                        >
+                            <InstagramIcon className="size-4" />
+                            <span>Instagram</span>
+                        </a>
+                    </div>
                 </div>
             </AboutRow>
         </div>
