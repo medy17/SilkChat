@@ -203,3 +203,31 @@ export function extractThemeColors(preset: ThemePreset, mode: "light" | "dark"):
 
     return colors.slice(0, 5)
 }
+
+export type ThemePreview = {
+    background?: string
+    foreground?: string
+    mutedForeground?: string
+    /** The accent colors shown in the strip; the background fills the tile instead. */
+    colors: string[]
+}
+
+/** Colors for a theme's tile in the picker: painted in its own surface and text. */
+export function extractThemePreview(preset: ThemePreset, mode: "light" | "dark"): ThemePreview {
+    const { light, dark, theme } = preset.cssVars
+    const vars = { ...theme, ...(mode === "light" ? light : dark) }
+    const color = (key: string) => {
+        const value = vars[key]
+        if (!value) return undefined
+        return value.includes("hsl") ? `hsl(${value})` : value
+    }
+
+    return {
+        background: color("background"),
+        foreground: color("foreground"),
+        mutedForeground: color("muted-foreground"),
+        colors: ["primary", "accent", "secondary", "muted"]
+            .map(color)
+            .filter((value): value is string => Boolean(value))
+    }
+}

@@ -2,7 +2,7 @@ import { useIsMobile } from "@/hooks/use-mobile"
 import { useThemeManagement } from "@/hooks/use-theme-management"
 import { COLLAPSED_IMPORTED_THEME_COUNT } from "@/lib/imported-theme-limits"
 import { DEFAULT_THEME_PRESET, LEGACY_GREEN_THEME_PRESET } from "@/lib/theme-store"
-import { type FetchedTheme, extractThemeColors } from "@/lib/theme-utils"
+import { type FetchedTheme, type ThemePreview, extractThemePreview } from "@/lib/theme-utils"
 import { cn } from "@/lib/utils"
 import {
     CheckCircle,
@@ -37,7 +37,6 @@ import {
     ResponsivePopoverContent,
     ResponsivePopoverTrigger
 } from "../ui/responsive-popover"
-import { Separator } from "../ui/separator"
 import { ImportThemeDialog } from "./import-theme-dialog"
 
 type ThemeButtonProps = {
@@ -48,57 +47,85 @@ type ThemeButtonProps = {
     currentMode: "light" | "dark"
 }
 
+const EMPTY_PREVIEW: ThemePreview = { colors: [] }
+
+/** A theme's tile body: its name on its own background, with its accents in a strip below. */
+function ThemeTileContent({
+    name,
+    description,
+    isSelected,
+    preview,
+    className
+}: {
+    name: string
+    description?: string
+    isSelected: boolean
+    preview: ThemePreview
+    className?: string
+}) {
+    return (
+        <>
+            <div className={cn("flex items-center justify-between p-3", className)}>
+                <div className="text-left">
+                    <div className="font-medium text-sm">{name}</div>
+                    {description && (
+                        <div
+                            className={cn(
+                                "text-xs",
+                                !preview.mutedForeground && "text-muted-foreground"
+                            )}
+                            style={{ color: preview.mutedForeground }}
+                        >
+                            {description}
+                        </div>
+                    )}
+                </div>
+                {isSelected && (
+                    <div className="flex h-5 w-5 shrink-0 items-center justify-center">
+                        <CheckCircle className="size-4" />
+                    </div>
+                )}
+            </div>
+            {preview.colors.length > 0 && (
+                <div className="flex h-2">
+                    {preview.colors.map((color, index) => (
+                        <div key={index} className="flex-1" style={{ backgroundColor: color }} />
+                    ))}
+                </div>
+            )}
+        </>
+    )
+}
+
 function ThemeButton({ theme, isSelected, onSelect, onDelete, currentMode }: ThemeButtonProps) {
-    const colors =
+    const preview =
         "error" in theme && theme.error
-            ? []
-            : "preset" in theme
-              ? extractThemeColors(theme.preset, currentMode)
-              : []
+            ? EMPTY_PREVIEW
+            : extractThemePreview(theme.preset, currentMode)
 
     return (
-        <div className="group relative">
+        <div className="group relative" style={{ color: preview.foreground }}>
             <button
                 type="button"
                 key={theme.url}
                 onClick={() => onSelect(theme)}
                 className={cn(
-                    "w-full cursor-pointer overflow-hidden rounded-lg border transition-all duration-200 hover:scale-[1.02] hover:shadow-md",
-                    isSelected
-                        ? "border-primary shadow-sm ring-2 ring-primary/20"
-                        : "border-border hover:border-primary/50",
+                    "w-full cursor-pointer overflow-hidden rounded-lg transition-all duration-200 hover:scale-[1.02] hover:shadow-md",
+                    isSelected && "shadow-sm ring-2 ring-primary/20",
                     "error" in theme &&
                         theme.error &&
                         "cursor-not-allowed opacity-50 hover:scale-100"
                 )}
+                style={{ backgroundColor: preview.background }}
                 disabled={"error" in theme && !!theme.error}
             >
-                <div className={cn("flex items-center justify-between p-3", onDelete && "pr-10")}>
-                    <div className="text-left">
-                        <div className="font-medium text-sm">{theme.name}</div>
-                        {isSelected && (
-                            <div className="text-muted-foreground text-xs">Currently active</div>
-                        )}
-                    </div>
-                    {isSelected && (
-                        <div className="flex h-5 w-5 shrink-0 items-center justify-center">
-                            <CheckCircle className="size-4 text-primary" />
-                        </div>
-                    )}
-                </div>
-                {colors.length > 0 && (
-                    <div className="flex h-2">
-                        {colors.map((color, index) => (
-                            <div
-                                key={index}
-                                className="flex-1"
-                                style={{
-                                    backgroundColor: color
-                                }}
-                            />
-                        ))}
-                    </div>
-                )}
+                <ThemeTileContent
+                    name={theme.name}
+                    description={isSelected ? "Currently active" : undefined}
+                    isSelected={isSelected}
+                    preview={preview}
+                    className={cn(onDelete && "pr-10")}
+                />
                 {"error" in theme && theme.error && (
                     <div className="p-3 pt-2 text-destructive text-xs">Error: {theme.error}</div>
                 )}
@@ -109,7 +136,7 @@ function ThemeButton({ theme, isSelected, onSelect, onDelete, currentMode }: The
                         <Button
                             variant="ghost"
                             size="icon"
-                            className="absolute top-1.5 right-1.5 size-7 text-muted-foreground opacity-100 transition-opacity hover:bg-destructive hover:text-destructive-foreground [@media(hover:hover)_and_(pointer:fine)]:opacity-0 [@media(hover:hover)_and_(pointer:fine)]:group-focus-within:opacity-100 [@media(hover:hover)_and_(pointer:fine)]:group-hover:opacity-100"
+                            className="absolute top-1.5 right-1.5 size-7 opacity-100 transition-opacity hover:bg-destructive hover:text-destructive-foreground [@media(hover:hover)_and_(pointer:fine)]:opacity-0 [@media(hover:hover)_and_(pointer:fine)]:group-focus-within:opacity-100 [@media(hover:hover)_and_(pointer:fine)]:group-hover:opacity-100"
                             aria-label={`Remove ${theme.name}`}
                         >
                             <Trash2 className="size-3.5" />
@@ -172,8 +199,8 @@ export function ThemeSwitcher({
         selectLegacyGreenTheme,
         randomizeTheme
     } = useThemeManagement()
-    const defaultThemeColors = extractThemeColors(DEFAULT_THEME_PRESET, resolvedMode)
-    const legacyGreenThemeColors = extractThemeColors(LEGACY_GREEN_THEME_PRESET, resolvedMode)
+    const defaultThemePreview = extractThemePreview(DEFAULT_THEME_PRESET, resolvedMode)
+    const legacyGreenThemePreview = extractThemePreview(LEGACY_GREEN_THEME_PRESET, resolvedMode)
     const visibleCustomThemes =
         searchQuery || showAllImportedThemes
             ? customThemes
@@ -224,8 +251,6 @@ export function ThemeSwitcher({
                         title="Theme Selector"
                         description="Choose a theme for your interface"
                     >
-                        <Separator className="hidden md:block" />
-
                         {/* Search, with shuffle and import on its right */}
                         <div className="flex items-center gap-1 px-4 py-3 md:px-3 md:py-2">
                             <div className="relative min-w-0 flex-1">
@@ -266,7 +291,6 @@ export function ThemeSwitcher({
                                 <span className="sr-only">Import Theme</span>
                             </Button>
                         </div>
-                        <Separator />
 
                         {/* Themes List */}
                         <div
@@ -293,77 +317,43 @@ export function ThemeSwitcher({
                                                     type="button"
                                                     onClick={resetToDefaultTheme}
                                                     className={cn(
-                                                        "w-full cursor-pointer overflow-hidden rounded-lg border transition-all duration-200 hover:scale-[1.02] hover:shadow-md",
-                                                        isDefaultThemeSelected
-                                                            ? "border-primary shadow-sm ring-2 ring-primary/20"
-                                                            : "border-border hover:border-primary/50"
+                                                        "w-full cursor-pointer overflow-hidden rounded-lg transition-all duration-200 hover:scale-[1.02] hover:shadow-md",
+                                                        isDefaultThemeSelected &&
+                                                            "shadow-sm ring-2 ring-primary/20"
                                                     )}
+                                                    style={{
+                                                        backgroundColor:
+                                                            defaultThemePreview.background,
+                                                        color: defaultThemePreview.foreground
+                                                    }}
                                                 >
-                                                    <div className="flex items-center justify-between p-3">
-                                                        <div className="text-left">
-                                                            <div className="font-medium text-sm">
-                                                                Default
-                                                            </div>
-                                                            <div className="text-muted-foreground text-xs">
-                                                                Modern monochromatic theme
-                                                            </div>
-                                                        </div>
-                                                        {isDefaultThemeSelected && (
-                                                            <div className="flex h-5 w-5 shrink-0 items-center justify-center">
-                                                                <CheckCircle className="size-4 text-primary" />
-                                                            </div>
-                                                        )}
-                                                    </div>
-                                                    <div className="flex h-2">
-                                                        {defaultThemeColors.map((color, index) => (
-                                                            <div
-                                                                key={index}
-                                                                className="flex-1"
-                                                                style={{
-                                                                    backgroundColor: color
-                                                                }}
-                                                            />
-                                                        ))}
-                                                    </div>
+                                                    <ThemeTileContent
+                                                        name="Default"
+                                                        description="Modern monochromatic theme"
+                                                        isSelected={isDefaultThemeSelected}
+                                                        preview={defaultThemePreview}
+                                                    />
                                                 </button>
                                                 <button
                                                     type="button"
                                                     onClick={selectLegacyGreenTheme}
                                                     className={cn(
-                                                        "w-full cursor-pointer overflow-hidden rounded-lg border transition-all duration-200 hover:scale-[1.02] hover:shadow-md",
-                                                        isLegacyGreenThemeSelected
-                                                            ? "border-primary shadow-sm ring-2 ring-primary/20"
-                                                            : "border-border hover:border-primary/50"
+                                                        "w-full cursor-pointer overflow-hidden rounded-lg transition-all duration-200 hover:scale-[1.02] hover:shadow-md",
+                                                        isLegacyGreenThemeSelected &&
+                                                            "shadow-sm ring-2 ring-primary/20"
                                                     )}
+                                                    style={{
+                                                        backgroundColor:
+                                                            legacyGreenThemePreview.background,
+                                                        color: legacyGreenThemePreview.foreground
+                                                    }}
                                                 >
-                                                    <div className="flex items-center justify-between p-3">
-                                                        <div className="text-left">
-                                                            <div className="font-medium text-sm">
-                                                                SilkChat Legacy
-                                                            </div>
-                                                            <div className="text-muted-foreground text-xs">
-                                                                Our legacy green theme.
-                                                            </div>
-                                                        </div>
-                                                        {isLegacyGreenThemeSelected && (
-                                                            <div className="flex h-5 w-5 shrink-0 items-center justify-center">
-                                                                <CheckCircle className="size-4 text-primary" />
-                                                            </div>
-                                                        )}
-                                                    </div>
-                                                    <div className="flex h-2">
-                                                        {legacyGreenThemeColors.map(
-                                                            (color, index) => (
-                                                                <div
-                                                                    key={index}
-                                                                    className="flex-1"
-                                                                    style={{
-                                                                        backgroundColor: color
-                                                                    }}
-                                                                />
-                                                            )
-                                                        )}
-                                                    </div>
+                                                    <ThemeTileContent
+                                                        name="SilkChat Legacy"
+                                                        description="Our legacy green theme."
+                                                        isSelected={isLegacyGreenThemeSelected}
+                                                        preview={legacyGreenThemePreview}
+                                                    />
                                                 </button>
                                             </div>
                                         </div>
