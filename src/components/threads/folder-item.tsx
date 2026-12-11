@@ -622,17 +622,18 @@ export function FolderItem({
                 <AlertDialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
                     <AlertDialogContent>
                         <AlertDialogHeader>
-                            <AlertDialogTitle>Delete Folder</AlertDialogTitle>
+                            <AlertDialogTitle>Delete Folder?</AlertDialogTitle>
                             <AlertDialogDescription>
-                                Are you sure you want to delete{" "}
-                                <span className="font-bold">{project.name}</span>?
-                                {numThreads > 0 && (
+                                {numThreads > 0 ? (
                                     <>
-                                        <br />
-                                        <br />
-                                        This folder contains {numThreads} thread
-                                        {numThreads !== 1 ? "s" : ""}. The folder will be archived
-                                        instead of deleted.
+                                        <span className="font-bold">{project.name}</span> holds{" "}
+                                        {numThreads} thread{numThreads !== 1 ? "s" : ""}, so it will
+                                        be archived instead of deleted.
+                                    </>
+                                ) : (
+                                    <>
+                                        <span className="font-bold">{project.name}</span> will be
+                                        deleted.
                                     </>
                                 )}
                             </AlertDialogDescription>

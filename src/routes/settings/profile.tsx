@@ -871,7 +871,7 @@ export function AccountSettingsContent() {
                 <AlertDialogContent className="rounded-[var(--radius-xl)]">
                     <AlertDialogHeader>
                         <AlertDialogTitle className="text-destructive text-xl">
-                            Are you sure?
+                            Delete Your Account?
                         </AlertDialogTitle>
                         <AlertDialogDescription asChild>
                             <p>

@@ -747,10 +747,10 @@ export const ImageDetailsModal = memo(function ImageDetailsModal({
         <AlertDialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
             <AlertDialogContent>
                 <AlertDialogHeader>
-                    <AlertDialogTitle>Delete Image</AlertDialogTitle>
+                    <AlertDialogTitle>Delete This Image?</AlertDialogTitle>
                     <AlertDialogDescription>
-                        Delete this generated image from your library? This will remove the stored
-                        file and cannot be undone.
+                        This permanently removes the image and its stored file. This cannot be
+                        undone.
                     </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>

@@ -126,11 +126,12 @@ export function BulkDeleteThreadsDialog({
         <AlertDialog open={open} onOpenChange={onOpenChange}>
             <AlertDialogContent>
                 <AlertDialogHeader>
-                    <AlertDialogTitle>Delete Selected Threads</AlertDialogTitle>
-                    <AlertDialogDescription>
-                        Delete {selectedThreadsCount} selected thread
-                        {selectedThreadsCount === 1 ? "" : "s"}? This cannot be undone.
-                    </AlertDialogDescription>
+                    <AlertDialogTitle>
+                        {selectedThreadsCount === 1
+                            ? "Delete This Thread?"
+                            : `Delete ${selectedThreadsCount} Threads?`}
+                    </AlertDialogTitle>
+                    <AlertDialogDescription>This cannot be undone.</AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>
                     <AlertDialogCancel disabled={isApplyingSelectionAction}>

@@ -366,11 +366,10 @@ export const ThreadItemDialogs = memo(
                 >
                     <AlertDialogContent>
                         <AlertDialogHeader>
-                            <AlertDialogTitle>Delete Thread</AlertDialogTitle>
+                            <AlertDialogTitle>Delete Thread?</AlertDialogTitle>
                             <AlertDialogDescription>
-                                Are you sure you want to delete{" "}
-                                <span className="font-bold">{currentThread?.title?.trim()}</span>?{" "}
-                                <br /> This action cannot be undone.
+                                <span className="font-bold">{currentThread?.title?.trim()}</span>{" "}
+                                will be deleted. This cannot be undone.
                             </AlertDialogDescription>
                         </AlertDialogHeader>
                         <AlertDialogFooter>
