@@ -42,7 +42,7 @@ function UserLookup({
                 setIdentifier("")
                 onFound(found.authUserId, { viaCase: found.viaCase })
             } else {
-                setError("No account or case found.")
+                setError("No account or case found")
             }
         } catch (error) {
             setError(

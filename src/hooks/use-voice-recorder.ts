@@ -385,7 +385,7 @@ export const useVoiceRecorder = ({ onTranscript }: UseVoiceRecorderOptions) => {
                     )
                 } else if (error.name === "NotSupportedError") {
                     toast.error(
-                        "Audio recording is not supported on this device/browser combination."
+                        "Audio recording is not supported on this device/browser combination"
                     )
                 } else if (error.name === "AbortError") {
                     toast.error("Recording was interrupted. Please try again.")

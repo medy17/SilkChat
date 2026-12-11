@@ -56,7 +56,7 @@ export function PdfFilePreview({ url, filename }: { url: string; filename: strin
             .catch((loadError) => {
                 if (cancelled) return
                 console.error("Failed to load PDF preview", loadError)
-                setError("This PDF could not be previewed.")
+                setError("This PDF could not be previewed")
             })
             .finally(() => {
                 if (!cancelled) setIsLoading(false)
@@ -110,7 +110,7 @@ export function PdfFilePreview({ url, filename }: { url: string; filename: strin
                         renderError.name !== "RenderingCancelledException")
                 ) {
                     console.error("Failed to render PDF preview", renderError)
-                    setError("This PDF page could not be rendered.")
+                    setError("This PDF page could not be rendered")
                 }
             } finally {
                 if (!cancelled) setIsRendering(false)

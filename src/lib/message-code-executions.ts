@@ -153,7 +153,7 @@ export const getMessageCodeExecutions = (message: MessageWithParts) => {
             output,
             errorText:
                 asTrimmedString(invocation.errorText) ??
-                (unresolved ? "No terminal result was recorded for this execution." : undefined),
+                (unresolved ? "No terminal result was recorded for this execution" : undefined),
             status: failed
                 ? "failed"
                 : unresolved

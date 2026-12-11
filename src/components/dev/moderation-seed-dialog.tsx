@@ -230,7 +230,7 @@ export function ModerationSeedDialogView({
 const errorText = (error: unknown) =>
     error instanceof ConvexError && typeof error.data === "string"
         ? error.data
-        : "Could not update the seed data."
+        : "Could not update the seed data"
 
 export function ModerationSeedDialog({
     open,

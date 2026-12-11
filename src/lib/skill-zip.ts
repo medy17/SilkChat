@@ -35,7 +35,7 @@ export const readSkillZip = async (file: File) => {
                     entry.originalSize > MAX_SKILL_FILE_BYTES ||
                     total > MAX_SKILL_BUNDLE_BYTES
                 ) {
-                    throw new SkillZipError("This skill is too large to add.")
+                    throw new SkillZipError("This skill is too large to add")
                 }
                 return true
             }

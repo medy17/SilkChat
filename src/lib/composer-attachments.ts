@@ -113,7 +113,7 @@ export async function enqueueAttachments(
     const rollback = async (keys: Iterable<string>) => {
         const results = await Promise.allSettled([...keys].map((key) => options.deleteFile(key)))
         if (results.some((result) => result.status === "rejected"))
-            options.reportError("Some canceled attachments could not be deleted.")
+            options.reportError("Some canceled attachments could not be deleted")
     }
     const prepare = async (job: AttachmentJob) => {
         assertActive(job)

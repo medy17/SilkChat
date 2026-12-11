@@ -46,7 +46,7 @@ export function AppealRow({
             toast.error(
                 error instanceof ConvexError && typeof error.data === "string"
                     ? error.data
-                    : "Could not record the decision."
+                    : "Could not record the decision"
             )
             setDeciding(null)
         }

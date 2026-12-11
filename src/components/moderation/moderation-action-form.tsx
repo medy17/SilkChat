@@ -213,8 +213,8 @@ export function ModerationActionForm({
     }
     // Actions the server would refuse are greyed out rather than rejected on send.
     const unavailable: Partial<Record<ModerationAction, string>> = {
-        ...(restricted ? { suspension: `Already ${restricted}.` } : {}),
-        ...(restricted === "banned" ? { ban: "Already banned." } : {})
+        ...(restricted ? { suspension: `Already ${restricted}` } : {}),
+        ...(restricted === "banned" ? { ban: "Already banned" } : {})
     }
     const canPreview = Boolean(category && violation.trim()) && !unavailable[action]
 
@@ -234,7 +234,7 @@ export function ModerationActionForm({
             setPreview(await previewEmail(draft))
             setBanConfirmed(false)
         } catch (error) {
-            toast.error(errorText(error, "Could not render the email preview."))
+            toast.error(errorText(error, "Could not render the email preview"))
         } finally {
             setLoadingPreview(false)
         }
@@ -252,7 +252,7 @@ export function ModerationActionForm({
             setPreview(null)
             onSent()
         } catch (error) {
-            toast.error(errorText(error, "Could not issue this action."))
+            toast.error(errorText(error, "Could not issue this action"))
         } finally {
             setSending(false)
         }

@@ -428,7 +428,7 @@ export const MultimodalInput = forwardRef<
         if (attachmentsBusy || draftSession.getState().submitting) return
 
         if (isImageGenerationPending && !imageGenerationGateBypassRef.current) {
-            toast.warning("An image is still generating in this chat.", {
+            toast.warning("An image is still generating in this chat", {
                 action: {
                     label: "Send Anyway",
                     onClick: () => {

@@ -43,7 +43,7 @@ const encodeMonoPcm16Wav = (samples: Float32Array, sampleRate: number) => {
 
 const downmixAndResample = (audioBuffer: AudioBuffer, targetSampleRate: number) => {
     if (audioBuffer.length === 0 || audioBuffer.numberOfChannels === 0) {
-        throw new Error("No decodable audio data was recorded.")
+        throw new Error("No decodable audio data was recorded")
     }
 
     const outputLength = Math.max(
@@ -51,7 +51,7 @@ const downmixAndResample = (audioBuffer: AudioBuffer, targetSampleRate: number) 
         Math.round((audioBuffer.length * targetSampleRate) / audioBuffer.sampleRate)
     )
     if (44 + outputLength * 2 > MAX_TRANSCRIPTION_AUDIO_BYTES) {
-        throw new Error("Recording is too long to normalize for transcription.")
+        throw new Error("Recording is too long to normalize for transcription")
     }
     const output = new Float32Array(outputLength)
     const channels = Array.from({ length: audioBuffer.numberOfChannels }, (_, channel) =>

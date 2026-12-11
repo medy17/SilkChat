@@ -256,7 +256,7 @@ export function UsageResetGrantForm({
             setConfirming(false)
             onGranted?.()
         } catch (error) {
-            toast.error(errorText(error, "Could not grant the reset."))
+            toast.error(errorText(error, "Could not grant the reset"))
         } finally {
             setSubmitting(false)
         }
@@ -511,7 +511,7 @@ export function UsageResetGrantList({ grants }: { grants: GrantView[] | undefine
             await revoke({ grantId })
             toast.success("Banked Reset revoked")
         } catch (error) {
-            toast.error(errorText(error, "Could not revoke the Banked Reset."))
+            toast.error(errorText(error, "Could not revoke the Banked Reset"))
         } finally {
             setRevokingId(null)
         }

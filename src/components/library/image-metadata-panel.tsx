@@ -84,7 +84,7 @@ export function ImageMetadataPanel({
                 <div className="mb-6">
                     <h3 className="mb-3 font-semibold text-2xl">Prompt</h3>
                     <p className="whitespace-pre-wrap text-base text-muted-foreground leading-7">
-                        {image.prompt || "No prompt available."}
+                        {image.prompt || "No prompt available"}
                     </p>
                 </div>
 

@@ -123,7 +123,7 @@ export const MemoryToolRenderer = memo(
             // the original confirmation card is already visible above.
             if (output?.code === "duplicate_memory_change") return null
 
-            const error = output?.error ?? "Could not prepare this memory change."
+            const error = output?.error ?? "Could not prepare this memory change"
             return (
                 <div
                     className="my-3 flex w-full max-w-lg items-start gap-3 rounded-[var(--radius-lg)] border border-destructive/50 bg-destructive/10 p-4"

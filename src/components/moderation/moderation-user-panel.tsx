@@ -59,7 +59,7 @@ function RetryLink({ onRetry }: { onRetry: () => Promise<unknown> }) {
         <button
             type="button"
             onClick={() =>
-                void onRetry().catch((error) => toast.error(errorText(error, "Retry failed.")))
+                void onRetry().catch((error) => toast.error(errorText(error, "Retry failed")))
             }
             className="ml-2 underline underline-offset-2 hover:text-primary"
         >
@@ -311,7 +311,7 @@ function DataCopyStep({
             if (result.accepted) setPassword(result.password)
             else setNextRequestAt(result.nextRequestAt)
         } catch (error) {
-            toast.error(errorText(error, "Could not prepare the export."))
+            toast.error(errorText(error, "Could not prepare the export"))
         } finally {
             setPreparing(false)
         }

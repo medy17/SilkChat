@@ -67,11 +67,9 @@ const LoadLegacyVisuals = ({
                                     messageId
                                 })
                                 if (result === "busy")
-                                    setError(
-                                        "Wait for the current reply to finish, then try again."
-                                    )
+                                    setError("Wait for the current reply to finish, then try again")
                                 else if (result === "unavailable")
-                                    setError("This message has no visuals available to load.")
+                                    setError("This message has no visuals available to load")
                             } catch {
                                 setError("Unable to load visuals. Try again.")
                             } finally {

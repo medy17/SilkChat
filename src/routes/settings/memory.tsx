@@ -92,7 +92,7 @@ function MemorySettingsPage() {
         } catch (error) {
             if (requestId !== latestRequestRef.current) return
             console.error(error)
-            setLoadError(error instanceof Error ? error.message : "Could not load memories.")
+            setLoadError(error instanceof Error ? error.message : "Could not load memories")
         } finally {
             if (requestId === latestRequestRef.current) setFetchingPage(false)
         }

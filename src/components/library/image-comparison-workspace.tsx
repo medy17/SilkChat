@@ -854,7 +854,7 @@ export function ImageComparisonWorkspace({ images }: ImageComparisonWorkspacePro
             <div>
                 <h3 className="mb-2 font-medium text-xs">Prompt</h3>
                 <p className="whitespace-pre-wrap break-words text-muted-foreground text-sm leading-relaxed">
-                    {image.prompt || "No prompt available."}
+                    {image.prompt || "No prompt available"}
                 </p>
             </div>
             <ReferenceImageThumbnails referenceImageKeys={image.referenceImageKeys} />

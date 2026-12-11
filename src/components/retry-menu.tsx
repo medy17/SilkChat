@@ -281,15 +281,15 @@ export function RetryMenu({
     const getDisabledReason = React.useCallback(
         (isModelLocked: boolean, isVisionBlocked: boolean, isNativePdfBlocked: boolean) => {
             if (isNativePdfBlocked) {
-                return "This thread requires native PDF support."
+                return "This thread requires native PDF support"
             }
 
             if (isVisionBlocked) {
-                return "This thread requires vision support."
+                return "This thread requires vision support"
             }
 
             if (isModelLocked) {
-                return "Requires Pro plan."
+                return "Requires Pro plan"
             }
 
             return null

@@ -236,6 +236,6 @@ describe("computer runs in a message", () => {
             toolMetadata: { silkchatPersistedWithoutTerminalResult: true }
         })
         expect(interrupted?.status).toBe("failed")
-        expect(interrupted?.error).toBe("No result was recorded for this step.")
+        expect(interrupted?.error).toBe("No result was recorded for this step")
     })
 })

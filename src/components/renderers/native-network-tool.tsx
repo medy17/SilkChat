@@ -354,7 +354,7 @@ const NativeNetworkPlot = ({
                         message:
                             cause instanceof Error
                                 ? cause.message
-                                : "The network could not be rendered."
+                                : "The network could not be rendered"
                     })
                 }
             }
@@ -479,7 +479,7 @@ export const NativeNetworkToolRenderer = memo(
         return (
             <div className="not-prose my-5 flex items-center gap-2 rounded-[var(--radius-md)] border border-destructive/30 bg-destructive/10 px-3 py-2 text-destructive text-sm">
                 <CircleAlert className="size-4 shrink-0" />
-                {toolInvocation.errorText || "The network could not be rendered."}
+                {toolInvocation.errorText || "The network could not be rendered"}
             </div>
         )
     }

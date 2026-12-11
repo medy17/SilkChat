@@ -77,7 +77,7 @@ describe("getMessageCodeExecutions", () => {
 
         expect(result[0]).toMatchObject({
             status: "unresolved",
-            errorText: "No terminal result was recorded for this execution."
+            errorText: "No terminal result was recorded for this execution"
         })
     })
 

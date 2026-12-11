@@ -597,7 +597,7 @@ function KnowledgeBaseFiles({
                 const files = Array.from(event.dataTransfer.files)
                 const accepted = files.filter(isKnowledgeFile)
                 if (accepted.length < files.length) {
-                    toast.warning("Only Markdown and plain text files can be added.")
+                    toast.warning("Only Markdown and plain text files can be added")
                 }
                 if (accepted.length > 0) void onUpload(accepted)
             }}

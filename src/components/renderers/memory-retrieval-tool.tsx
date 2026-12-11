@@ -177,11 +177,11 @@ export const MemoryRetrievalToolRenderer = memo(
                     <div ref={innerRef} className="space-y-4 p-4">
                         {failed ? (
                             <p className="text-destructive text-sm">
-                                {output.error ?? "Could not retrieve memory."}
+                                {output.error ?? "Could not retrieve memory"}
                             </p>
                         ) : resultCount === 0 ? (
                             <p className="text-muted-foreground text-sm">
-                                {output?.message ?? "No memory context was returned."}
+                                {output?.message ?? "No memory context was returned"}
                             </p>
                         ) : (
                             sections.map(

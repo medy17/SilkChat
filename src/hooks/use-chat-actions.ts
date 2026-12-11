@@ -463,7 +463,7 @@ export function useChatActions<TMessage extends UIMessage>({
                             void discardEditAttachments(recovery.session, (key) =>
                                 deleteFileMutation({ key })
                             )
-                        toast.error("Your edit couldn't be saved.")
+                        toast.error("Your edit couldn't be saved")
                     }
                     return false
                 }

@@ -152,7 +152,7 @@ export const SilkAppFrame = memo(function SilkAppFrame({
         window.clearTimeout(watchdogRef.current)
         readyRef.current = false
         setNavigatedAway(true)
-        onStatusChange({ status: "error", message: "The app tried to open another page." })
+        onStatusChange({ status: "error", message: "The app tried to open another page" })
     }
 
     if (navigatedAway) return null

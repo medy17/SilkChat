@@ -46,7 +46,7 @@ export const getMessageComputerRuns = (message: Pick<UIMessage, "role" | "parts"
         const error =
             invocation.errorText ??
             asString(output?.error) ??
-            (interrupted ? "No result was recorded for this step." : undefined)
+            (interrupted ? "No result was recorded for this step" : undefined)
         const finished =
             interrupted ||
             invocation.state === "output-available" ||

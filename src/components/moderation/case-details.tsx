@@ -95,7 +95,7 @@ export function describeStanding(standing: AccountStanding) {
                 title: `${standing.activeStrikes} of ${standing.strikeLimit} strikes`,
                 detail:
                     standing.activeStrikes >= standing.strikeLimit
-                        ? "Strike limit reached."
+                        ? "Strike limit reached"
                         : undefined
             }
         case "suspended":

@@ -1056,12 +1056,12 @@ export function PersonaSelector({
         ) : (
             <div className="flex min-h-48 flex-1 items-center justify-center rounded-[var(--radius-xl)] border border-dashed px-6 text-center text-muted-foreground text-sm">
                 {searchValue.trim()
-                    ? "No personas match your search."
+                    ? "No personas match your search"
                     : activeSection === "favorites"
-                      ? "Star personas in Built-ins or Custom to see them here."
+                      ? "Star personas in Built-ins or Custom to see them here"
                       : activeSection === "user"
-                        ? "Create a persona to see it here."
-                        : "No built-in personas are available."}
+                        ? "Create a persona to see it here"
+                        : "No built-in personas are available"}
             </div>
         )
 

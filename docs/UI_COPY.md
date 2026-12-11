@@ -56,6 +56,19 @@ among names takes Title Case with them.
   button, even though "Your usage has been reset" and "Not set up" stay sentence case.
 - Keep brand and acronym casing: SilkScreen, OpenRouter, Markdown, PDF, ZIP, US Cups.
 
+## End punctuation
+
+- Labels and titles take no period.
+- A line that stands on its own takes no period when it is one sentence. That covers status
+  lines, empty states, toasts, inline errors, and disabled reasons: "No chats found", "Requires Pro
+  plan", "Could not load memories".
+- Once a message has two or more sentences, every sentence ends with a period: "Recording failed.
+  Please try again."
+- Descriptions, helper text, and body copy under a title or field are written as sentences and
+  keep their periods. An empty state's heading has no period, and the sentence under it does:
+  "No memories yet" over "Ask SilkChat to remember something, or add a memory here."
+- In-progress labels end in an ellipsis: "Saving...", "Loading models...".
+
 ## Leave alone
 
 - Strings that are data rather than labels: values compared in code, labels the backend also

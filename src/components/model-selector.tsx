@@ -1309,11 +1309,11 @@ export function ModelSelector({
             const routingReason = getModelRoutingDisabledReason(model)
             if (routingReason) return routingReason
             if (requiresNativePdf && !modelSupportsNativePdf(model)) {
-                return "This thread requires native PDF support."
+                return "This thread requires native PDF support"
             }
 
             if (isModelLocked(model)) {
-                return "Requires Pro plan."
+                return "Requires Pro plan"
             }
 
             return undefined
@@ -1588,8 +1588,8 @@ export function ModelSelector({
         ) : (
             <div className="flex flex-1 items-center justify-center rounded-[var(--radius-xl)] border border-dashed text-center text-muted-foreground text-sm">
                 {visibleSection?.id === FAVORITES_SECTION_ID && !searchValue
-                    ? "Favorite models to see them here."
-                    : "No models match your search."}
+                    ? "Favorite models to see them here"
+                    : "No models match your search"}
             </div>
         )
 

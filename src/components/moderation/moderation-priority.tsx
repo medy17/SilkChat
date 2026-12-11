@@ -43,7 +43,7 @@ export function EscalationRow({
             toast.error(
                 error instanceof ConvexError && typeof error.data === "string"
                     ? error.data
-                    : "Could not dismiss."
+                    : "Could not dismiss"
             )
             setDismissing(false)
         }

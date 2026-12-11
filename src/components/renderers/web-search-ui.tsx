@@ -194,7 +194,7 @@ const WebSearchStep = memo(
                             </div>
                         ) : (
                             <p className="m-0 px-4 py-4 text-muted-foreground text-sm">
-                                No results returned.
+                                No results returned
                             </p>
                         )}
                     </div>

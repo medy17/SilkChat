@@ -151,7 +151,7 @@ const MessageEditor = memo(
         const handleAddFiles = (files: File[]) => {
             if (savingRef.current) return Promise.resolve()
             if (attachmentsBusy(editSession)) {
-                toast.info("Wait for the current attachments to finish uploading.")
+                toast.info("Wait for the current attachments to finish uploading")
                 return Promise.resolve()
             }
             return queue.add(files.map((file) => ({ file })))

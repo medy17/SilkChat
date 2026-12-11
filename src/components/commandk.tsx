@@ -195,7 +195,7 @@ export function CommandK({ open: controlledOpen, onOpenChange }: CommandKProps =
                         <CommandEmpty>
                             {/* Sized to the skeleton's height, so the menu doesn't jump. */}
                             <EmptyStateArtwork scene="no-matches" className="mb-3 w-36" />
-                            No chats found.
+                            No chats found
                         </CommandEmpty>
                     )}
                     {threads && threads.length > 0 && (

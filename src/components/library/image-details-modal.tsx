@@ -949,7 +949,7 @@ export const ImageDetailsModal = memo(function ImageDetailsModal({
                                     <div>
                                         <h3 className="mb-2 font-semibold text-xl">Prompt</h3>
                                         <p className="whitespace-pre-wrap text-muted-foreground text-sm leading-relaxed">
-                                            {localImage.prompt || "No prompt available."}
+                                            {localImage.prompt || "No prompt available"}
                                         </p>
                                     </div>
                                     <div className="grid grid-cols-2 gap-x-4 gap-y-5 border-border/60 border-t pt-2">

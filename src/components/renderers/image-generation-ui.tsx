@@ -787,7 +787,7 @@ export const ImageGenerationToolRenderer = memo(
                                         aria-hidden="true"
                                     />
                                     <p className="text-destructive text-sm">
-                                        {output.error || "Couldn't store this image."}
+                                        {output.error || "Couldn't store this image"}
                                     </p>
                                 </div>
                             ) : (

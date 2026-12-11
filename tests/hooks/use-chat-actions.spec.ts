@@ -894,7 +894,7 @@ describe("useChatActions", () => {
         expect(useChatStore.getState().targetFromMessageId).toBe("other")
         expect(peekMessageEditRecovery("user")).toBeUndefined()
         expect(deleteFileMutationMock).toHaveBeenCalledWith({ key: "added-file" })
-        expect(toastErrorMock).toHaveBeenCalledWith("Your edit couldn't be saved.")
+        expect(toastErrorMock).toHaveBeenCalledWith("Your edit couldn't be saved")
     })
 
     it.each(["submitted", "streaming"])(
