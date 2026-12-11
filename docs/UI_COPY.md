@@ -55,6 +55,9 @@ among names takes Title Case with them.
 - Decide by what the string is, not how it starts. "Your Skills" is a tab and "Not Now" is a
   button, even though "Your usage has been reset" and "Not set up" stay sentence case.
 - Keep brand and acronym casing: SilkScreen, OpenRouter, Markdown, PDF, ZIP, US Cups.
+- Drop an article from an action label when the label still reads naturally without it: Create
+  Image and Attach Files, not Create an Image and Attach a File. Keep it where dropping it sounds
+  clipped: Search the Web.
 
 ## End punctuation
 

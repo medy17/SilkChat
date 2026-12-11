@@ -195,7 +195,7 @@ function useTemporaryChatLifecycle(
 
     useEffect(() => {
         if (!isForeignTemporaryThread) return
-        toast("That temporary chat has ended")
+        toast("That incognito chat has ended")
         void navigate({ to: "/", replace: true })
     }, [isForeignTemporaryThread, navigate])
 }
@@ -233,7 +233,7 @@ export function TemporaryChatStarterRow({ className }: { className?: string }) {
             style={{ borderRadius: "var(--radius-md)" }}
         >
             <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-            <span>{draftEnabled ? "Back to a Normal Chat" : "Start a Temporary Chat"}</span>
+            <span>{draftEnabled ? "Normal Chat" : "Incognito Chat"}</span>
         </button>
     )
 }
@@ -295,7 +295,7 @@ export function TemporaryChatKeepChip({
                                         className="size-4 text-muted-foreground"
                                         aria-hidden="true"
                                     />
-                                    <span className="text-muted-foreground">Temporary Chat</span>
+                                    <span className="text-muted-foreground">Incognito Chat</span>
                                     <Button
                                         type="button"
                                         variant="ghost"

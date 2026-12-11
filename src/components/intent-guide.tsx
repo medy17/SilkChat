@@ -70,7 +70,7 @@ const intentOptions: Array<{
     label: string
     icon: Icon
 }> = [
-    { id: "image", label: "Create an Image", icon: ImageIcon },
+    { id: "image", label: "Create Image", icon: ImageIcon },
     { id: "web", label: "Search the Web", icon: Globe },
     { id: "analysis", label: "Analyze Files", icon: Code }
 ]
@@ -486,7 +486,7 @@ export function IntentGuide({
                                         className="size-4 shrink-0 -rotate-45 text-muted-foreground"
                                         aria-hidden="true"
                                     />
-                                    <span>Attach a File</span>
+                                    <span>Attach Files</span>
                                 </button>
                             </GuideStageLayer>
                         ) : (
