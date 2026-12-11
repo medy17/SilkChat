@@ -13,8 +13,9 @@ type PandaMascotProps = SVGProps<SVGSVGElement> & {
     // Ears to chin, for when a phone keyboard leaves room for a small one. Render it at 10:7.
     variant?: "full" | "face"
     isCurious?: boolean
-    // Temporary chat: paws over the eyes. With isCurious he lowers one to peek.
-    isHiding?: boolean
+    // Incognito chat: hat, trench coat and sunglasses, glaring sideways over the glasses. With
+    // isCurious the glasses slide down his nose and he peeks at what's being typed.
+    isIncognito?: boolean
     // The image starter: camera up, framing the viewer.
     isPhotographing?: boolean
     // Voice input: a paw behind his ear.
@@ -35,16 +36,17 @@ const layer = (name: string, x: number, y: number, width: number, height: number
 const BODY = layer("body", 340, 490, 1000, 580)
 const HEAD = layer("head", 480, 0, 840, 740)
 const PAW = layer("paw", 460, 540, 300, 280)
-const HIDING_BODY = layer("hiding-body", 340, 490, 1000, 580)
 const SMILE = layer("hiding-smile", 650, 470, 280, 140)
-const HIDING_ARM_LEFT = layer("hiding-arm-left", 340, 260, 440, 620)
-const HIDING_ARM_RIGHT = layer("hiding-arm-right", 870, 310, 470, 620)
+const INCOGNITO_BODY = layer("incognito-body", 340, 490, 1000, 580)
+const INCOGNITO_FROWN = layer("incognito-frown", 650, 470, 280, 140)
+const INCOGNITO_GLASSES = layer("incognito-glasses", 600, 330, 400, 180)
+const INCOGNITO_HAT = layer("incognito-hat", 440, -70, 920, 520)
 const PHOTO_NECK = layer("photo-neck", 810, 520, 480, 350)
 const PHOTO_FRONT = layer("photo-front", 240, 270, 1100, 800)
 const LISTENING_BODY = layer("listening-body", 340, 490, 1000, 580)
 const LISTENING_ARM = layer("listening-arm", 1110, 270, 310, 660)
 const LAYERS = [BODY, HEAD, PAW]
-const HIDING_LAYERS = [HIDING_BODY, SMILE, HIDING_ARM_LEFT, HIDING_ARM_RIGHT]
+const INCOGNITO_LAYERS = [INCOGNITO_BODY, INCOGNITO_FROWN, INCOGNITO_GLASSES, INCOGNITO_HAT]
 const PHOTO_LAYERS = [PHOTO_NECK, PHOTO_FRONT]
 const LISTENING_LAYERS = [LISTENING_BODY, LISTENING_ARM]
 
@@ -76,6 +78,7 @@ const INK = "#171412"
 const EYE_WHITE = "#f8f5ee"
 const IRIS = "#5b4034"
 const LID = "#e2dcd2"
+const EYE_PATCH = "#2c2f2c"
 
 // The swirl from the crash page, with fewer turns and a thicker line so it reads at 128px.
 const DIZZY_SPIRAL = Array.from({ length: 46 }, (_, i) => {
@@ -319,6 +322,24 @@ function PandaEye({
                             <circle cx="-3" cy="-9" r="8" fill={EYE_WHITE} />
                         </g>
                     </g>
+                    {/* A heavy upper lid in the patch's own color, drooping toward the outer
+                        corner, for his incognito glare. */}
+                    <clipPath id={`${clipId}-lid`}>
+                        <ellipse rx="35" ry="41" />
+                    </clipPath>
+                    <g className="panda-mascot-glare-lid" clipPath={`url(#${clipId}-lid)`}>
+                        <g className="panda-mascot-glare-lid-shape">
+                            <path
+                                d={`M -40 -60 L 40 -60 L 40 ${side === "left" ? -16 : -6} L -40 ${side === "left" ? -6 : -16} Z`}
+                                fill={EYE_PATCH}
+                            />
+                            <path
+                                d={`M -40 ${side === "left" ? -6 : -16} L 40 ${side === "left" ? -16 : -6}`}
+                                stroke={INK}
+                                strokeWidth="9"
+                            />
+                        </g>
+                    </g>
                 </g>
             </g>
         </g>
@@ -333,7 +354,7 @@ export function PandaMascot({
     className,
     variant = "full",
     isCurious = false,
-    isHiding = false,
+    isIncognito = false,
     isPhotographing = false,
     isListening = false,
     cheerCount = 0,
@@ -343,11 +364,11 @@ export function PandaMascot({
     const instanceId = useId().replaceAll(":", "")
     const layersRef = useRef<SVGGElement>(null)
     const isLoaded = useLayersLoaded(LAYERS)
-    const isHidingLoaded = useLayersLoaded(HIDING_LAYERS)
+    const isIncognitoLoaded = useLayersLoaded(INCOGNITO_LAYERS)
     const isPhotoLoaded = useLayersLoaded(PHOTO_LAYERS)
     const isListeningLoaded = useLayersLoaded(LISTENING_LAYERS)
 
-    const isEveryday = !isHiding && !isPhotographing && !isListening
+    const isEveryday = !isIncognito && !isPhotographing && !isListening
     const isDozing = useDozing(isEveryday)
     const isFocused = usePageFocused()
     const { reaction, poke } = useReaction(cheerCount)
@@ -381,10 +402,10 @@ export function PandaMascot({
                 variant === "face" && "panda-mascot-face",
                 isCurious && "panda-mascot-curious",
                 // Poses wait for their layers, so he never swaps bodies without his arms.
-                isHiding && isHidingLoaded && "panda-mascot-hiding",
-                isListening && !isHiding && isListeningLoaded && "panda-mascot-listening",
+                isIncognito && isIncognitoLoaded && "panda-mascot-incognito",
+                isListening && !isIncognito && isListeningLoaded && "panda-mascot-listening",
                 isPhotographing &&
-                    !isHiding &&
+                    !isIncognito &&
                     !isListening &&
                     isPhotoLoaded &&
                     "panda-mascot-photo",
@@ -463,29 +484,44 @@ export function PandaMascot({
                 .panda-mascot-dizzy .panda-mascot-spiral { opacity: 1; }
                 .panda-mascot-dizzy .panda-mascot-head { transform: none; }
 
-                /* Hiding */
-                .panda-mascot-hiding-body, .panda-mascot-smile { opacity: 0; }
-                .panda-mascot-arm { opacity: 0; transform: translateY(520px); }
+                /* Incognito. The hat drops on from above and the glasses slide down into place. */
+                .panda-mascot-smile, .panda-mascot-frown { opacity: 0; }
+                .panda-mascot-incognito-body, .panda-mascot-glare-lid { opacity: 0; }
+                .panda-mascot-hat { opacity: 0; transform: translateY(-180px); }
+                .panda-mascot-glasses { opacity: 0; transform: translateY(-60px); }
 
-                .panda-mascot-hiding .panda-mascot-hiding-body,
-                .panda-mascot-hiding .panda-mascot-smile { opacity: 1; }
-                .panda-mascot-hiding .panda-mascot-body,
-                .panda-mascot-hiding .panda-mascot-paw { opacity: 0; }
-                .panda-mascot-hiding .panda-mascot-arm { opacity: 1; transform: none; }
-                .panda-mascot-hiding .panda-mascot-eye { transform: scaleY(0); }
+                .panda-mascot-incognito .panda-mascot-incognito-body,
+                .panda-mascot-incognito .panda-mascot-frown,
+                .panda-mascot-incognito .panda-mascot-glare-lid { opacity: 1; }
+                .panda-mascot-incognito .panda-mascot-hat { opacity: 1; transform: none; }
+                /* Lower than painted, so his eyes clear the frames. */
+                .panda-mascot-incognito .panda-mascot-glasses {
+                    opacity: 1;
+                    transform: translateY(16px);
+                }
+                .panda-mascot-incognito .panda-mascot-body,
+                .panda-mascot-incognito .panda-mascot-paw { opacity: 0; }
+                /* Chin down, glaring sideways from under the brim. */
+                .panda-mascot-incognito .panda-mascot-head {
+                    transform: translateY(10px) rotate(-2deg);
+                }
+                .panda-mascot-incognito .panda-mascot-pupil { transform: translate(15px, 7px); }
+                /* Small enough that the hat's crown clears the top of the frame. */
+                .panda-mascot-incognito .panda-mascot-lean { transform: scale(0.94); }
 
-                /* The arms ride on the head, so a full tilt would pull them off his shoulders. */
-                .panda-mascot-hiding.panda-mascot-curious .panda-mascot-head {
-                    transform: translateY(10px) rotate(-3deg);
+                /* Peeking: the glasses slide down his nose, his lids lift, and he looks down
+                   at what's being typed. */
+                .panda-mascot-incognito.panda-mascot-curious .panda-mascot-head {
+                    transform: translateY(20px) rotate(-5deg);
                 }
-                .panda-mascot-hiding.panda-mascot-curious .panda-mascot-arm-right {
-                    transform: translate(22px, 118px);
+                .panda-mascot-incognito.panda-mascot-curious .panda-mascot-glasses {
+                    transform: translateY(40px);
                 }
-                .panda-mascot-hiding.panda-mascot-curious .panda-mascot-eye-right {
-                    transform: none;
+                .panda-mascot-incognito.panda-mascot-curious .panda-mascot-glare-lid-shape {
+                    transform: translateY(-12px);
                 }
-                .panda-mascot-hiding.panda-mascot-curious .panda-mascot-pupil {
-                    transform: translate(-5px, 6px);
+                .panda-mascot-incognito.panda-mascot-curious .panda-mascot-pupil {
+                    transform: translate(-3px, 13px);
                 }
 
                 /* Listening. His arm comes up behind his head, the one layer between it and his body. */
@@ -542,8 +578,8 @@ export function PandaMascot({
                     .panda-mascot-pupil, .panda-mascot-eye {
                         transition: transform 240ms cubic-bezier(0.16, 1, 0.3, 1);
                     }
-                    .panda-mascot-smile, .panda-mascot-paw,
-                    .panda-mascot-asleep-lid, .panda-mascot-happy-lid, .panda-mascot-spiral {
+                    .panda-mascot-smile, .panda-mascot-frown, .panda-mascot-paw,
+                    .panda-mascot-glare-lid, .panda-mascot-asleep-lid, .panda-mascot-happy-lid, .panda-mascot-spiral {
                         transition: opacity 160ms ease-out;
                     }
                     .panda-mascot-dizzy .panda-mascot-spiral {
@@ -576,30 +612,48 @@ export function PandaMascot({
                             opacity 140ms ease-out,
                             transform 360ms cubic-bezier(0.16, 1, 0.3, 1);
                     }
-                    .panda-mascot-hiding .panda-mascot-body,
+                    .panda-mascot-incognito .panda-mascot-body,
                     .panda-mascot-listening .panda-mascot-body,
                     .panda-mascot-photo .panda-mascot-body {
                         transition:
                             opacity 220ms ease-in-out 140ms,
                             transform 420ms cubic-bezier(0.16, 1, 0.3, 1);
                     }
-                    .panda-mascot-hiding-body, .panda-mascot-listening-body,
+                    .panda-mascot-incognito-body, .panda-mascot-listening-body,
                     .panda-mascot-photo-neck {
                         transition: opacity 160ms ease-out 120ms;
                     }
-                    .panda-mascot-hiding .panda-mascot-hiding-body,
+                    .panda-mascot-incognito .panda-mascot-incognito-body,
                     .panda-mascot-listening .panda-mascot-listening-body,
                     .panda-mascot-photo .panda-mascot-photo-neck {
                         transition: opacity 140ms ease-out;
                     }
-                    .panda-mascot-arm {
+                    /* Lifted off first on the way out, so the hat never hangs in the air. */
+                    .panda-mascot-hat {
+                        transition:
+                            opacity 120ms ease-out 120ms,
+                            transform 300ms ease-in;
+                    }
+                    /* Gone before they could drift up across his eyes. */
+                    .panda-mascot-glasses {
+                        transition:
+                            opacity 90ms ease-out,
+                            transform 300ms ease-in;
+                    }
+                    .panda-mascot-incognito .panda-mascot-hat {
                         transition:
                             opacity 120ms ease-out,
-                            transform 420ms cubic-bezier(0.34, 1.2, 0.64, 1);
+                            transform 460ms cubic-bezier(0.34, 1.2, 0.64, 1);
                     }
-                    .panda-mascot-hiding .panda-mascot-arm-right { transition-delay: 50ms; }
-                    .panda-mascot-hiding.panda-mascot-curious .panda-mascot-arm-right {
-                        transition-delay: 0ms;
+                    /* The glasses follow the hat on, and slide down his nose at the head's pace. */
+                    .panda-mascot-incognito .panda-mascot-glasses {
+                        transition:
+                            opacity 120ms ease-out 140ms,
+                            transform 420ms cubic-bezier(0.16, 1, 0.3, 1) 140ms;
+                    }
+                    .panda-mascot-incognito.panda-mascot-curious .panda-mascot-glasses,
+                    .panda-mascot-glare-lid-shape {
+                        transition: transform 360ms cubic-bezier(0.16, 1, 0.3, 1);
                     }
 
                     .panda-mascot-listening-arm {
@@ -659,7 +713,7 @@ export function PandaMascot({
                 <g className="panda-mascot-lean">
                     <g className="panda-mascot-breath">
                         <image className="panda-mascot-body" {...BODY} />
-                        <image className="panda-mascot-hiding-body" {...HIDING_BODY} />
+                        <image className="panda-mascot-incognito-body" {...INCOGNITO_BODY} />
                         <image className="panda-mascot-listening-body" {...LISTENING_BODY} />
                         <image className="panda-mascot-listening-arm" {...LISTENING_ARM} />
                         <image className="panda-mascot-photo-neck" {...PHOTO_NECK} />
@@ -668,6 +722,7 @@ export function PandaMascot({
                         <g className="panda-mascot-head">
                             <image {...HEAD} />
                             <image className="panda-mascot-smile" {...SMILE} />
+                            <image className="panda-mascot-frown" {...INCOGNITO_FROWN} />
                             <PandaEye
                                 side="left"
                                 cx={714}
@@ -680,11 +735,8 @@ export function PandaMascot({
                                 cy={390}
                                 clipId={`right-eye-${instanceId}`}
                             />
-                            <image className="panda-mascot-arm" {...HIDING_ARM_LEFT} />
-                            <image
-                                className="panda-mascot-arm panda-mascot-arm-right"
-                                {...HIDING_ARM_RIGHT}
-                            />
+                            <image className="panda-mascot-glasses" {...INCOGNITO_GLASSES} />
+                            <image className="panda-mascot-hat" {...INCOGNITO_HAT} />
                         </g>
                     </g>
                     <g className="panda-mascot-breath">

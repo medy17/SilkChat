@@ -111,13 +111,14 @@ move, rotate, scale, and fade, but not bend, so a new expression is another pain
 |---|---|
 | `head` | Every pose's head, with the eyes painted out. The eyes are drawn in the component. |
 | `body`, `paw` | The everyday pose. The paw and pencil sit in front of his chin. |
-| `hiding-body`, `hiding-arm-left`, `hiding-arm-right` | Paws over his eyes |
-| `hiding-smile` | A patch over his mouth, also used when he is poked or taking a photo |
+| `hiding-smile` | A smiling patch over his mouth, used when he is poked, listening or taking a photo |
+| `incognito-body`, `incognito-hat`, `incognito-glasses`, `incognito-frown` | Incognito: trench coat, fedora, sunglasses and a frown. His glare is drawn: heavy lids in the component, over the drawn eyes. |
 | `photo-neck`, `photo-front` | Holding the camera up |
 | `listening-body`, `listening-arm` | A paw behind his ear. The arm sits behind the head. |
 
 **Generating a pose.** Attach `docs/artwork/mascot-base.webp`, the full-size painting the layers come
-from, and ask for an edit of it:
+from, and ask for an edit of it. `docs/artwork/mascot-incognito.webp` is the edit the incognito layers
+came from.
 
 > Edit this image. **[The new pose: what each paw does, what he holds, and which eye or part of his face
 > it covers, by its side of the image]**. Remove the pencil and the notebook. Keep his head in exactly
@@ -136,6 +137,10 @@ window sits directly in front of his eye on the left side of the image" worked.
   between two heads doubles his face for a few frames.
 - Trace each moving part along its ink outline, and paint fur in behind it wherever the movement could
   open a gap.
+- Things he wears, such as a hat or glasses, can be cut from where the edit differs from the base. Stop
+  where the two match again, so the layer ends on the same fur as the head under it and leaves no seam.
+  That keeps a hat's shadow on his forehead. Leave out his painted eyes, and any thin strokes left
+  along his outline.
 - Export at half size as WebP. Positions in the component are the painting's pixels minus (220, 290).
 
 **Animating it.**

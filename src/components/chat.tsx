@@ -600,7 +600,7 @@ const ChatContent = ({ threadId: routeThreadId, folderId, isActiveRoute = true }
                                     <PandaMascot
                                         variant={isShortViewport ? "face" : "full"}
                                         isCurious={isComposerActive}
-                                        isHiding={isTemporaryDraft}
+                                        isIncognito={isTemporaryDraft}
                                         isPhotographing={composerIntent === "image"}
                                         isListening={isRecordingVoice}
                                         cheerCount={filesAddedCount}

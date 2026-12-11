@@ -84,9 +84,13 @@ describe("PandaMascot", () => {
         expect(panda.isIn("dozing")).toBe(false)
     })
 
-    it("stays awake while hiding, listening, or taking a photo", () => {
-        const panda = renderPanda({ isHiding: true })
-        for (const pose of [{ isHiding: true }, { isListening: true }, { isPhotographing: true }]) {
+    it("stays awake while incognito, listening, or taking a photo", () => {
+        const panda = renderPanda({ isIncognito: true })
+        for (const pose of [
+            { isIncognito: true },
+            { isListening: true },
+            { isPhotographing: true }
+        ]) {
             panda.update(pose)
             wait(120_000)
             expect(panda.isIn("dozing")).toBe(false)
@@ -122,7 +126,7 @@ describe("PandaMascot", () => {
     })
 
     it("appears and changes pose only once its layers have loaded, one pose at a time", async () => {
-        const poses = ["photo", "listening", "hiding"]
+        const poses = ["photo", "listening", "incognito"]
         const shown = () => poses.filter((pose) => panda.isIn(pose))
         const panda = renderPanda({ isPhotographing: true })
         expect(shown()).toEqual([])
@@ -135,7 +139,7 @@ describe("PandaMascot", () => {
         panda.update({ isPhotographing: true, isListening: true })
         expect(shown()).toEqual(["listening"])
 
-        panda.update({ isPhotographing: true, isListening: true, isHiding: true })
-        expect(shown()).toEqual(["hiding"])
+        panda.update({ isPhotographing: true, isListening: true, isIncognito: true })
+        expect(shown()).toEqual(["incognito"])
     })
 })

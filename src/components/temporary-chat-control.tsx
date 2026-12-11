@@ -33,7 +33,7 @@ import { cn } from "@/lib/utils"
 import { useLocation, useNavigate } from "@tanstack/react-router"
 import { useQuery } from "convex-helpers/react/cache"
 import { useMutation } from "convex/react"
-import { Check, MessageCircle, MessageCircleDashed } from "lucide-react"
+import { Check, HatGlasses, MessageCircle } from "lucide-react"
 import { AnimatePresence, motion } from "motion/react"
 import { useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
@@ -219,7 +219,8 @@ export function TemporaryChatStarterRow({ className }: { className?: string }) {
     const draftEnabled = useTemporaryChatStore((state) => state.draftEnabled)
     const isSending = useTemporaryChatStore((state) => state.pendingMessageId !== undefined)
     const setDraftEnabled = useTemporaryChatStore((state) => state.setDraftEnabled)
-    const Icon = draftEnabled ? MessageCircle : MessageCircleDashed
+    // Each icon shows where the row takes you: into the disguise, or back to a plain chat.
+    const Icon = draftEnabled ? MessageCircle : HatGlasses
 
     return (
         <button
@@ -232,8 +233,13 @@ export function TemporaryChatStarterRow({ className }: { className?: string }) {
             )}
             style={{ borderRadius: "var(--radius-md)" }}
         >
-            <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-            <span>{draftEnabled ? "Normal Chat" : "Incognito Chat"}</span>
+            {/* Crossfades like the other starter rows' swaps, on the composer's timing. */}
+            <ComposerMorph contentKey={draftEnabled ? "normal" : "incognito"} animateWidth={false}>
+                <span className="flex items-center gap-3">
+                    <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                    <span>{draftEnabled ? "Normal Chat" : "Incognito Chat"}</span>
+                </span>
+            </ComposerMorph>
         </button>
     )
 }
@@ -291,7 +297,7 @@ export function TemporaryChatKeepChip({
                                 </span>
                             ) : (
                                 <span className="flex items-center gap-1.5 pr-1 pl-3">
-                                    <MessageCircleDashed
+                                    <HatGlasses
                                         className="size-4 text-muted-foreground"
                                         aria-hidden="true"
                                     />
