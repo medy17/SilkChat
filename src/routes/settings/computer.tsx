@@ -96,7 +96,7 @@ function NameEditor({ name }: { name: string }) {
                     variant="ghost"
                     size="icon"
                     className="size-7 shrink-0 rounded-[var(--radius-md)]"
-                    aria-label="Rename computer"
+                    aria-label="Rename Computer"
                     onClick={() => setDraft(name)}
                 >
                     <Pencil className="size-3.5" aria-hidden="true" />
@@ -123,7 +123,7 @@ function NameEditor({ name }: { name: string }) {
         <div className="flex flex-wrap items-center gap-2">
             <Input
                 autoFocus
-                aria-label="Computer name"
+                aria-label="Computer Name"
                 className="h-8 w-56 max-w-full rounded-[var(--radius-md)]"
                 maxLength={COMPUTER_MAX_NAME_LENGTH}
                 value={draft}
@@ -229,7 +229,7 @@ function ComputerSettingsPage() {
                         <ComputerDisclosure label="Details">
                             <dl className="text-xs">
                                 <ComputerDetailItem
-                                    label="Last used"
+                                    label="Last Used"
                                     value={formatLastUsed(computer.lastUsedAt)}
                                 />
                                 <ComputerDetailItem
@@ -242,7 +242,7 @@ function ComputerSettingsPage() {
                                 />
                                 {storageShare && (
                                     <ComputerDetailItem
-                                        label="Storage cost"
+                                        label="Storage Cost"
                                         value={`${storageShare} of your monthly usage`}
                                     />
                                 )}
@@ -256,7 +256,7 @@ function ComputerSettingsPage() {
                             <div className="space-y-4 pt-1">
                                 {awake && (
                                     <ManageRow
-                                        title="Put to sleep"
+                                        title="Put to Sleep"
                                         description="Stops the current work. Nothing is lost."
                                     >
                                         <Button
@@ -267,7 +267,7 @@ function ComputerSettingsPage() {
                                             disabled={busy}
                                             onClick={() => void act(() => sleep({}))}
                                         >
-                                            Put to sleep
+                                            Put to Sleep
                                         </Button>
                                     </ManageRow>
                                 )}
@@ -290,7 +290,7 @@ function ComputerSettingsPage() {
                                 )}
                                 <div className="flex flex-col gap-4 rounded-[var(--radius-lg)] border border-destructive/30 bg-destructive/5 p-4 sm:flex-row sm:items-center sm:justify-between">
                                     <div className="space-y-1">
-                                        <div className="font-medium text-sm">Delete computer</div>
+                                        <div className="font-medium text-sm">Delete Computer</div>
                                         <div className="max-w-2xl text-muted-foreground text-sm">
                                             Permanently delete the computer and every file on it.
                                             This action cannot be undone.
@@ -331,7 +331,7 @@ function ComputerSettingsPage() {
                             className={cn(deleting && buttonVariants({ variant: "destructive" }))}
                             onClick={() => void act(() => (deleting ? remove({}) : reset({})))}
                         >
-                            {deleting ? "Delete computer" : "Reset computer"}
+                            {deleting ? "Delete Computer" : "Reset Computer"}
                         </AlertDialogAction>
                     </AlertDialogFooter>
                 </AlertDialogContent>

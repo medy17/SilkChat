@@ -163,7 +163,7 @@ export function ModerationSeedDialogView({
                 className="gap-0 rounded-[var(--radius-xl)] p-5 sm:max-w-lg"
             >
                 <DialogHeader>
-                    <DialogTitle>Moderation seed</DialogTitle>
+                    <DialogTitle>Moderation Seed</DialogTitle>
                     <DialogDescription>
                         Fake accounts on {MODERATION_SEED_DOMAIN} for the moderation page. Nothing
                         is emailed.
@@ -204,7 +204,7 @@ export function ModerationSeedDialogView({
                                         disabled={busy || !state}
                                         onClick={() => onClear(ALL_SCENARIOS)}
                                     >
-                                        Clear all
+                                        Clear All
                                     </Button>
                                 )}
                                 {/* Nothing to do once every scenario is seeded and untouched. */}
@@ -215,7 +215,7 @@ export function ModerationSeedDialogView({
                                         disabled={busy || !state}
                                         onClick={() => onSeed(ALL_SCENARIOS)}
                                     >
-                                        {anySeeded ? "Restore all" : "Seed all"}
+                                        {anySeeded ? "Restore All" : "Seed All"}
                                     </Button>
                                 )}
                             </div>

@@ -192,7 +192,7 @@ function ModelRow({
                             {imageGeneration && (
                                 <Badge variant="secondary" className="gap-1.5 px-1.5 text-xs">
                                     <Image className="size-3" />
-                                    Image generation
+                                    Image Generation
                                 </Badge>
                             )}
                             {abilities.map((ability) => {
@@ -334,7 +334,7 @@ const REASONING_LEVEL_LABELS: Record<ReasoningEffort, string> = {
     low: "Low",
     medium: "Medium",
     high: "High",
-    xhigh: "Extra high",
+    xhigh: "Extra High",
     max: "Max"
 }
 const REASONING_LEVELS = Object.keys(REASONING_LEVEL_LABELS) as ReasoningEffort[]
@@ -366,7 +366,7 @@ function ReasoningLevelsEditor({
 
     return (
         <div className="space-y-2">
-            <Label id={`${idPrefix}-reasoning-levels`}>Reasoning levels</Label>
+            <Label id={`${idPrefix}-reasoning-levels`}>Reasoning Levels</Label>
             <div
                 className="flex flex-wrap gap-2"
                 role="group"
@@ -598,7 +598,7 @@ function CustomModelForm({
                     checked={form.enabled}
                     onCheckedChange={(enabled) => setForm((prev) => ({ ...prev, enabled }))}
                 />
-                <Label htmlFor={`${idPrefix}-enabled`}>Show in model picker</Label>
+                <Label htmlFor={`${idPrefix}-enabled`}>Show in Model Picker</Label>
             </div>
 
             <div className="grid gap-4 sm:grid-cols-2">
@@ -704,7 +704,7 @@ function CustomModelForm({
                         {formatTokens(toPositiveInt(maxTokens, DEFAULT_MAX_TOKENS))} max output
                     </span>
                     <Button variant="ghost" size="sm" onClick={() => setShowDetails(true)}>
-                        Edit details
+                        Edit Details
                     </Button>
                 </div>
             )}
@@ -712,7 +712,7 @@ function CustomModelForm({
             {showNumberFields && (
                 <div className="grid gap-4 sm:grid-cols-2">
                     <div className="space-y-2">
-                        <Label htmlFor={`${idPrefix}-context`}>Context length</Label>
+                        <Label htmlFor={`${idPrefix}-context`}>Context Length</Label>
                         <Input
                             id={`${idPrefix}-context`}
                             type="number"
@@ -722,7 +722,7 @@ function CustomModelForm({
                         />
                     </div>
                     <div className="space-y-2">
-                        <Label htmlFor={`${idPrefix}-max-tokens`}>Max output tokens</Label>
+                        <Label htmlFor={`${idPrefix}-max-tokens`}>Max Output Tokens</Label>
                         <Input
                             id={`${idPrefix}-max-tokens`}
                             type="number"
@@ -958,19 +958,19 @@ export function ModelsSettingsContent({
                     onClick={() => startAdding(otherProviderIds[0] ?? "")}
                 >
                     <Plus className="size-4" />
-                    Add model
+                    Add Model
                 </Button>
             )}
             {hasOllama && (
                 <Button variant="outline" size="sm" onClick={() => startAdding(OLLAMA_PROVIDER_ID)}>
                     <OllamaIcon className="size-4" />
-                    Add Ollama model
+                    Add Ollama Model
                 </Button>
             )}
             {hasOpenRouter ? (
                 <Button size="sm" onClick={() => startAdding("openrouter")}>
                     <OpenRouterIcon className="size-4" />
-                    Add OpenRouter model
+                    Add OpenRouter Model
                 </Button>
             ) : (
                 <Button variant="outline" size="sm" asChild>
@@ -1027,7 +1027,7 @@ export function ModelsSettingsContent({
                 />
                 <SectionNavRow
                     icon={Boxes}
-                    title="Built-in"
+                    title="Built-In"
                     meta={builtInMeta}
                     onOpen={() => openSection("built-in")}
                 />
@@ -1211,13 +1211,13 @@ export function ModelsSettingsContent({
 
             {isAdding && (
                 <Card className="gap-4 p-4 shadow-xs">
-                    <h4 className="font-semibold text-sm">New model</h4>
+                    <h4 className="font-semibold text-sm">New Model</h4>
                     <CustomModelForm
                         idPrefix="new-custom-model"
                         initial={{ ...EMPTY_CUSTOM_MODEL, providerId: addingProviderId }}
                         providerOptions={providerOptions}
                         currentProviders={currentProviders}
-                        saveLabel="Add model"
+                        saveLabel="Add Model"
                         savingLabel="Adding..."
                         onSave={async (data) => {
                             await saveCustomModel(`custom-${Date.now()}`, data, "added")
@@ -1232,7 +1232,7 @@ export function ModelsSettingsContent({
 
     const builtInSection = (
         <SectionView
-            title="Built-in"
+            title="Built-In"
             description={builtInDescription}
             backLabel="Models"
             onBack={toOverview}

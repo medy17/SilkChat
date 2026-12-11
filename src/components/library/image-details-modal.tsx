@@ -852,7 +852,7 @@ export const ImageDetailsModal = memo(function ImageDetailsModal({
                                     onTouchCancel={handleMobileImageTouchEnd}
                                 >
                                     <span className="sr-only">
-                                        {isImageHidden ? "Unhide image" : "Hide image"}
+                                        {isImageHidden ? "Unhide Image" : "Hide Image"}
                                     </span>
                                     {loadState !== "ready" && (
                                         <div className="absolute inset-0 z-10 bg-gradient-to-br from-muted/85 via-muted/65 to-accent/20" />
@@ -1001,7 +1001,7 @@ export const ImageDetailsModal = memo(function ImageDetailsModal({
                                             size="icon"
                                             className="h-10 w-10 shrink-0"
                                             onClick={handleDownload}
-                                            aria-label="Download image"
+                                            aria-label="Download Image"
                                         >
                                             <Download className="h-4 w-4" />
                                             <span className="sr-only">Download</span>
@@ -1011,7 +1011,7 @@ export const ImageDetailsModal = memo(function ImageDetailsModal({
                                             size="icon"
                                             className="h-10 w-10 shrink-0"
                                             onClick={handleCopyImage}
-                                            aria-label="Copy image"
+                                            aria-label="Copy Image"
                                         >
                                             <Copy className="h-4 w-4" />
                                             <span className="sr-only">Copy Image</span>
@@ -1022,7 +1022,7 @@ export const ImageDetailsModal = memo(function ImageDetailsModal({
                                             className="h-10 w-10 shrink-0"
                                             onClick={handleCopyPrompt}
                                             aria-label={
-                                                isPromptCopied ? "Prompt copied" : "Copy prompt"
+                                                isPromptCopied ? "Prompt copied" : "Copy Prompt"
                                             }
                                         >
                                             <CopyStateIcon
@@ -1040,7 +1040,7 @@ export const ImageDetailsModal = memo(function ImageDetailsModal({
                                             className="h-10 w-10 shrink-0"
                                             onClick={handleArchiveStateChange}
                                             aria-label={
-                                                isArchivedView ? "Restore image" : "Archive image"
+                                                isArchivedView ? "Restore Image" : "Archive Image"
                                             }
                                         >
                                             {isArchivedView ? (
@@ -1101,7 +1101,7 @@ export const ImageDetailsModal = memo(function ImageDetailsModal({
                                     onClick={onPrevious}
                                     disabled={!canNavigatePrevious}
                                 >
-                                    <span className="sr-only">Previous image</span>
+                                    <span className="sr-only">Previous Image</span>
                                     <ChevronLeft className="h-5 w-5" />
                                 </Button>
                             </div>
@@ -1114,7 +1114,7 @@ export const ImageDetailsModal = memo(function ImageDetailsModal({
                                     onClick={onNext}
                                     disabled={!canNavigateNext}
                                 >
-                                    <span className="sr-only">Next image</span>
+                                    <span className="sr-only">Next Image</span>
                                     <ChevronRight className="h-5 w-5" />
                                 </Button>
                             </div>
@@ -1156,7 +1156,7 @@ export const ImageDetailsModal = memo(function ImageDetailsModal({
                             onClick={handleToggleImageVisibility}
                         >
                             <span className="sr-only">
-                                {isImageHidden ? "Unhide image" : "Hide image"}
+                                {isImageHidden ? "Unhide Image" : "Hide Image"}
                             </span>
                             <img
                                 ref={imageRef}
@@ -1213,7 +1213,7 @@ export const ImageDetailsModal = memo(function ImageDetailsModal({
                                     size="icon"
                                     className="h-10 w-10 shrink-0"
                                     onClick={handleDownload}
-                                    aria-label="Download image"
+                                    aria-label="Download Image"
                                 >
                                     <Download className="h-4 w-4" />
                                     <span className="sr-only">Download</span>
@@ -1223,7 +1223,7 @@ export const ImageDetailsModal = memo(function ImageDetailsModal({
                                     size="icon"
                                     className="h-10 w-10 shrink-0"
                                     onClick={handleCopyImage}
-                                    aria-label="Copy image"
+                                    aria-label="Copy Image"
                                 >
                                     <Copy className="h-4 w-4" />
                                     <span className="sr-only">Copy Image</span>
@@ -1233,7 +1233,7 @@ export const ImageDetailsModal = memo(function ImageDetailsModal({
                                     size="icon"
                                     className="h-10 w-10 shrink-0"
                                     onClick={handleCopyPrompt}
-                                    aria-label={isPromptCopied ? "Prompt copied" : "Copy prompt"}
+                                    aria-label={isPromptCopied ? "Prompt copied" : "Copy Prompt"}
                                 >
                                     <CopyStateIcon
                                         copied={isPromptCopied}
@@ -1249,7 +1249,7 @@ export const ImageDetailsModal = memo(function ImageDetailsModal({
                                     size="icon"
                                     className="h-10 w-10 shrink-0"
                                     onClick={handleArchiveStateChange}
-                                    aria-label={isArchivedView ? "Restore image" : "Archive image"}
+                                    aria-label={isArchivedView ? "Restore Image" : "Archive Image"}
                                 >
                                     {isArchivedView ? (
                                         <RotateCcw className="h-4 w-4" />

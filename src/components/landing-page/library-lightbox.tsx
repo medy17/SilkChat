@@ -560,7 +560,7 @@ export function LibraryLightbox({ images, index, onClose, onNavigate }: LibraryL
                 size="icon"
                 className="h-10 w-10 shrink-0"
                 onClick={handleDownload}
-                aria-label="Download image"
+                aria-label="Download Image"
             >
                 <Download className="h-4 w-4" />
                 <span className="sr-only">Download</span>
@@ -570,7 +570,7 @@ export function LibraryLightbox({ images, index, onClose, onNavigate }: LibraryL
                 size="icon"
                 className="h-10 w-10 shrink-0"
                 onClick={handleCopyPrompt}
-                aria-label={isPromptCopied ? "Prompt copied" : "Copy prompt"}
+                aria-label={isPromptCopied ? "Prompt copied" : "Copy Prompt"}
             >
                 <CopyStateIcon copied={isPromptCopied} icon={Clipboard} className="h-4 w-4" />
                 <span className="sr-only">{isPromptCopied ? "Copied" : "Copy Prompt"}</span>
@@ -599,7 +599,7 @@ export function LibraryLightbox({ images, index, onClose, onNavigate }: LibraryL
                     }}
                 >
                     <DialogHeader className="sr-only">
-                        <DialogTitle>Image preview</DialogTitle>
+                        <DialogTitle>Image Preview</DialogTitle>
                         <DialogDescription>Viewing a generated image.</DialogDescription>
                     </DialogHeader>
                     <div
@@ -795,7 +795,7 @@ export function LibraryLightbox({ images, index, onClose, onNavigate }: LibraryL
                                 onClick={onPrevious}
                                 disabled={!canNavigatePrevious}
                             >
-                                <span className="sr-only">Previous image</span>
+                                <span className="sr-only">Previous Image</span>
                                 <ChevronLeft className="h-5 w-5" />
                             </Button>
                             <Button
@@ -806,7 +806,7 @@ export function LibraryLightbox({ images, index, onClose, onNavigate }: LibraryL
                                 onClick={onNext}
                                 disabled={!canNavigateNext}
                             >
-                                <span className="sr-only">Next image</span>
+                                <span className="sr-only">Next Image</span>
                                 <ChevronRight className="h-5 w-5" />
                             </Button>
                         </>

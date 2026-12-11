@@ -84,7 +84,7 @@ const PROVIDER_ERROR_ICON: Partial<Record<ProviderErrorCategory, typeof AlertTri
 
 const OPENROUTER_CREDITS_URL = "https://openrouter.ai/settings/credits"
 
-const MANAGE_KEYS_CTA: ErrorCta = { label: "Manage keys", to: "/settings/providers", icon: Key }
+const MANAGE_KEYS_CTA: ErrorCta = { label: "Manage Keys", to: "/settings/providers", icon: Key }
 
 /** Only BYOK errors point at the user's account; hosted ones are ours to fix. */
 function getProviderErrorCtas(
@@ -97,7 +97,7 @@ function getProviderErrorCtas(
 
     if (detail.category === "insufficient_credits" && detail.providerName === "OpenRouter") {
         return {
-            primaryCta: { label: "Add credits", href: OPENROUTER_CREDITS_URL, icon: ExternalLink },
+            primaryCta: { label: "Add Credits", href: OPENROUTER_CREDITS_URL, icon: ExternalLink },
             secondaryCta: MANAGE_KEYS_CTA
         }
     }
@@ -146,7 +146,7 @@ function describeChatError(
             icon: Lock,
             title: `${PLAN_LABEL[detail.requiredPlan]} plan required`,
             description: `Your ${PLAN_LABEL[detail.currentPlan ?? "free"]} plan doesn't include the selected ${noun}. Upgrade to ${PLAN_LABEL[detail.requiredPlan]} to use it, or pick a different ${noun}.`,
-            primaryCta: { label: "View plans", to: "/settings/billing" }
+            primaryCta: { label: "View Plans", to: "/settings/billing" }
         }
     }
 
@@ -176,7 +176,7 @@ function describeChatError(
                   }
                 : {
                       primaryCta: { label: "Set up BYOK", to: "/settings/providers", icon: Key },
-                      secondaryCta: { label: "Manage plan", to: "/settings/billing" }
+                      secondaryCta: { label: "Manage Plan", to: "/settings/billing" }
                   })
         }
     }

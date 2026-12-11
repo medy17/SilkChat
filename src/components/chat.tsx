@@ -626,7 +626,7 @@ const ChatContent = ({ threadId: routeThreadId, folderId, isActiveRoute = true }
                                                 )}
                                             >
                                                 {isTemporaryDraft
-                                                    ? "Temporary chat"
+                                                    ? "Temporary Chat"
                                                     : greetingName === undefined
                                                       ? " "
                                                       : greetingName

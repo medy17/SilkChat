@@ -13,7 +13,7 @@ import { useMemo } from "react"
 export const Route = createFileRoute("/compare")({
     validateSearch: validateImageComparisonSearch,
     head: () => ({
-        meta: [{ title: "Compare images · SilkChat" }, { name: "robots", content: "noindex" }],
+        meta: [{ title: "Compare Images · SilkChat" }, { name: "robots", content: "noindex" }],
         // The wordmark's halftone is an image mask; fetch it with the page so it never
         // lands after the rest of the logo.
         links: [{ rel: "preload", href: SILKSCREEN_DOTS_MASK_URL, as: "image" }]
@@ -24,7 +24,7 @@ export const Route = createFileRoute("/compare")({
             title="Couldn't open this comparison"
             description="The images could not be loaded. Try again, or choose another pair from your library."
         >
-            <Button onClick={reset}>Try again</Button>
+            <Button onClick={reset}>Try Again</Button>
         </ComparisonMessage>
     )
 })
@@ -52,7 +52,7 @@ function ComparisonMessage({
                     <Button variant="outline" asChild>
                         <a href="/library">
                             <ArrowLeft className="size-4" />
-                            Open library
+                            Open Library
                         </a>
                     </Button>
                 </div>

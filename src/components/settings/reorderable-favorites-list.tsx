@@ -138,7 +138,7 @@ function ReorderableFavoriteRow({
                                 <Star className="size-4 fill-primary text-primary" />
                             </Button>
                         </TooltipTrigger>
-                        <TooltipContent side="top">Remove from favorites</TooltipContent>
+                        <TooltipContent side="top">Remove from Favorites</TooltipContent>
                     </Tooltip>
                 </div>
             </Card>
@@ -304,10 +304,10 @@ export function SettingsFavoriteStarButton({
             </TooltipTrigger>
             <TooltipContent side="top">
                 {isFavorite
-                    ? "Remove from favorites"
+                    ? "Remove from Favorites"
                     : disabled
                       ? `Up to ${maxFavorites} favorites`
-                      : "Add to favorites"}
+                      : "Add to Favorites"}
             </TooltipContent>
         </Tooltip>
     )

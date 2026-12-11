@@ -32,7 +32,7 @@ export function ThreadExportButton({ threadId }: { threadId: string }) {
             className="size-8 rounded-md"
             onClick={handleExport}
             disabled={isExporting}
-            title="Export thread"
+            title="Export Thread"
         >
             {isExporting ? (
                 <Loader2 className="h-4 w-4 animate-spin" />

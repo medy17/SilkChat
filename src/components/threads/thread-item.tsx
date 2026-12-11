@@ -258,7 +258,7 @@ export const ThreadItem = memo(
                     <>
                         <ContextMenuItem onClick={handleStartSelection}>
                             <CheckSquare2 className="h-4 w-4" />
-                            Select threads
+                            Select Threads
                         </ContextMenuItem>
                         <ContextMenuSeparator />
                     </>
@@ -275,15 +275,15 @@ export const ThreadItem = memo(
                         </ContextMenuItem>
                         <ContextMenuItem onClick={onBulkTogglePin} disabled={!canBulkTogglePin}>
                             <Pin className="h-4 w-4" />
-                            {areAllSelectedPinned ? "Unpin selected" : "Pin selected"}
+                            {areAllSelectedPinned ? "Unpin Selected" : "Pin Selected"}
                         </ContextMenuItem>
                         <ContextMenuItem onClick={onOpenBulkMoveDialog}>
                             <FolderOpen className="h-4 w-4" />
-                            Move selected
+                            Move Selected
                         </ContextMenuItem>
                         <ContextMenuItem onClick={onOpenBulkDeleteDialog} variant="destructive">
                             <Trash2 className="h-4 w-4" />
-                            Delete selected
+                            Delete Selected
                         </ContextMenuItem>
                     </>
                 ) : (
@@ -323,7 +323,7 @@ export const ThreadItem = memo(
                         </ContextMenuItem>
                         <ContextMenuItem onClick={handleMove}>
                             <FolderOpen className="h-4 w-4" />
-                            Move to folder
+                            Move to Folder
                         </ContextMenuItem>
                         <ContextMenuItem onClick={handleDelete} variant="destructive">
                             <Trash2 className="h-4 w-4" />
@@ -427,7 +427,7 @@ export const ThreadItem = memo(
                                         <button
                                             type="button"
                                             aria-label={
-                                                thread.pinned ? "Unpin thread" : "Pin thread"
+                                                thread.pinned ? "Unpin Thread" : "Pin Thread"
                                             }
                                             onClick={(event) => {
                                                 event.preventDefault()
@@ -445,14 +445,14 @@ export const ThreadItem = memo(
                                         </button>
                                     </TooltipTrigger>
                                     <TooltipContent side="top">
-                                        {thread.pinned ? "Unpin thread" : "Pin thread"}
+                                        {thread.pinned ? "Unpin Thread" : "Pin Thread"}
                                     </TooltipContent>
                                 </Tooltip>
                                 <Tooltip delayDuration={THREAD_HINT_DELAY_MS}>
                                     <TooltipTrigger asChild>
                                         <button
                                             type="button"
-                                            aria-label="Delete thread"
+                                            aria-label="Delete Thread"
                                             onClick={(event) => {
                                                 event.preventDefault()
                                                 event.stopPropagation()
@@ -463,7 +463,7 @@ export const ThreadItem = memo(
                                             <Trash2 className="h-3.5 w-3.5" />
                                         </button>
                                     </TooltipTrigger>
-                                    <TooltipContent side="top">Delete thread</TooltipContent>
+                                    <TooltipContent side="top">Delete Thread</TooltipContent>
                                 </Tooltip>
                             </div>
                         </div>

@@ -152,7 +152,7 @@ function MorePanel({ reduced }: { reduced: boolean }) {
     return (
         <div className="p-4">
             <div className="mb-4" style={popIn(reduced)}>
-                <h3 className="font-medium [color:var(--landing-fg)]">And more</h3>
+                <h3 className="font-medium [color:var(--landing-fg)]">And More</h3>
                 <p className="text-sm [color:var(--landing-muted-faint)]">
                     More providers, plus any model you bring
                 </p>
@@ -182,7 +182,7 @@ function MorePanel({ reduced }: { reduced: boolean }) {
             >
                 <div className="flex items-center gap-2 font-medium [color:var(--landing-fg)]">
                     <OpenRouterIcon className="size-4" />
-                    Any OpenRouter model
+                    Any OpenRouter Model
                 </div>
                 <p className="mt-1 line-clamp-3 text-sm [color:var(--landing-muted-faint)]">
                     Bring your OpenRouter key, pick from its full catalog, and tune context, output,
@@ -273,7 +273,7 @@ function ModelSelectorPreview({
                                 </RailButton>
                             ))}
                             <RailButton
-                                label="Show more providers"
+                                label="Show More Providers"
                                 isActive={activeIndex === MORE_INDEX}
                                 onClick={() => onSelect(MORE_INDEX)}
                                 reduced={reduced}
@@ -448,7 +448,7 @@ export function ModelsSection({
                         />
                     </p>
 
-                    <ul aria-label="Featured AI models" className="mb-8 hidden md:block">
+                    <ul aria-label="Featured AI Models" className="mb-8 hidden md:block">
                         {listRows.map(({ name, command, Icon }, index) => {
                             const isActive = index === activeIndex
                             return (
@@ -501,7 +501,7 @@ export function ModelsSection({
                     </ul>
 
                     <SignInButton className="gap-2">
-                        Start using them today
+                        Start Using Them Today
                         <ArrowRight className="size-4" />
                     </SignInButton>
                 </div>

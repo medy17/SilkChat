@@ -479,19 +479,19 @@ const MessageEditor = memo(
                 >
                     <AlertDialogContent>
                         <AlertDialogHeader>
-                            <AlertDialogTitle>Discard edit?</AlertDialogTitle>
+                            <AlertDialogTitle>Discard Edit?</AlertDialogTitle>
                             <AlertDialogDescription>
                                 Your message changes will be lost if you cancel now.
                             </AlertDialogDescription>
                         </AlertDialogHeader>
                         <AlertDialogFooter>
-                            <AlertDialogCancel>Keep editing</AlertDialogCancel>
+                            <AlertDialogCancel>Keep Editing</AlertDialogCancel>
                             <AlertDialogAction
                                 disabled={saving}
                                 onClick={handleConfirmCancel}
                                 variant="destructive"
                             >
-                                Discard changes
+                                Discard Changes
                             </AlertDialogAction>
                         </AlertDialogFooter>
                     </AlertDialogContent>

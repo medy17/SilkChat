@@ -364,18 +364,18 @@ export function FolderItem({
                 <>
                     <ContextMenuItem onClick={handleStartSelection}>
                         <CheckSquare2 className="h-4 w-4" />
-                        Select threads
+                        Select Threads
                     </ContextMenuItem>
                     <ContextMenuSeparator />
                 </>
             )}
             <ContextMenuItem onClick={openEditDialog}>
                 <Edit3 className="h-4 w-4" />
-                Edit folder
+                Edit Folder
             </ContextMenuItem>
             <ContextMenuItem onClick={() => setShowDeleteDialog(true)} variant="destructive">
                 <Trash2 className="h-4 w-4" />
-                Delete folder
+                Delete Folder
             </ContextMenuItem>
         </>
     )
@@ -494,19 +494,19 @@ export function FolderItem({
                             {hasThreads && onStartSelection && (
                                 <DropdownMenuItem onClick={handleStartSelection}>
                                     <CheckSquare2 className="h-4 w-4" />
-                                    Select threads
+                                    Select Threads
                                 </DropdownMenuItem>
                             )}
                             <DropdownMenuItem onClick={openEditDialog}>
                                 <Edit3 className="h-4 w-4" />
-                                Edit folder
+                                Edit Folder
                             </DropdownMenuItem>
                             <DropdownMenuItem
                                 onClick={() => setShowDeleteDialog(true)}
                                 variant="destructive"
                             >
                                 <Trash2 className="h-4 w-4" />
-                                Delete folder
+                                Delete Folder
                             </DropdownMenuItem>
                         </DropdownMenuContent>
                     </DropdownMenu>
@@ -572,7 +572,7 @@ export function FolderItem({
                                     onClick={() => loadMoreProjectThreads(25)}
                                     className="mt-1 ml-8 rounded-md px-2 py-1 text-muted-foreground text-xs transition-colors hover:bg-sidebar-accent hover:text-foreground"
                                 >
-                                    Load more
+                                    Load More
                                 </button>
                             )}
                         </div>

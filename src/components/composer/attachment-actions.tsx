@@ -60,7 +60,7 @@ export function ShowAttachmentText({
             disabled={disabled}
             className="max-w-full truncate text-left text-primary text-xs hover:underline"
         >
-            Show as text
+            Show as Text
         </button>
     )
 }

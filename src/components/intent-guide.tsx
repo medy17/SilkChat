@@ -70,19 +70,19 @@ const intentOptions: Array<{
     label: string
     icon: Icon
 }> = [
-    { id: "image", label: "Create an image", icon: ImageIcon },
-    { id: "web", label: "Search the web", icon: Globe },
-    { id: "analysis", label: "Analyze files", icon: Code }
+    { id: "image", label: "Create an Image", icon: ImageIcon },
+    { id: "web", label: "Search the Web", icon: Globe },
+    { id: "analysis", label: "Analyze Files", icon: Code }
 ]
 
 const imageRefinements = [
     {
-        label: "Restyle it",
+        label: "Restyle It",
         icon: Sparkles,
         text: " Restyle the attached reference while preserving its main subject and composition."
     },
     {
-        label: "Create variations",
+        label: "Create Variations",
         icon: Layers3,
         text: " Create several distinct variations that preserve the core idea of the attached reference."
     },
@@ -96,17 +96,17 @@ const imageRefinements = [
 const analysisActions = {
     spreadsheet: [
         {
-            label: "Find the story",
+            label: "Find the Story",
             icon: FileSearch,
             prompt: "Analyze the attached spreadsheet. Identify the most important patterns, anomalies, and actionable takeaways."
         },
         {
-            label: "Build charts",
+            label: "Build Charts",
             icon: BarChart3,
             prompt: "Analyze the attached spreadsheet and create the most useful charts for understanding its key trends."
         },
         {
-            label: "Clean the data",
+            label: "Clean the Data",
             icon: FileSpreadsheet,
             prompt: "Inspect the attached spreadsheet for missing values, inconsistent formats, duplicates, and suspicious records. Recommend a cleaning plan."
         }
@@ -118,53 +118,53 @@ const analysisActions = {
             prompt: "Summarize the attached document with its key arguments, evidence, decisions, and open questions."
         },
         {
-            label: "Extract details",
+            label: "Extract Details",
             icon: FileSearch,
             prompt: "Extract the important facts, dates, people, requirements, and action items from the attached document."
         },
         {
-            label: "Challenge it",
+            label: "Challenge It",
             icon: SearchCheck,
             prompt: "Critically review the attached document. Identify weak assumptions, missing evidence, contradictions, and unanswered questions."
         }
     ],
     code: [
         {
-            label: "Review the code",
+            label: "Review the Code",
             icon: SearchCheck,
             prompt: "Review the attached code for correctness, maintainability, security risks, and concrete improvements."
         },
         {
-            label: "Debug it",
+            label: "Debug It",
             icon: Braces,
             prompt: "Debug the attached code. Trace likely failure paths, explain the root cause, and propose a focused fix."
         },
         {
-            label: "Write tests",
+            label: "Write Tests",
             icon: Code,
             prompt: "Analyze the attached code and propose high-value tests for its important behavior and edge cases."
         }
     ],
     image: [
         {
-            label: "Inspect the image",
+            label: "Inspect the Image",
             icon: ImageIcon,
             prompt: "Analyze the attached image in detail and describe its important visual content, structure, and notable details."
         },
         {
-            label: "Extract information",
+            label: "Extract Information",
             icon: FileSearch,
             prompt: "Extract and organize all useful information visible in the attached image."
         },
         {
-            label: "Critique the design",
+            label: "Critique the Design",
             icon: SearchCheck,
             prompt: "Critique the attached image's composition, hierarchy, clarity, and visual design. Suggest specific improvements."
         }
     ],
     mixed: [
         {
-            label: "Compare files",
+            label: "Compare Files",
             icon: Layers3,
             prompt: "Compare the attached files. Identify agreements, differences, conflicts, and information that appears in only one source."
         },
@@ -174,7 +174,7 @@ const analysisActions = {
             prompt: "Synthesize the attached files into one coherent brief with the most important findings and action items."
         },
         {
-            label: "Find inconsistencies",
+            label: "Find Inconsistencies",
             icon: SearchCheck,
             prompt: "Cross-check the attached files and identify contradictions, mismatched values, and missing context."
         }
@@ -203,7 +203,7 @@ function GuideHeader({
                         "flex size-8 shrink-0 items-center justify-center rounded-[var(--radius-xl)] text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground",
                         focusClassName
                     )}
-                    aria-label="Back to start options"
+                    aria-label="Back to Start Options"
                 >
                     <ArrowLeft className="size-4" aria-hidden="true" />
                 </button>
@@ -219,7 +219,7 @@ function GuideHeader({
                         "flex size-8 shrink-0 items-center justify-center rounded-[var(--radius-xl)] text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground",
                         focusClassName
                     )}
-                    aria-label="Close intent guide"
+                    aria-label="Close Intent Guide"
                 >
                     <X className="size-4" aria-hidden="true" />
                 </button>
@@ -311,7 +311,7 @@ function RecentImageCard({
                 className="size-full object-cover transition-transform duration-300 group-hover:scale-105"
             />
             <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-foreground/90 via-foreground/55 to-transparent px-2 pt-8 pb-2 font-medium text-background text-xs leading-tight">
-                Recent image
+                Recent Image
             </span>
             {loading && (
                 <span className="absolute inset-0 flex items-center justify-center bg-background/65 backdrop-blur-sm">
@@ -426,7 +426,7 @@ export function IntentGuide({
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
             className="relative mx-auto mt-3 w-full px-2"
-            aria-label="Start with a capability"
+            aria-label="Start with a Capability"
         >
             {/* Holds the starter list's room at every stage, so the composer never moves. */}
             <div aria-hidden="true" className="invisible flex w-full flex-col gap-1">
@@ -486,7 +486,7 @@ export function IntentGuide({
                                         className="size-4 shrink-0 -rotate-45 text-muted-foreground"
                                         aria-hidden="true"
                                     />
-                                    <span>Attach a file</span>
+                                    <span>Attach a File</span>
                                 </button>
                             </GuideStageLayer>
                         ) : (
@@ -494,13 +494,13 @@ export function IntentGuide({
                                 {stage === "image-explore" && (
                                     <>
                                         <GuideHeader
-                                            title="Explore image ideas"
+                                            title="Explore Image Ideas"
                                             onBack={onClearIntent}
                                             onClose={onClearIntent}
                                         />
                                         <div className="mt-2 flex snap-x snap-mandatory gap-2.5 overflow-x-auto px-1 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                                             <UploadCard
-                                                label="Upload a reference"
+                                                label="Upload a Reference"
                                                 onClick={onUpload}
                                             />
                                             {IMAGE_IDEA_RECIPES.map((recipe) => (
@@ -518,12 +518,12 @@ export function IntentGuide({
                                 {stage === "image-reference" && (
                                     <>
                                         <GuideHeader
-                                            title="Add a reference image"
+                                            title="Add a Reference Image"
                                             onBack={onClearIntent}
                                             onClose={onClearIntent}
                                         />
                                         <div className="mt-2 flex snap-x snap-mandatory gap-2.5 overflow-x-auto px-1 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-                                            <UploadCard label="Upload a photo" onClick={onUpload} />
+                                            <UploadCard label="Upload a Photo" onClick={onUpload} />
                                             {recentImages.map((image) => (
                                                 <RecentImageCard
                                                     key={image._id}
@@ -539,7 +539,7 @@ export function IntentGuide({
                                 {stage === "image-refine" && (
                                     <>
                                         <GuideHeader
-                                            title="Shape the result"
+                                            title="Shape the Result"
                                             onBack={onClearIntent}
                                             onClose={onClearIntent}
                                         />
@@ -562,7 +562,7 @@ export function IntentGuide({
                                             title={
                                                 webTrends.length > 0
                                                     ? "Trending on Google"
-                                                    : "Start a web search"
+                                                    : "Start a Web Search"
                                             }
                                             onBack={onClearIntent}
                                             onClose={onClearIntent}
@@ -624,7 +624,7 @@ export function IntentGuide({
                                                 "flex size-8 items-center justify-center rounded-[var(--radius-xl)] hover:bg-secondary hover:text-foreground",
                                                 focusClassName
                                             )}
-                                            aria-label="Close intent guide"
+                                            aria-label="Close Intent Guide"
                                         >
                                             <X className="size-4" aria-hidden="true" />
                                         </button>
@@ -651,12 +651,12 @@ export function IntentGuide({
                                             />
                                             <ActionButton
                                                 icon={Braces}
-                                                label="Code file"
+                                                label="Code File"
                                                 onClick={onUpload}
                                             />
                                             <ActionButton
                                                 icon={Layers3}
-                                                label="Compare files"
+                                                label="Compare Files"
                                                 onClick={onUpload}
                                             />
                                         </div>
@@ -668,8 +668,8 @@ export function IntentGuide({
                                         <GuideHeader
                                             title={
                                                 attachments.length > 1
-                                                    ? "Work across these files"
-                                                    : "Explore this file"
+                                                    ? "Work Across These Files"
+                                                    : "Explore This File"
                                             }
                                             onBack={onClearIntent}
                                             onClose={onClearIntent}

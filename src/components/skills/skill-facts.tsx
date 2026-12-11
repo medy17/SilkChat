@@ -127,7 +127,7 @@ export function SkillAuditItem({ audits }: { audits: SkillAudit[] | null | undef
         .map((audit) => audit.provider)
     return (
         <ComputerDetailItem
-            label="Checked by"
+            label="Checked By"
             value={passed.length > 0 ? passed.join(", ") : "Nobody yet"}
         />
     )

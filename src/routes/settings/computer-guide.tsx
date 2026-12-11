@@ -181,7 +181,7 @@ function ComputerGuidePage() {
     return (
         <SettingsLayout
             back={<SettingsPageBackLink label="Computer" to="/settings/computer" />}
-            title="Keys guide"
+            title="Keys Guide"
             description="How Silky uses the keys you add."
         >
             <SettingsFaq items={QUESTIONS} />

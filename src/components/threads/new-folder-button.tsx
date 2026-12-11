@@ -247,7 +247,7 @@ export function NewFolderButton({
                 className="size-6 text-muted-foreground"
             >
                 <Plus className="size-4" />
-                <span className="sr-only">New folder</span>
+                <span className="sr-only">New Folder</span>
             </Button>
 
             <NewFolderDialog open={showDialog} onOpenChange={setShowDialog} onSuccess={onSuccess} />

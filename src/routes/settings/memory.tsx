@@ -189,7 +189,7 @@ function MemorySettingsPage() {
                 memoryAvailable ? (
                     <Button onClick={openCreateDialog}>
                         <Plus className="size-4" />
-                        Add memory
+                        Add Memory
                     </Button>
                 ) : undefined
             }
@@ -214,7 +214,7 @@ function MemorySettingsPage() {
                     <p className="font-medium text-destructive">Could not load memories</p>
                     <p className="mt-1 text-muted-foreground text-sm">{loadError}</p>
                     <Button className="mt-4" variant="outline" onClick={() => void load()}>
-                        Try again
+                        Try Again
                     </Button>
                 </div>
             ) : result === null ? (
@@ -263,7 +263,7 @@ function MemorySettingsPage() {
                                     <Button
                                         variant="ghost"
                                         size="icon"
-                                        aria-label="Edit memory"
+                                        aria-label="Edit Memory"
                                         onClick={() => openEditDialog(memory)}
                                     >
                                         <Pencil className="size-4" />
@@ -272,7 +272,7 @@ function MemorySettingsPage() {
                                         variant="ghost"
                                         size="icon"
                                         className="text-destructive hover:text-destructive"
-                                        aria-label="Forget memory"
+                                        aria-label="Forget Memory"
                                         onClick={() => setForgettingMemory(memory)}
                                     >
                                         <Trash2 className="size-4" />
@@ -329,7 +329,7 @@ function MemorySettingsPage() {
             <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
                 <DialogContent style={{ borderRadius: "var(--radius-xl)" }}>
                     <DialogHeader>
-                        <DialogTitle>{editingMemory ? "Edit memory" : "Add memory"}</DialogTitle>
+                        <DialogTitle>{editingMemory ? "Edit Memory" : "Add Memory"}</DialogTitle>
                         <DialogDescription>
                             Keep memories concise, factual, and useful in future conversations.
                         </DialogDescription>
@@ -349,7 +349,7 @@ function MemorySettingsPage() {
                             disabled={saving || !draft.trim()}
                             onClick={() => void handleSave()}
                         >
-                            {saving ? "Saving…" : editingMemory ? "Save changes" : "Add memory"}
+                            {saving ? "Saving…" : editingMemory ? "Save Changes" : "Add Memory"}
                         </Button>
                     </DialogFooter>
                 </DialogContent>
@@ -363,7 +363,7 @@ function MemorySettingsPage() {
             >
                 <AlertDialogContent style={{ borderRadius: "var(--radius-xl)" }}>
                     <AlertDialogHeader>
-                        <AlertDialogTitle>Forget this memory?</AlertDialogTitle>
+                        <AlertDialogTitle>Forget This Memory?</AlertDialogTitle>
                         <AlertDialogDescription>
                             SilkChat will stop using this memory in future conversations. This
                             cannot be undone from SilkChat.
@@ -379,7 +379,7 @@ function MemorySettingsPage() {
                                 void handleForget()
                             }}
                         >
-                            {forgetting ? "Forgetting…" : "Forget memory"}
+                            {forgetting ? "Forgetting…" : "Forget Memory"}
                         </AlertDialogAction>
                     </AlertDialogFooter>
                 </AlertDialogContent>

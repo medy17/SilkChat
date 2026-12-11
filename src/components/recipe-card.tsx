@@ -513,7 +513,7 @@ export const RecipeCard = ({
                                 variant="ghost"
                                 size="icon"
                                 className="size-8 rounded-[var(--radius-md)] text-muted-foreground hover:text-foreground"
-                                aria-label="Print recipe"
+                                aria-label="Print Recipe"
                                 onClick={printRecipe}
                             >
                                 <Printer className="size-4" />
@@ -522,7 +522,7 @@ export const RecipeCard = ({
                                 type="button"
                                 variant="ghost"
                                 className="h-8 gap-1.5 rounded-[var(--radius-md)] px-2.5 text-muted-foreground text-xs hover:text-foreground"
-                                aria-label="Reset recipe progress"
+                                aria-label="Reset Recipe Progress"
                                 disabled={
                                     checkedIngredients.size === 0 && completedSteps.size === 0
                                 }
@@ -578,7 +578,7 @@ export const RecipeCard = ({
                             <button
                                 type="button"
                                 className="inline-flex size-6 items-center justify-center rounded-[var(--radius-md)] text-muted-foreground transition-colors hover:bg-background hover:text-foreground disabled:opacity-30"
-                                aria-label="Decrease servings"
+                                aria-label="Decrease Servings"
                                 disabled={servings <= 1}
                                 onClick={() => setServings((current) => Math.max(1, current - 1))}
                             >
@@ -593,7 +593,7 @@ export const RecipeCard = ({
                             <button
                                 type="button"
                                 className="inline-flex size-6 items-center justify-center rounded-[var(--radius-md)] text-muted-foreground transition-colors hover:bg-background hover:text-foreground"
-                                aria-label="Increase servings"
+                                aria-label="Increase Servings"
                                 onClick={() => setServings((current) => current + 1)}
                             >
                                 <Plus className="size-3" />
@@ -620,7 +620,7 @@ export const RecipeCard = ({
                                     className="w-60 rounded-[var(--radius-lg)] p-2"
                                 >
                                     <div className="px-2 pt-1 pb-2">
-                                        <p className="font-semibold text-sm">Measurement units</p>
+                                        <p className="font-semibold text-sm">Measurement Units</p>
                                         <p className="text-muted-foreground text-xs">
                                             Choose how quantities are displayed.
                                         </p>
@@ -639,9 +639,9 @@ export const RecipeCard = ({
                                     >
                                         {(
                                             [
-                                                ["original", "Original", "As written"],
-                                                ["metric", "Metric", "Grams and millilitres"],
-                                                ["imperial", "Imperial", "Ounces and US cups"]
+                                                ["original", "Original", "As Written"],
+                                                ["metric", "Metric", "Grams and Milliliters"],
+                                                ["imperial", "Imperial", "Ounces and US Cups"]
                                             ] as const
                                         ).map(([value, label, description]) => (
                                             <label
@@ -971,8 +971,8 @@ export const RecipeCard = ({
                                         aria-keyshortcuts="Enter ArrowRight"
                                     >
                                         {completedSteps.size > 0
-                                            ? "Resume cooking"
-                                            : "Start cooking"}
+                                            ? "Resume Cooking"
+                                            : "Start Cooking"}
                                         <ChevronRight className="ml-1 size-4" />
                                     </Button>
                                 </div>

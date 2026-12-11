@@ -222,7 +222,7 @@ function SkillPage({
                         ) : (
                             <Plus className="h-4 w-4" />
                         )}
-                        Add skill
+                        Add Skill
                     </Button>
                 )}
             </div>
@@ -342,7 +342,7 @@ export function SkillsBrowse({
                 <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
                     type="search"
-                    aria-label="Search skills"
+                    aria-label="Search Skills"
                     placeholder="Search skills"
                     autoComplete="off"
                     spellCheck={false}
@@ -382,7 +382,7 @@ export function SkillsBrowse({
                                         }
                                         className="flex items-center gap-0.5 text-muted-foreground text-xs outline-none transition-colors hover:text-foreground focus-visible:text-foreground"
                                     >
-                                        See all
+                                        See All
                                         <ChevronRight className="size-3.5" aria-hidden="true" />
                                     </button>
                                 )}

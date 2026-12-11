@@ -203,7 +203,7 @@ export const formatFooterReasoningEffort = (
         case "high":
             return "High"
         case "xhigh":
-            return "Extra high"
+            return "Extra High"
         case "max":
             return "Max"
         default:

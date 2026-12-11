@@ -2866,8 +2866,8 @@ export const Messages = forwardRef<
                             size="icon"
                             variant="ghost"
                             className="glass-surface pointer-events-auto size-8 rounded-md border text-foreground hover:bg-accent"
-                            aria-label="Quote selection"
-                            title="Quote selection"
+                            aria-label="Quote Selection"
+                            title="Quote Selection"
                             onMouseDown={(event) => event.preventDefault()}
                             onClick={() => {
                                 onQuoteSelection(quoteSelection.selection)
@@ -2928,7 +2928,7 @@ export const Messages = forwardRef<
                                                 variant="ghost"
                                                 size="icon"
                                                 className="size-8 shrink-0"
-                                                aria-label="Close preview"
+                                                aria-label="Close Preview"
                                                 title="Close"
                                             >
                                                 <X className="size-4" />

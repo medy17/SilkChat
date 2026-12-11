@@ -64,7 +64,7 @@ function PersonaLandingNav({ containerRef }: { containerRef: RefObject<HTMLDivEl
                 isNavVisible ? "translate-y-0" : "-translate-y-full"
             )}
         >
-            <Link to="/" aria-label="SilkChat home" className="relative flex items-center">
+            <Link to="/" aria-label="SilkChat Home" className="relative flex items-center">
                 <LogoMark
                     className={cn(
                         "h-auto w-28 text-foreground transition-opacity duration-500 md:w-32",

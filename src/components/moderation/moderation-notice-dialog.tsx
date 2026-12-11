@@ -138,7 +138,7 @@ export function ModerationNoticeDialog({ notice, onAcknowledge }: ModerationNoti
                                         onClick={onAcknowledge}
                                         className="h-8 gap-2 px-3 text-xs sm:h-10 sm:px-4 sm:text-sm"
                                     >
-                                        I understand
+                                        I Understand
                                         <ChevronRight className="size-3 sm:size-4" />
                                     </Button>
                                 </CardFooter>

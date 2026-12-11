@@ -117,7 +117,7 @@ function ThemeButton({ theme, isSelected, onSelect, onDelete, currentMode }: The
                     </AlertDialogTrigger>
                     <AlertDialogContent>
                         <AlertDialogHeader>
-                            <AlertDialogTitle>Remove theme?</AlertDialogTitle>
+                            <AlertDialogTitle>Remove Theme?</AlertDialogTitle>
                             <AlertDialogDescription>
                                 Remove “{theme.name}” from My Themes? It’ll also disappear from your
                                 other devices.
@@ -201,7 +201,7 @@ export function ThemeSwitcher({
                     ) : (
                         <MoonIcon className="size-3.5" />
                     )}
-                    <span className="sr-only">Cycle display mode</span>
+                    <span className="sr-only">Cycle Display Mode</span>
                 </Button>
 
                 <ResponsivePopover modal={false}>
@@ -240,10 +240,10 @@ export function ThemeSwitcher({
                                 className="size-8 shrink-0"
                                 onClick={randomizeTheme}
                                 disabled={isLoadingThemes || filteredThemes.length === 0}
-                                title="Random theme"
+                                title="Random Theme"
                             >
                                 <ShuffleIcon className="size-4" />
-                                <span className="sr-only">Random theme</span>
+                                <span className="sr-only">Random Theme</span>
                             </Button>
                             <Button
                                 variant="ghost"
@@ -255,12 +255,12 @@ export function ThemeSwitcher({
                                 }}
                                 title={
                                     canImportTheme
-                                        ? "Import theme"
+                                        ? "Import Theme"
                                         : `You can save up to ${maxImportedThemes} themes`
                                 }
                             >
                                 <PlusIcon className="size-4" />
-                                <span className="sr-only">Import theme</span>
+                                <span className="sr-only">Import Theme</span>
                             </Button>
                         </div>
                         <Separator />
@@ -402,7 +402,7 @@ export function ThemeSwitcher({
                                                                 <ChevronDown className="size-3.5" />
                                                             )}
                                                             {showAllImportedThemes
-                                                                ? "Show fewer"
+                                                                ? "Show Fewer"
                                                                 : `View ${customThemes.length - COLLAPSED_IMPORTED_THEME_COUNT} more`}
                                                         </Button>
                                                     )}
@@ -410,7 +410,7 @@ export function ThemeSwitcher({
                                         )}
                                         <div className="mb-2">
                                             <h4 className="mb-1 text-muted-foreground text-xs">
-                                                Built-in Themes
+                                                Built-In Themes
                                             </h4>
                                             <div className="mt-1 grid grid-cols-1 gap-2">
                                                 {builtInThemes.map((theme) => (

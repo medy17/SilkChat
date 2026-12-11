@@ -64,14 +64,14 @@ describe("RecoveryPage", () => {
         await renderCrashedPage()
 
         expect(await screen.findByRole("button", { name: "Refresh" })).toBeTruthy()
-        expect(screen.queryByRole("button", { name: "Try again" })).toBeNull()
+        expect(screen.queryByRole("button", { name: "Try Again" })).toBeNull()
     })
 
     it("recovers through Try again when the build is current", async () => {
         serveBuild("build-1")
         await renderCrashedPage()
 
-        const retry = await screen.findByRole("button", { name: "Try again" })
+        const retry = await screen.findByRole("button", { name: "Try Again" })
         pageError = null
         fireEvent.click(retry)
         expect(await screen.findByText("Page content")).toBeTruthy()
@@ -81,7 +81,7 @@ describe("RecoveryPage", () => {
         vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("offline")))
         await renderCrashedPage()
 
-        expect(await screen.findByRole("button", { name: "Try again" })).toBeTruthy()
+        expect(await screen.findByRole("button", { name: "Try Again" })).toBeTruthy()
     })
 
     it("reloads for a missing asset, and explains itself only if that didn't help", async () => {
@@ -95,6 +95,6 @@ describe("RecoveryPage", () => {
 
         cleanup()
         await renderCrashedPage()
-        expect(await screen.findByRole("button", { name: "Try again" })).toBeTruthy()
+        expect(await screen.findByRole("button", { name: "Try Again" })).toBeTruthy()
     })
 })

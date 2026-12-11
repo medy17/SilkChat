@@ -244,7 +244,7 @@ export function PersonaChatDemoSection() {
                         search={{ redirect: PERSONA_ONBOARDING_PATH }}
                     >
                         <Button className="gap-2">
-                            Chat with them for real
+                            Chat with Them for Real
                             <ArrowRight className="size-4" />
                         </Button>
                     </Link>

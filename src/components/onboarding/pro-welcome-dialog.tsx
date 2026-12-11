@@ -38,13 +38,7 @@ const GALLERY_IMAGES = [
 
 const capabilityIcons = [Brain, Eye, Code2, FileText]
 
-function SlideHeading({
-    title,
-    description
-}: {
-    title: string
-    description: React.ReactNode
-}) {
+function SlideHeading({ title, description }: { title: string; description: React.ReactNode }) {
     return (
         <div className="space-y-3 text-left">
             <DialogTitle className="font-semibold text-foreground text-xl tracking-tight">
@@ -417,7 +411,7 @@ export function ProWelcomeDialog({ isOpen, onDismiss }: ProWelcomeDialogProps) {
                             >
                                 {currentStep === PRO_WELCOME_SLIDES.length - 1 ? (
                                     <>
-                                        <span className="hidden sm:inline">Start exploring</span>
+                                        <span className="hidden sm:inline">Start Exploring</span>
                                         <span className="sm:hidden">Start</span>
                                     </>
                                 ) : (

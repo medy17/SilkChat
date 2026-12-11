@@ -1325,7 +1325,7 @@ export function ImportThreadDialog({
                 onClick={handleDeleteCurrentJob}
                 disabled={!currentJob}
             >
-                {jobSettled ? "Remove" : "Cancel import"}
+                {jobSettled ? "Remove" : "Cancel Import"}
             </Button>
             <Button
                 variant={jobSettled ? "ghost" : "default"}
@@ -1336,7 +1336,7 @@ export function ImportThreadDialog({
             </Button>
             {jobSettled && (
                 <Button className="min-w-24" onClick={startNewImport}>
-                    New import
+                    New Import
                 </Button>
             )}
         </>

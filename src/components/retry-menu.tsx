@@ -59,7 +59,7 @@ function RetryMenuDisabledReasonTooltip({
             <TooltipTrigger asChild>{children}</TooltipTrigger>
             <TooltipContent className="z-[71] max-w-[min(22rem,calc(100vw-2rem))]">
                 <div className="space-y-1.5 p-1">
-                    <p className="font-medium leading-none">Why this model is unavailable</p>
+                    <p className="font-medium leading-none">Why This Model Is Unavailable</p>
                     <p className="text-primary-foreground/80">{reason}</p>
                 </div>
             </TooltipContent>
@@ -334,7 +334,7 @@ export function RetryMenu({
             >
                 <DropdownMenuItem onClick={() => onRetry()} className="cursor-pointer px-3 py-2">
                     <RotateCcw className="mr-2 size-4" />
-                    <span>Retry same</span>
+                    <span>Retry Same</span>
                 </DropdownMenuItem>
 
                 <div className="mx-2 my-3 flex items-center gap-2">
@@ -496,7 +496,7 @@ export function RetryMenu({
                                             isModelDisabled && "cursor-not-allowed opacity-50"
                                         )}
                                     >
-                                        <span className="sr-only">Reasoning options</span>
+                                        <span className="sr-only">Reasoning Options</span>
                                     </DropdownMenuSubTrigger>
                                     <DropdownMenuPortal>
                                         <DropdownMenuSubContent
@@ -615,7 +615,7 @@ export function RetryMenu({
                                                 <AccordionTrigger className="px-3 py-2 text-muted-foreground hover:no-underline data-[state=open]:hidden">
                                                     <span className="flex items-center gap-4">
                                                         <Archive className="size-4" />
-                                                        <span>Show legacy models</span>
+                                                        <span>Show Legacy Models</span>
                                                     </span>
                                                 </AccordionTrigger>
                                                 <AccordionContent className="px-0 pb-0">
@@ -641,7 +641,7 @@ export function RetryMenu({
                     <ResponsivePopoverContent
                         className="z-[91] p-0"
                         overlayClassName="z-[90]"
-                        title="Why this model is unavailable"
+                        title="Why This Model Is Unavailable"
                     >
                         <p className="px-4 pt-5 pb-4 text-sm">{mobileDisabledReason}</p>
                     </ResponsivePopoverContent>

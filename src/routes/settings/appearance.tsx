@@ -127,7 +127,7 @@ const ThemeCard = memo(({ theme, isSelected, onSelect, onDelete, currentMode }: 
                     </AlertDialogTrigger>
                     <AlertDialogContent>
                         <AlertDialogHeader>
-                            <AlertDialogTitle>Remove theme?</AlertDialogTitle>
+                            <AlertDialogTitle>Remove Theme?</AlertDialogTitle>
                             <AlertDialogDescription>
                                 Remove “{theme.name}” from My Themes? It’ll also disappear from your
                                 other devices.
@@ -313,13 +313,13 @@ function AppearanceSettings() {
                     <div
                         className="grid max-w-3xl grid-cols-1 gap-3 sm:grid-cols-3"
                         role="radiogroup"
-                        aria-label="Information density"
+                        aria-label="Information Density"
                     >
                         {(
                             [
                                 {
                                     value: "simple",
-                                    label: "Model only",
+                                    label: "Model Only",
                                     description: "Show the model and its relative cost range.",
                                     previewWidths: ["w-20"]
                                 },
@@ -497,7 +497,7 @@ function AppearanceSettings() {
                             size="icon"
                             onClick={randomizeTheme}
                             disabled={isLoadingThemes || filteredThemes.length === 0}
-                            title="Random theme"
+                            title="Random Theme"
                         >
                             <ShuffleIcon className="h-4 w-4" />
                         </Button>
@@ -506,7 +506,7 @@ function AppearanceSettings() {
                             onClick={() => setIsImportDialogOpen(true)}
                             title={
                                 canImportTheme
-                                    ? "Import theme"
+                                    ? "Import Theme"
                                     : `You can save up to ${maxImportedThemes} themes`
                             }
                         >
@@ -636,7 +636,7 @@ function AppearanceSettings() {
                                                     <ChevronDown className="size-4" />
                                                 )}
                                                 {showAllImportedThemes
-                                                    ? "Show fewer"
+                                                    ? "Show Fewer"
                                                     : `View ${customThemes.length - COLLAPSED_IMPORTED_THEME_COUNT} more`}
                                             </Button>
                                         )}

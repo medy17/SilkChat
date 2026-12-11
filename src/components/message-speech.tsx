@@ -38,12 +38,12 @@ export function MessageSpeech({ message, threadId }: { message: UIMessage; threa
     const label = busy
         ? "Preparing speech"
         : playing
-          ? "Pause reading"
+          ? "Pause Reading"
           : paused
-            ? "Resume reading"
+            ? "Resume Reading"
             : error
-              ? "Retry read aloud"
-              : "Read aloud"
+              ? "Retry Read Aloud"
+              : "Read Aloud"
     const Icon = busy ? Loader2 : playing ? Pause : paused ? Play : error ? RotateCcw : Volume2
     return (
         <>
@@ -73,8 +73,8 @@ export function MessageSpeech({ message, threadId }: { message: UIMessage; threa
                     variant="ghost"
                     size="icon"
                     className="glass-surface h-7 w-7 rounded-[var(--radius-md)] border text-foreground"
-                    aria-label="Stop reading"
-                    title="Stop reading"
+                    aria-label="Stop Reading"
+                    title="Stop Reading"
                     onClick={stopSpeech}
                 >
                     <Square className="size-3.5" />

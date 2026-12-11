@@ -207,7 +207,7 @@ function ComparisonImage({
                     onPointerDown={(event) => event.stopPropagation()}
                     onClick={() => setRecoveryPhase("primary")}
                 >
-                    Try again
+                    Try Again
                 </Button>
             </div>
         )
@@ -737,7 +737,7 @@ function SliderView({
                         <div
                             className="absolute top-1/2 flex h-12 w-8 -translate-x-1/2 -translate-y-1/2 cursor-ew-resize touch-none items-center justify-center rounded-[var(--radius-md)] border border-border/70 bg-background text-foreground shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                             role="slider"
-                            aria-label="Comparison divider"
+                            aria-label="Comparison Divider"
                             aria-valuemin={0}
                             aria-valuemax={100}
                             aria-valuenow={Math.round(sliderPercent)}
@@ -839,7 +839,7 @@ export function ImageComparisonWorkspace({ images }: ImageComparisonWorkspacePro
             </h2>
             <dl className="flex flex-wrap gap-x-4 gap-y-2 text-muted-foreground text-xs">
                 <div>
-                    <dt className="sr-only">Aspect ratio</dt>
+                    <dt className="sr-only">Aspect Ratio</dt>
                     <dd>{image.aspectRatio || "Unknown ratio"}</dd>
                 </div>
                 <div>
@@ -877,7 +877,7 @@ export function ImageComparisonWorkspace({ images }: ImageComparisonWorkspacePro
                         <TabsList className="h-9">
                             <TabsTrigger value="side-by-side" className="text-xs">
                                 <Columns2 className="mr-2 hidden h-3.5 w-3.5 sm:block" />
-                                Side by side
+                                Side by Side
                             </TabsTrigger>
                             <TabsTrigger value="slider" className="text-xs">
                                 <SquareSplitHorizontal className="mr-2 hidden h-3.5 w-3.5 sm:block" />
@@ -972,16 +972,16 @@ export function ImageComparisonWorkspace({ images }: ImageComparisonWorkspacePro
                                 animate={{ opacity: 1, width: 360, marginLeft: 16 }}
                                 exit={{ opacity: 0, width: 0, marginLeft: 0 }}
                                 id="comparison-details"
-                                aria-label="Image details"
+                                aria-label="Image Details"
                                 className="h-full shrink-0 overflow-hidden border-border border-l bg-background"
                             >
                                 <div className="h-full w-[360px] overflow-y-auto p-5">
                                     <div className="mb-5 flex items-center justify-between">
-                                        <h2 className="font-semibold text-lg">Image details</h2>
+                                        <h2 className="font-semibold text-lg">Image Details</h2>
                                         <Button
                                             size="icon"
                                             variant="ghost"
-                                            aria-label="Hide image details"
+                                            aria-label="Hide Image Details"
                                             onClick={() => setShowDetails(false)}
                                         >
                                             <X className="size-4" />
@@ -1009,7 +1009,7 @@ export function ImageComparisonWorkspace({ images }: ImageComparisonWorkspacePro
                                 size="icon"
                                 className="size-9 rounded-[var(--radius-md)]"
                                 onClick={handleSwap}
-                                aria-label="Swap images A and B"
+                                aria-label="Swap Images A and B"
                             >
                                 <ArrowLeftRight className="size-4" />
                             </Button>
@@ -1032,7 +1032,7 @@ export function ImageComparisonWorkspace({ images }: ImageComparisonWorkspacePro
                                     size="icon"
                                     className="size-9 rounded-[var(--radius-md)]"
                                     onClick={() => changeZoom(-0.5)}
-                                    aria-label="Zoom out"
+                                    aria-label="Zoom Out"
                                 >
                                     <ZoomOut className="size-4" />
                                 </Button>
@@ -1049,7 +1049,7 @@ export function ImageComparisonWorkspace({ images }: ImageComparisonWorkspacePro
                             className="size-9 rounded-[var(--radius-md)]"
                             disabled={transform.scale >= MAX_SCALE}
                             onClick={() => changeZoom(0.5)}
-                            aria-label="Zoom in"
+                            aria-label="Zoom In"
                         >
                             <ZoomIn className="size-4" />
                         </Button>
@@ -1069,7 +1069,7 @@ export function ImageComparisonWorkspace({ images }: ImageComparisonWorkspacePro
                                             variant="ghost"
                                             size="icon"
                                             className="size-9 rounded-[var(--radius-md)]"
-                                            aria-label="Reset zoom and divider"
+                                            aria-label="Reset Zoom and Divider"
                                             onClick={() => {
                                                 setTransform(INITIAL_TRANSFORM)
                                                 setSliderPercent(INITIAL_SLIDER_PERCENT)
@@ -1078,7 +1078,7 @@ export function ImageComparisonWorkspace({ images }: ImageComparisonWorkspacePro
                                             <Scan className="size-4" />
                                         </Button>
                                     </TooltipTrigger>
-                                    <TooltipContent>Fit images and center divider</TooltipContent>
+                                    <TooltipContent>Fit Images and Center Divider</TooltipContent>
                                 </Tooltip>
                             </motion.div>
                         )}
@@ -1090,7 +1090,7 @@ export function ImageComparisonWorkspace({ images }: ImageComparisonWorkspacePro
                     id="comparison-details"
                     className="max-h-[80dvh] min-h-0 overflow-hidden border-border/60 bg-background"
                 >
-                    <DrawerTitle className="sr-only">Image details</DrawerTitle>
+                    <DrawerTitle className="sr-only">Image Details</DrawerTitle>
                     <DrawerDescription>Prompts and settings for A and B.</DrawerDescription>
                     {/* The margin stays outside the scroller so the strip under the handle
                         can still be dragged. */}

@@ -64,7 +64,7 @@ export function DraftAttachmentTile({
                 }
                 className={cn(compact ? "h-12" : !previewUrl && "w-auto min-w-[5rem]")}
             />
-            <AttachmentAction label="Remove attachment" onClick={onRemove} disabled={disabled} />
+            <AttachmentAction label="Remove Attachment" onClick={onRemove} disabled={disabled} />
         </div>
     )
 }

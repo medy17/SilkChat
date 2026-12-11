@@ -88,7 +88,7 @@ function WebSearchInfoButton({ isMobile, available }: { isMobile: boolean; avail
     const trigger = (
         <button
             type="button"
-            aria-label="Show Web Search configuration"
+            aria-label="Show Web Search Configuration"
             className="inline-flex size-6 shrink-0 items-center justify-center text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
             style={{ borderRadius: "var(--radius-xl)" }}
             onPointerDown={(event) => {
@@ -143,7 +143,7 @@ function CodeExecutionInfoButton({
     const trigger = (
         <button
             type="button"
-            aria-label="Show Code Execution details"
+            aria-label="Show Code Execution Details"
             className="inline-flex size-6 shrink-0 items-center justify-center text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
             style={{ borderRadius: "var(--radius-xl)" }}
             onPointerDown={(event) => {
@@ -216,7 +216,7 @@ function MathematicalInstrumentsInfoButton({
     const trigger = (
         <button
             type="button"
-            aria-label="Show Math Kit details"
+            aria-label="Show Math Kit Details"
             className="inline-flex size-6 shrink-0 items-center justify-center text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
             style={{ borderRadius: "var(--radius-xl)" }}
             onPointerDown={(event) => {
@@ -280,7 +280,7 @@ function MemoryInfoButton({ isMobile, available }: { isMobile: boolean; availabl
     const trigger = (
         <button
             type="button"
-            aria-label="Show Memory details"
+            aria-label="Show Memory Details"
             className="inline-flex size-6 shrink-0 items-center justify-center text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
             style={{ borderRadius: "var(--radius-xl)" }}
             onPointerDown={(event) => event.stopPropagation()}
@@ -356,7 +356,7 @@ function ToolCallLimitInfoButton({ isMobile }: { isMobile: boolean }) {
             <HoverCardTrigger asChild>
                 <button
                     type="button"
-                    aria-label="Show tool call limit details"
+                    aria-label="Show Tool Call Limit Details"
                     className="inline-flex size-6 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
                     onPointerDown={(event) => {
                         event.stopPropagation()
@@ -388,7 +388,7 @@ function SilkScreenInfoButton({ isMobile, available }: { isMobile: boolean; avai
             </div>
             <div className="space-y-1 text-xs">
                 <div className="flex justify-between gap-4">
-                    <span className="text-muted-foreground">Tool call</span>
+                    <span className="text-muted-foreground">Tool Call</span>
                     <span className="font-medium text-foreground">Free</span>
                 </div>
                 <div className="flex justify-between gap-4">
@@ -403,7 +403,7 @@ function SilkScreenInfoButton({ isMobile, available }: { isMobile: boolean; avai
     const trigger = (
         <button
             type="button"
-            aria-label="Show SilkScreen image preparation details"
+            aria-label="Show SilkScreen Image Preparation Details"
             className="inline-flex size-6 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
             onPointerDown={(event) => {
                 event.stopPropagation()

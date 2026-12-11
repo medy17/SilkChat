@@ -110,7 +110,7 @@ function CaseRow({
             <div className="flex items-center justify-end gap-2">
                 <CaseActions moderationCase={moderationCase} />
                 <Button variant="outline" onClick={() => onOpenUser(item.authUserId)}>
-                    Open account
+                    Open Account
                 </Button>
             </div>
         </ModerationRow>
@@ -137,7 +137,7 @@ export function ModerationOverview({ onOpenUser }: { onOpenUser: (authUserId: st
         <>
             <section className="space-y-3" aria-labelledby="moderation-review-heading">
                 <h3 id="moderation-review-heading" className="font-semibold">
-                    Needs review
+                    Needs Review
                 </h3>
                 {queueLoading ? (
                     <Skeleton className="h-5 w-40" />
@@ -173,7 +173,7 @@ export function ModerationOverview({ onOpenUser }: { onOpenUser: (authUserId: st
 
             <section className="space-y-3" aria-labelledby="moderation-recent-heading">
                 <h3 id="moderation-recent-heading" className="font-semibold">
-                    Recent cases
+                    Recent Cases
                 </h3>
                 {recentLoading ? (
                     <ModerationRowSkeleton />
@@ -198,7 +198,7 @@ export function ModerationOverview({ onOpenUser }: { onOpenUser: (authUserId: st
                                     {recent.status === "LoadingMore" && (
                                         <Loader2 className="size-4 animate-spin" />
                                     )}
-                                    Show more
+                                    Show More
                                 </Button>
                             </div>
                         )}

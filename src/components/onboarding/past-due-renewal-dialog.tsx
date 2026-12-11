@@ -27,7 +27,7 @@ export function PastDueRenewalDialog({ isOpen, renewalUrl, onDismiss }: PastDueR
                             <CardContent className="flex flex-col items-center px-4 py-6 text-center sm:px-6 sm:py-8">
                                 <div className="relative mb-5 grid h-24 w-24 place-items-center rounded-full border-2 border-primary/20">
                                     <Logo />
-                                    <div className="-right-2 -bottom-2 absolute grid size-9 place-items-center rounded-lg border-2 border-card bg-destructive text-destructive-foreground shadow-sm">
+                                    <div className="absolute -right-2 -bottom-2 grid size-9 place-items-center rounded-lg border-2 border-card bg-destructive text-destructive-foreground shadow-sm">
                                         <CreditCard className="size-4" />
                                     </div>
                                 </div>
@@ -50,7 +50,7 @@ export function PastDueRenewalDialog({ isOpen, renewalUrl, onDismiss }: PastDueR
                                     onClick={onDismiss}
                                     className="h-8 gap-2 px-3 text-xs sm:h-10 sm:px-4 sm:text-sm"
                                 >
-                                    Not now
+                                    Not Now
                                 </Button>
                                 <Button
                                     asChild
@@ -59,12 +59,12 @@ export function PastDueRenewalDialog({ isOpen, renewalUrl, onDismiss }: PastDueR
                                 >
                                     {renewalUrl ? (
                                         <a href={renewalUrl} target="_blank" rel="noreferrer">
-                                            Renew subscription
+                                            Renew Subscription
                                             <Sparkles className="size-3 sm:size-4" />
                                         </a>
                                     ) : (
                                         <Link to="/settings/billing">
-                                            Renew subscription
+                                            Renew Subscription
                                             <ArrowRight className="size-3 sm:size-4" />
                                         </Link>
                                     )}

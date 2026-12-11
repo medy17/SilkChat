@@ -72,7 +72,7 @@ function ExpiryField({
 }) {
     return (
         <div className="space-y-2">
-            <Label htmlFor={id}>Expires on</Label>
+            <Label htmlFor={id}>Expires On</Label>
             <DatePicker
                 id={id}
                 minDate={startOfDay(new Date())}
@@ -289,7 +289,7 @@ function KeyCard({
                         <SettingsFormActions
                             isSaving={pending}
                             canSave={Boolean(newKey.trim())}
-                            saveLabel={isSettingUp ? "Turn on" : "Save key"}
+                            saveLabel={isSettingUp ? "Turn On" : "Save Key"}
                             onSave={() => void handleSave()}
                             onCancel={closeEditor}
                         />
@@ -359,7 +359,7 @@ function CustomKeyForm({ onDone }: { onDone: () => void }) {
                         />
                     </div>
                     <div className="space-y-2">
-                        <Label htmlFor="computer-key-custom-host">Web address</Label>
+                        <Label htmlFor="computer-key-custom-host">Web Address</Label>
                         <Input
                             id="computer-key-custom-host"
                             value={form.host}
@@ -394,7 +394,7 @@ function CustomKeyForm({ onDone }: { onDone: () => void }) {
                             />
                         </div>
                         <div className="space-y-2">
-                            <Label htmlFor="computer-key-custom-prefix">Text before the key</Label>
+                            <Label htmlFor="computer-key-custom-prefix">Text Before the Key</Label>
                             <Input
                                 id="computer-key-custom-prefix"
                                 value={form.valuePrefix}
@@ -402,7 +402,7 @@ function CustomKeyForm({ onDone }: { onDone: () => void }) {
                             />
                         </div>
                         <div className="space-y-2">
-                            <Label htmlFor="computer-key-custom-env">Variable name</Label>
+                            <Label htmlFor="computer-key-custom-env">Variable Name</Label>
                             <Input
                                 id="computer-key-custom-env"
                                 value={form.envName}
@@ -415,7 +415,7 @@ function CustomKeyForm({ onDone }: { onDone: () => void }) {
                 <SettingsFormActions
                     isSaving={isSaving}
                     canSave={Boolean(form.host.trim() && form.value.trim())}
-                    saveLabel="Add key"
+                    saveLabel="Add Key"
                     onSave={() => void handleSave()}
                     onCancel={onDone}
                 />
@@ -447,7 +447,7 @@ export function ComputerKeysSection() {
                             to="/settings/computer-guide"
                             className="underline underline-offset-4"
                         >
-                            How keys work
+                            How Keys Work
                         </SettingsHopLink>
                     </>
                 }
@@ -455,7 +455,7 @@ export function ComputerKeysSection() {
                     isAdding ? null : (
                         <Button variant="outline" size="sm" onClick={() => setIsAdding(true)}>
                             <Plus className="h-4 w-4" />
-                            Add key
+                            Add Key
                         </Button>
                     )
                 }
@@ -474,7 +474,7 @@ export function ComputerKeysSection() {
             ))}
             {isAdding && <CustomKeyForm onDone={() => setIsAdding(false)} />}
             {moreServices.length > 0 && (
-                <ComputerDisclosure label="More services">
+                <ComputerDisclosure label="More Services">
                     <div className="space-y-3">
                         {moreServices.map((preset) => (
                             <ServiceKeyCard key={preset.id} preset={preset} />

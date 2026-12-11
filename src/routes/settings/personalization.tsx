@@ -41,7 +41,7 @@ type TextDraft = Record<TextField, string>
 const TEXT_FIELDS = ["name", "additionalContext", "aiPersonality"] as const
 const TEXT_FIELD_LABELS: Record<TextField, string> = {
     name: "Name",
-    additionalContext: "About you",
+    additionalContext: "About You",
     aiPersonality: "Personality"
 }
 
@@ -113,7 +113,7 @@ const RESPONSE_STYLE_PREFERENCES: ResponseStylePreference[] = [
     },
     {
         field: "structure",
-        label: "Headers & lists",
+        label: "Headers & Lists",
         icon: ListTree
     },
     {
@@ -303,7 +303,7 @@ function PersonalizationForm({
             <div className="space-y-6">
                 <div className="space-y-3">
                     <FieldLabel icon={BookUser} htmlFor="context">
-                        About you
+                        About You
                     </FieldLabel>
                     <Textarea
                         id="context"
@@ -335,7 +335,7 @@ function PersonalizationForm({
             </div>
 
             {/* The divider and tile previews carry the grouping, so no visible heading. */}
-            <section className="border-border border-t pt-6" aria-label="Response style">
+            <section className="border-border border-t pt-6" aria-label="Response Style">
                 <div className="space-y-6">
                     {RESPONSE_STYLE_PREFERENCES.map((preference) => {
                         const selectedLevel =

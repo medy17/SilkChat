@@ -79,7 +79,7 @@ export const getShortcutPlatform = (isMacLike = isMacLikePlatform()): ShortcutPl
 export const SHORTCUTS = {
     toggleSidebar: defineShortcut({
         id: "toggle-sidebar",
-        title: "Toggle sidebar",
+        title: "Toggle Sidebar",
         category: "Navigation",
         context: "Anywhere",
         display: {
@@ -89,7 +89,7 @@ export const SHORTCUTS = {
     }),
     searchChats: defineShortcut({
         id: "search-chats",
-        title: "Search chats",
+        title: "Search Chats",
         category: "Navigation",
         context: "Anywhere",
         display: {
@@ -99,9 +99,9 @@ export const SHORTCUTS = {
     }),
     newChat: defineShortcut({
         id: "new-chat",
-        title: "Start a new chat",
+        title: "Start a New Chat",
         category: "Navigation",
-        context: "Chat sidebar",
+        context: "Chat Sidebar",
         display: {
             mac: ["⌘", "Shift", "O"],
             default: ["Ctrl", "Alt", "O"]
@@ -109,9 +109,9 @@ export const SHORTCUTS = {
     }),
     focusComposer: defineShortcut({
         id: "focus-composer",
-        title: "Focus composer",
+        title: "Focus Composer",
         category: "Composer",
-        context: "Chat view",
+        context: "Chat View",
         display: {
             mac: ["/"],
             default: ["/"]
@@ -119,9 +119,9 @@ export const SHORTCUTS = {
     }),
     openModelPicker: defineShortcut({
         id: "open-model-picker",
-        title: "Open model picker",
+        title: "Open Model Picker",
         category: "Composer",
-        context: "Chat view",
+        context: "Chat View",
         display: {
             mac: ["⌘", "/"],
             default: ["Ctrl", "/"]
@@ -129,21 +129,21 @@ export const SHORTCUTS = {
     }),
     submitPrompt: defineShortcut({
         id: "submit-prompt",
-        title: "Send message",
+        title: "Send Message",
         category: "Composer",
         context: "Composer",
         display: getSubmitPromptShortcutDisplay(false)
     }),
     insertPromptNewline: defineShortcut({
         id: "insert-prompt-newline",
-        title: "New line",
+        title: "New Line",
         category: "Composer",
         context: "Composer",
         display: getInsertPromptNewlineShortcutDisplay(false)
     }),
     pasteAsText: defineShortcut({
         id: "paste-as-text",
-        title: "Paste as text",
+        title: "Paste as Text",
         category: "Composer",
         context: "Composer",
         description: "Long pastes stay in the message",
@@ -156,7 +156,7 @@ export const SHORTCUTS = {
         id: "format-bold",
         title: "Bold",
         category: "Composer",
-        context: "Selected composer text",
+        context: "Selected Composer Text",
         display: {
             mac: ["⌘", "B"],
             default: ["Ctrl", "B"]
@@ -166,7 +166,7 @@ export const SHORTCUTS = {
         id: "format-italic",
         title: "Italic",
         category: "Composer",
-        context: "Selected composer text",
+        context: "Selected Composer Text",
         display: {
             mac: ["⌘", "I"],
             default: ["Ctrl", "I"]
@@ -174,9 +174,9 @@ export const SHORTCUTS = {
     }),
     saveMessageEdit: defineShortcut({
         id: "save-message-edit",
-        title: "Save edited message",
+        title: "Save Edited Message",
         category: "Composer",
-        context: "Message editor",
+        context: "Message Editor",
         display: {
             mac: ["⌘", "Enter"],
             default: ["Ctrl", "Enter"]
@@ -184,9 +184,9 @@ export const SHORTCUTS = {
     }),
     cancelMessageEdit: defineShortcut({
         id: "cancel-message-edit",
-        title: "Cancel editing",
+        title: "Cancel Editing",
         category: "Composer",
-        context: "Message editor",
+        context: "Message Editor",
         display: {
             mac: ["Esc"],
             default: ["Esc"]
@@ -194,20 +194,20 @@ export const SHORTCUTS = {
     }),
     previewSidebarSelection: defineShortcut({
         id: "preview-sidebar-selection",
-        title: "Preview selection mode",
+        title: "Preview Selection Mode",
         category: "Sidebar",
-        context: "Chat sidebar",
+        context: "Chat Sidebar",
         description: "Hold while the pointer is over the sidebar",
         display: {
-            mac: ["Alt", "Hover sidebar"],
-            default: ["Alt", "Hover sidebar"]
+            mac: ["Alt", "Hover Sidebar"],
+            default: ["Alt", "Hover Sidebar"]
         }
     }),
     selectSidebarThreadRange: defineShortcut({
         id: "select-sidebar-thread-range",
-        title: "Select a range of threads",
+        title: "Select a Range of Threads",
         category: "Sidebar",
-        context: "Chat sidebar",
+        context: "Chat Sidebar",
         display: {
             mac: ["Shift", "Click"],
             default: ["Shift", "Click"]
@@ -215,9 +215,9 @@ export const SHORTCUTS = {
     }),
     clearSidebarSelection: defineShortcut({
         id: "clear-sidebar-selection",
-        title: "Clear thread selection",
+        title: "Clear Thread Selection",
         category: "Sidebar",
-        context: "Chat sidebar",
+        context: "Chat Sidebar",
         display: {
             mac: ["Esc"],
             default: ["Esc"]
@@ -225,9 +225,9 @@ export const SHORTCUTS = {
     }),
     deleteCurrentThread: defineShortcut({
         id: "delete-current-thread",
-        title: "Delete current thread",
+        title: "Delete Current Thread",
         category: "Sidebar",
-        context: "Chat sidebar",
+        context: "Chat Sidebar",
         display: {
             mac: ["⌘", "Shift", "⌫"],
             default: ["Ctrl", "Shift", "Backspace"]
@@ -235,9 +235,9 @@ export const SHORTCUTS = {
     }),
     previousImage: defineShortcut({
         id: "previous-image",
-        title: "Previous image",
+        title: "Previous Image",
         category: "Library",
-        context: "Image details",
+        context: "Image Details",
         display: {
             mac: ["←"],
             default: ["←"]
@@ -245,9 +245,9 @@ export const SHORTCUTS = {
     }),
     nextImage: defineShortcut({
         id: "next-image",
-        title: "Next image",
+        title: "Next Image",
         category: "Library",
-        context: "Image details",
+        context: "Image Details",
         display: {
             mac: ["→"],
             default: ["→"]

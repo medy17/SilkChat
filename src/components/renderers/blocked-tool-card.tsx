@@ -238,7 +238,7 @@ export const BlockedToolCard = memo(
                                 className="mt-2 px-2"
                                 onClick={() => setShowAllAttempts((showAll) => !showAll)}
                             >
-                                {showAllAttempts ? "Show less" : `View ${hiddenAttemptCount} more`}
+                                {showAllAttempts ? "Show Less" : `View ${hiddenAttemptCount} more`}
                             </Button>
                         )}
 
@@ -250,17 +250,17 @@ export const BlockedToolCard = memo(
                                     }
                                     requiresVision={requiresVision}
                                     requiresNativePdf={requiresNativePdf}
-                                    triggerLabel="Retry or switch model"
+                                    triggerLabel="Retry or Switch Model"
                                 />
                             )}
                             {enableableAbilities.length > 0 && retryMessage && onRetry && (
                                 <Button size="sm" onClick={handleEnableAndRetry}>
                                     <RotateCcw className="size-4" />
                                     {areEnableableToolsEnabled
-                                        ? "Retry now"
+                                        ? "Retry Now"
                                         : hasMultipleEnableableTools
-                                          ? "Enable tools and retry"
-                                          : "Enable and retry"}
+                                          ? "Enable Tools and Retry"
+                                          : "Enable and Retry"}
                                 </Button>
                             )}
                             {enableableAbilities.length > 0 && (
@@ -278,8 +278,8 @@ export const BlockedToolCard = memo(
                                     {areEnableableToolsEnabled
                                         ? "Enabled for next message"
                                         : hasMultipleEnableableTools
-                                          ? "Enable tools for next message"
-                                          : "Enable for next message"}
+                                          ? "Enable Tools for Next Message"
+                                          : "Enable for Next Message"}
                                 </Button>
                             )}
                             {setupAbilities.map((ability) => (
@@ -297,8 +297,8 @@ export const BlockedToolCard = memo(
                                 >
                                     <Settings className="size-4" />
                                     {ability === "supermemory"
-                                        ? "Manage memory"
-                                        : "Configure tools"}
+                                        ? "Manage Memory"
+                                        : "Configure Tools"}
                                 </Button>
                             ))}
                             {requiresAuth && (

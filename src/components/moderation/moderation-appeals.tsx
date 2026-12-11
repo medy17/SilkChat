@@ -73,7 +73,7 @@ export function AppealRow({
             />
             <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-between">
                 <Button variant="outline" onClick={() => onOpenUser(appeal.authUserId)}>
-                    Open account
+                    Open Account
                 </Button>
                 <div className="flex flex-col-reverse gap-2 sm:flex-row">
                     <Button
@@ -82,11 +82,11 @@ export function AppealRow({
                         disabled={deciding !== null}
                     >
                         {deciding === "upheld" && <Loader2 className="size-4 animate-spin" />}
-                        Deny appeal
+                        Deny Appeal
                     </Button>
                     <Button onClick={() => void submit("overturned")} disabled={deciding !== null}>
                         {deciding === "overturned" && <Loader2 className="size-4 animate-spin" />}
-                        Overturn case
+                        Overturn Case
                     </Button>
                 </div>
             </div>

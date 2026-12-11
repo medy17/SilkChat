@@ -30,10 +30,10 @@ it("offers paste restoration and optional cancellation without giving document u
     const { rerender } = render(
         createElement(UploadingAttachmentTile, { job, onCancel, onShowText })
     )
-    fireEvent.click(screen.getByRole("button", { name: "Show as text" }))
+    fireEvent.click(screen.getByRole("button", { name: "Show as Text" }))
     expect(onShowText).toHaveBeenCalledOnce()
     expect(onCancel).not.toHaveBeenCalled()
-    fireEvent.click(screen.getByRole("button", { name: "Cancel upload" }))
+    fireEvent.click(screen.getByRole("button", { name: "Cancel Upload" }))
     expect(onCancel).toHaveBeenCalledOnce()
 
     rerender(
@@ -43,13 +43,13 @@ it("offers paste restoration and optional cancellation without giving document u
             onShowText
         })
     )
-    expect(screen.queryByRole("button", { name: "Show as text" })).toBeNull()
-    expect(screen.getByRole("button", { name: "Remove failed upload" })).toBeTruthy()
+    expect(screen.queryByRole("button", { name: "Show as Text" })).toBeNull()
+    expect(screen.getByRole("button", { name: "Remove Failed Upload" })).toBeTruthy()
 
     // Edit batches own their cancellation, so their individual tiles omit it.
     rerender(createElement(UploadingAttachmentTile, { job, onShowText, disabled: true }))
-    expect(screen.queryByRole("button", { name: "Cancel upload" })).toBeNull()
-    fireEvent.click(screen.getByRole("button", { name: "Show as text" }))
+    expect(screen.queryByRole("button", { name: "Cancel Upload" })).toBeNull()
+    fireEvent.click(screen.getByRole("button", { name: "Show as Text" }))
     expect(onShowText).toHaveBeenCalledOnce()
 })
 
@@ -76,15 +76,15 @@ it("keeps draft preview, text restoration, and removal independent and locks edi
         content: "Text",
         url: "https://r2.example.com/paste-key"
     })
-    fireEvent.click(screen.getByRole("button", { name: "Show as text" }))
-    fireEvent.click(screen.getByRole("button", { name: "Remove attachment" }))
+    fireEvent.click(screen.getByRole("button", { name: "Show as Text" }))
+    fireEvent.click(screen.getByRole("button", { name: "Remove Attachment" }))
     expect(onPreview).toHaveBeenCalledOnce()
     expect(onShowText).toHaveBeenCalledOnce()
     expect(onRemove).toHaveBeenCalledOnce()
 
     rerender(createElement(DraftAttachmentTile, { ...props, disabled: true }))
-    fireEvent.click(screen.getByRole("button", { name: "Show as text" }))
-    fireEvent.click(screen.getByRole("button", { name: "Remove attachment" }))
+    fireEvent.click(screen.getByRole("button", { name: "Show as Text" }))
+    fireEvent.click(screen.getByRole("button", { name: "Remove Attachment" }))
     expect(onShowText).toHaveBeenCalledOnce()
     expect(onRemove).toHaveBeenCalledOnce()
 })
@@ -102,15 +102,15 @@ it("lets an existing attachment be restored after removal, but prevents changes 
         onToggleRemove
     }
     const { rerender } = render(createElement(ExistingAttachmentTile, { ...props, removed: false }))
-    fireEvent.click(screen.getByRole("button", { name: "Remove attachment from message" }))
+    fireEvent.click(screen.getByRole("button", { name: "Remove Attachment from Message" }))
     expect(onToggleRemove).toHaveBeenCalledOnce()
 
     rerender(createElement(ExistingAttachmentTile, { ...props, removed: true }))
-    fireEvent.click(screen.getByRole("button", { name: "Restore attachment" }))
+    fireEvent.click(screen.getByRole("button", { name: "Restore Attachment" }))
     expect(onToggleRemove).toHaveBeenCalledTimes(2)
 
     rerender(createElement(ExistingAttachmentTile, { ...props, removed: true, disabled: true }))
-    fireEvent.click(screen.getByRole("button", { name: "Restore attachment" }))
+    fireEvent.click(screen.getByRole("button", { name: "Restore Attachment" }))
     expect(onToggleRemove).toHaveBeenCalledTimes(2)
 })
 

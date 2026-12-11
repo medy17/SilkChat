@@ -74,7 +74,7 @@ export const SKILL_CATALOG: SkillCategory[] = [
     },
     {
         id: "verse-comedy-music",
-        title: "Verse, comedy, and music",
+        title: "Verse, Comedy, and Music",
         skills: [
             inSkills(STORY, "verse-craft", "Write poems that scan, from sonnets to limericks."),
             wynia(
@@ -108,7 +108,7 @@ export const SKILL_CATALOG: SkillCategory[] = [
     },
     {
         id: "worlds-games",
-        title: "Worlds and games",
+        title: "Worlds and Games",
         skills: [
             wynia(
                 `${WYNIA_FICTION}/worldbuilding`,
@@ -191,7 +191,7 @@ export const SKILL_CATALOG: SkillCategory[] = [
     },
     {
         id: "odds-and-ends",
-        title: "Odds and ends",
+        title: "Odds and Ends",
         skills: [
             skill(
                 "blader/humanizer",

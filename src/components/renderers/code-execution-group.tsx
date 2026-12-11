@@ -123,7 +123,7 @@ const ExecutionStep = memo(({ execution }: { execution: MessageCodeExecution }) 
                             {output?.stderr && (
                                 <div>
                                     <p className="mb-1.5 text-destructive text-xs">
-                                        Standard error
+                                        Standard Error
                                     </p>
                                     <Codeblock
                                         className="language-plaintext"
@@ -165,7 +165,7 @@ const ExecutionStep = memo(({ execution }: { execution: MessageCodeExecution }) 
                                         value={getLanguageLabel(language)}
                                     />
                                     {typeof output?.exitCode === "number" && (
-                                        <DetailItem label="Exit code" value={output.exitCode} />
+                                        <DetailItem label="Exit Code" value={output.exitCode} />
                                     )}
                                     {(output?.sandboxMode ?? input.sandboxMode) && (
                                         <DetailItem
@@ -202,7 +202,7 @@ const ExecutionStep = memo(({ execution }: { execution: MessageCodeExecution }) 
                                     )}
                                     {output && output.artifactErrors.length > 0 && (
                                         <DetailItem
-                                            label="Artifact errors"
+                                            label="Artifact Errors"
                                             value={output.artifactErrors.length}
                                         />
                                     )}

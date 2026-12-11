@@ -294,7 +294,7 @@ function PersonaFavoriteToggle({
                     ? "Click again to confirm"
                     : isFavorite
                       ? "Tap to Remove"
-                      : "Add to favorites"}
+                      : "Add to Favorites"}
             </TooltipContent>
         </Tooltip>
     )
@@ -385,7 +385,7 @@ function PersonaDetailPanel({ persona, modelName }: { persona: PersonaOption; mo
                                     <MessageCircle className="size-4" />
                                 </div>
                                 <h4 className="font-semibold text-foreground text-sm">
-                                    Opening line
+                                    Opening Line
                                 </h4>
                             </div>
                             <div className="persona-detail-markdown mt-2.5 px-1 pb-1 text-foreground/90 text-sm leading-6">
@@ -402,7 +402,7 @@ function PersonaDetailPanel({ persona, modelName }: { persona: PersonaOption; mo
                                 </div>
                                 <div>
                                     <h4 className="font-semibold text-foreground text-sm">
-                                        Conversation starters
+                                        Conversation Starters
                                     </h4>
                                     <p className="mt-0.5 text-foreground/65 text-xs">
                                         A few ways to begin
@@ -434,7 +434,7 @@ function PersonaDetailPanel({ persona, modelName }: { persona: PersonaOption; mo
                                     <Reply className="size-4" />
                                 </div>
                                 <h4 className="font-semibold text-foreground text-sm">
-                                    Suggested replies
+                                    Suggested Replies
                                 </h4>
                             </div>
                             <div className="mt-3 flex flex-wrap gap-2">
@@ -664,7 +664,7 @@ function PersonaPicker({
                         className="z-[81] flex h-[85dvh] max-h-[85dvh] flex-col gap-0 overflow-hidden bg-background p-0"
                         overlayClassName="z-[80]"
                     >
-                        <DrawerTitle className="sr-only">Choose a persona</DrawerTitle>
+                        <DrawerTitle className="sr-only">Choose a Persona</DrawerTitle>
                         <div className="flex min-h-0 flex-1 flex-col pt-2">{children}</div>
                     </DrawerContent>
                 </Drawer>
@@ -1016,7 +1016,7 @@ export function PersonaSelector({
         },
         {
             id: "builtin" as const,
-            label: "Built-ins",
+            label: "Built-Ins",
             icon: <Sparkles className="size-4" />
         },
         {
@@ -1102,7 +1102,7 @@ export function PersonaSelector({
             size="icon"
             tabIndex={showReorderFavoritesLink ? 0 : -1}
             aria-hidden={!showReorderFavoritesLink}
-            aria-label="Reorder favorites"
+            aria-label="Reorder Favorites"
             onClick={navigateToPersonaSettings}
             className={cn(
                 "absolute top-1/2 right-1.5 size-7 -translate-y-1/2 rounded-[var(--radius-md)] text-muted-foreground transition-opacity duration-150 hover:bg-background/60 hover:text-foreground",
@@ -1151,8 +1151,8 @@ export function PersonaSelector({
                                 <button
                                     type="button"
                                     className="flex h-8 min-w-0 items-center justify-between gap-0.5 rounded-[var(--radius-md)] border bg-glass-control px-1.5 @3xl:text-sm text-xs transition-colors hover:bg-glass-control-hover min-[390px]:gap-2 min-[390px]:px-2"
-                                    aria-label="Select persona"
-                                    title="Select persona"
+                                    aria-label="Select Persona"
+                                    title="Select Persona"
                                     onClick={() => {
                                         if (isMobile) setIsPickerOpen(true)
                                     }}
@@ -1196,7 +1196,7 @@ export function PersonaSelector({
                                                     {reorderFavoritesButton}
                                                 </TooltipTrigger>
                                                 <TooltipContent side="top" className="z-[90]">
-                                                    Reorder favorites
+                                                    Reorder Favorites
                                                 </TooltipContent>
                                             </Tooltip>
                                         )}
@@ -1207,7 +1207,7 @@ export function PersonaSelector({
                                         onClick={navigateToPersonaSettings}
                                     >
                                         <Plus className="size-4" />
-                                        <span className="hidden sm:inline">Create persona</span>
+                                        <span className="hidden sm:inline">Create Persona</span>
                                     </button>
                                 </div>
                             </div>
@@ -1299,7 +1299,7 @@ export function PersonaSelector({
                     <Badge
                         variant="secondary"
                         className="flex h-8 items-center gap-2 rounded-[var(--radius-md)] bg-glass-control px-2"
-                        title="Thread persona"
+                        title="Thread Persona"
                     >
                         {lockedAvatarKind && lockedAvatarValue ? (
                             <PersonaAvatar

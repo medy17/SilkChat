@@ -390,7 +390,7 @@ function PersonaTokenRing({ used, max }: { used: number; max: number }) {
                     viewBox="0 0 20 20"
                     className="size-5 -rotate-90"
                     role="meter"
-                    aria-label="Persona prompt size"
+                    aria-label="Persona Prompt Size"
                     aria-valuemin={0}
                     aria-valuemax={max}
                     aria-valuenow={used}
@@ -655,7 +655,7 @@ function KnowledgeBaseFiles({
                         </EditorTooltip>
                         <KnowledgeTileAction
                             label={
-                                doc.status === "error" ? "Remove failed upload" : "Cancel upload"
+                                doc.status === "error" ? "Remove Failed Upload" : "Cancel Upload"
                             }
                             onClick={() => onCancelPending(doc.id)}
                         />
@@ -663,7 +663,7 @@ function KnowledgeBaseFiles({
                 ))}
                 {remaining > 0 && (
                     <AttachmentTile
-                        fileName="Add document"
+                        fileName="Add Document"
                         icon={<Plus className="size-4" />}
                         detail={docs.length + pendingDocs.length === 0 ? ".md or .txt" : undefined}
                         onClick={() => docsInputRef.current?.click()}
@@ -781,7 +781,7 @@ function PersonaEditorForm({
                         onClick={() => avatarInputRef.current?.click()}
                         className="relative inline-flex size-20 items-center justify-center rounded-full border bg-background transition-colors hover:bg-muted/50"
                         aria-label={
-                            form.avatar ? "Replace persona avatar" : "Upload persona avatar"
+                            form.avatar ? "Replace Persona Avatar" : "Upload Persona Avatar"
                         }
                     >
                         <PersonaAvatar
@@ -798,10 +798,10 @@ function PersonaEditorForm({
                         )}
                     </button>
                     {form.avatar && (
-                        <EditorTooltip label="Remove avatar" side="right">
+                        <EditorTooltip label="Remove Avatar" side="right">
                             <button
                                 type="button"
-                                aria-label="Remove persona avatar"
+                                aria-label="Remove Persona Avatar"
                                 onClick={() => {
                                     // A draft edit, so an undo beats a confirmation.
                                     setRemovedAvatar(form.avatar)
@@ -814,10 +814,10 @@ function PersonaEditorForm({
                         </EditorTooltip>
                     )}
                     {canRestoreAvatar && (
-                        <EditorTooltip label="Undo remove" side="right">
+                        <EditorTooltip label="Undo Remove" side="right">
                             <button
                                 type="button"
-                                aria-label="Restore removed avatar"
+                                aria-label="Restore Removed Avatar"
                                 onClick={() => {
                                     setForm((current) => ({
                                         ...current,
@@ -948,9 +948,9 @@ function PersonaEditorForm({
                     minSlots={1}
                     max={MAX_PERSONA_OPENINGS}
                     maxLength={MAX_PERSONA_OPENING_LENGTH}
-                    itemLabel="Persona opening"
+                    itemLabel="Persona Opening"
                     placeholder="Have the persona speak first. New chats pick one at random."
-                    addLabel="Add a persona opening"
+                    addLabel="Add a Persona Opening"
                 />
             </div>
 
@@ -964,9 +964,9 @@ function PersonaEditorForm({
                     minSlots={MIN_PERSONA_STARTERS}
                     max={MAX_PERSONA_STARTERS}
                     maxLength={160}
-                    itemLabel="Conversation starter"
+                    itemLabel="Conversation Starter"
                     placeholder="Kick off the conversation with a suggested prompt."
-                    addLabel="Add a conversation starter"
+                    addLabel="Add a Conversation Starter"
                 />
             </div>
 
@@ -1162,15 +1162,15 @@ function PersonaEditor({
         <AlertDialog open={confirmingDiscard} onOpenChange={setConfirmingDiscard}>
             <AlertDialogContent>
                 <AlertDialogHeader>
-                    <AlertDialogTitle>Discard changes?</AlertDialogTitle>
+                    <AlertDialogTitle>Discard Changes?</AlertDialogTitle>
                     <AlertDialogDescription>
                         Your persona changes will be lost if you close now.
                     </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>
-                    <AlertDialogCancel>Keep editing</AlertDialogCancel>
+                    <AlertDialogCancel>Keep Editing</AlertDialogCancel>
                     <AlertDialogAction onClick={() => onOpenChange(false)} variant="destructive">
-                        Discard changes
+                        Discard Changes
                     </AlertDialogAction>
                 </AlertDialogFooter>
             </AlertDialogContent>
@@ -1821,7 +1821,7 @@ function PersonasSettings() {
 
                 <div className="space-y-4">
                     <div>
-                        <h3 className="font-semibold text-foreground">Built-in Personas</h3>
+                        <h3 className="font-semibold text-foreground">Built-In Personas</h3>
                         <p className="mt-1 text-muted-foreground text-sm">
                             Ready-to-use personas available in the chat persona selector.
                         </p>

@@ -731,7 +731,7 @@ export const ImagePromptEditor = forwardRef<ImagePromptEditorHandle, ImagePrompt
             }
         }, [])
 
-        // Sync controlled external prompt updates (e.g. "Reuse prompt" from image details).
+        // Sync controlled external prompt updates (e.g. "Reuse Prompt" from image details).
         useEffect(() => {
             const view = viewRef.current
             if (!view) return

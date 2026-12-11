@@ -15,6 +15,8 @@
 
 - Follow [COMMIT_CONVENTIONS.md](./docs/COMMIT_CONVENTIONS.md) when writing any commit message. No type prefixes (`feat:`, `fix:`).
 
+- Follow [UI_COPY.md](./docs/UI_COPY.md) when writing or changing any user-facing text. Labels and titles are Title Case; sentences, statuses, and descriptions are sentence case.
+
 - Follow [SURFACES.md](./docs/SURFACES.md) when building or restyling any surface. It routes generated content to Spotlight and floating UI to Glass.
 
 - Follow [ARTWORK.md](./docs/ARTWORK.md) when adding a full-page state or a roomy empty state. It says where the panda mascot belongs and has the prompts. You can't draw him, so remind the user to generate the image and give them the filled-in prompt.

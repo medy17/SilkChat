@@ -290,7 +290,7 @@ export function ModerationActionForm({
                 </div>
                 {action === "strike" && (
                     <div className="space-y-2">
-                        <Label htmlFor="moderation-strike-expiry">Strike expires after</Label>
+                        <Label htmlFor="moderation-strike-expiry">Strike Expires After</Label>
                         <Select value={strikeExpiry} onValueChange={setStrikeExpiry}>
                             <SelectTrigger id="moderation-strike-expiry" className="w-full">
                                 <SelectValue />
@@ -307,7 +307,7 @@ export function ModerationActionForm({
                 )}
                 {action === "suspension" && (
                     <div className="space-y-2">
-                        <Label htmlFor="moderation-suspension">Suspend for</Label>
+                        <Label htmlFor="moderation-suspension">Suspend For</Label>
                         <Select value={suspensionDays} onValueChange={setSuspensionDays}>
                             <SelectTrigger id="moderation-suspension" className="w-full">
                                 <SelectValue />
@@ -367,7 +367,7 @@ export function ModerationActionForm({
                     ) : (
                         <Mail className="size-4" />
                     )}
-                    Preview email
+                    Preview Email
                 </Button>
             </div>
 
@@ -382,7 +382,7 @@ export function ModerationActionForm({
                     </DialogHeader>
                     {preview && (
                         <iframe
-                            title="Email preview"
+                            title="Email Preview"
                             srcDoc={preview.html}
                             sandbox=""
                             className="h-[28rem] w-full rounded-[var(--radius-lg)] border bg-white"

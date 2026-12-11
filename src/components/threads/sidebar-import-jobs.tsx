@@ -11,13 +11,14 @@ import { cn } from "@/lib/utils"
 import type { useQuery } from "convex/react"
 import { CheckCheck, CircleAlert, Clock3, Loader2 } from "lucide-react"
 
-type ImportJobListItem = ReturnType<typeof useQuery<typeof api.import_jobs.listImportJobs>> extends
-    | infer TResult
-    | undefined
-    ? TResult extends Array<infer Item>
-        ? Item
+type ImportJobListItem =
+    ReturnType<typeof useQuery<typeof api.import_jobs.listImportJobs>> extends
+        | infer TResult
+        | undefined
+        ? TResult extends Array<infer Item>
+            ? Item
+            : never
         : never
-    : never
 
 const importJobSidebarLabel: Record<
     ImportJobListItem["status"],
@@ -34,11 +35,11 @@ const importJobSidebarLabel: Record<
 const attachmentModeLabel = (mode: "mirror" | "external" | "skip") => {
     switch (mode) {
         case "mirror":
-            return "Mirror attachments"
+            return "Mirror Attachments"
         case "external":
-            return "Keep external links"
+            return "Keep External Links"
         case "skip":
-            return "Skip attachments"
+            return "Skip Attachments"
     }
 }
 

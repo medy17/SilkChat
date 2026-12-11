@@ -68,7 +68,7 @@ export function UsageResetNoticeDialog({
                                     onClick={onDismiss}
                                     className="h-8 gap-2 px-3 text-xs sm:h-10 sm:px-4 sm:text-sm"
                                 >
-                                    Got it
+                                    Got It
                                 </Button>
                             </CardFooter>
                         </Card>

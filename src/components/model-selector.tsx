@@ -169,7 +169,7 @@ export const getActiveRuntimeProvider = (
     }
 
     if (isOpenRouterOnlySharedModel(sharedModel) && hasBuiltInOpenRouterProvider(sharedModel)) {
-        return { isByok: false, label: "Built-in" }
+        return { isByok: false, label: "Built-In" }
     }
 
     if (isOpenRouterOnlySharedModel(sharedModel) && currentProviders.core.openrouter?.enabled) {
@@ -182,7 +182,7 @@ export const getActiveRuntimeProvider = (
     for (const adapter of sharedModel.adapters) {
         const providerId = adapter.split(":")[0]
         if (providerId.startsWith("i3-")) {
-            return { isByok: false, label: "Built-in" }
+            return { isByok: false, label: "Built-In" }
         }
     }
 
@@ -378,7 +378,7 @@ const getModelDetails = ({
                   {
                       key: "cutoff",
                       icon: History,
-                      title: "Knowledge cutoff",
+                      title: "Knowledge Cutoff",
                       prefix: "Cutoff",
                       value: cutoff
                   }
@@ -874,7 +874,7 @@ const FavoriteToggle = ({
                     ? "Click again to confirm"
                     : isFavorite
                       ? "Tap to Remove"
-                      : "Add to favorites"}
+                      : "Add to Favorites"}
             </TooltipContent>
         </Tooltip>
     )
@@ -1581,7 +1581,7 @@ export function ModelSelector({
                         }
                     >
                         <Archive className="size-4" />
-                        Show legacy models
+                        Show Legacy Models
                     </Button>
                 )}
             </div>
@@ -1730,7 +1730,7 @@ export function ModelSelector({
             size="icon"
             tabIndex={showReorderFavoritesLink ? 0 : -1}
             aria-hidden={!showReorderFavoritesLink}
-            aria-label="Reorder favorites"
+            aria-label="Reorder Favorites"
             onClick={handleOpenReorderFavorites}
             className={cn(
                 "absolute top-1/2 right-1.5 size-7 -translate-y-1/2 rounded-[var(--radius-md)] text-muted-foreground transition-opacity duration-150 hover:bg-background/60 hover:text-foreground",
@@ -1746,7 +1746,7 @@ export function ModelSelector({
             {creditPlan === "free" && (
                 <div className="flex shrink-0 items-center justify-between gap-4 border-primary/15 border-b bg-primary/10 px-4 py-3">
                     <div className="min-w-0">
-                        <p className="truncate font-semibold text-sm">Unlock all models</p>
+                        <p className="truncate font-semibold text-sm">Unlock All Models</p>
                         <p className="font-medium text-primary text-xs">$8.99/month</p>
                     </div>
                     <Button asChild size="sm" className="shrink-0 rounded-[var(--radius-md)]">
@@ -1787,7 +1787,7 @@ export function ModelSelector({
                         />
                         <Tooltip delayDuration={DETAIL_TOOLTIP_DELAY_MS}>
                             <TooltipTrigger asChild>{reorderFavoritesButton}</TooltipTrigger>
-                            <TooltipContent side="top">Reorder favorites</TooltipContent>
+                            <TooltipContent side="top">Reorder Favorites</TooltipContent>
                         </Tooltip>
                     </div>
                 </div>

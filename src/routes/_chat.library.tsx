@@ -232,8 +232,8 @@ const areLibraryFiltersEqual = (left: LibraryFiltersState, right: LibraryFilters
     areStringArraysEqual(left.orientations, right.orientations)
 
 const getSortLabel = (sortBy: ImageSortOption) => {
-    if (sortBy === "relevance") return "Best match"
-    return sortBy === "newest" ? "Newest first" : "Oldest first"
+    if (sortBy === "relevance") return "Best Match"
+    return sortBy === "newest" ? "Newest First" : "Oldest First"
 }
 
 const getLibraryViewLabel = (view: LibraryViewMode) => (view === "archived" ? "Archive" : "Library")
@@ -242,10 +242,10 @@ const getSortOptions = (
     includeRelevance: boolean
 ): Array<{ value: ImageSortOption; label: string }> =>
     includeRelevance
-        ? [{ value: "relevance", label: "Best match" }]
+        ? [{ value: "relevance", label: "Best Match" }]
         : [
-              { value: "newest", label: "Newest first" },
-              { value: "oldest", label: "Oldest first" }
+              { value: "newest", label: "Newest First" },
+              { value: "oldest", label: "Oldest First" }
           ]
 
 const LIBRARY_SEARCH_DEBOUNCE_MS = 400
@@ -420,7 +420,7 @@ const DesktopModelFilter = ({
     )
     const summary =
         selectedLabels.length === 0
-            ? "Any model"
+            ? "Any Model"
             : selectedLabels.length === 1
               ? selectedLabels[0]
               : `${selectedLabels[0]} +${selectedLabels.length - 1}`
@@ -450,14 +450,14 @@ const DesktopModelFilter = ({
                         <CommandList className="max-h-64">
                             <CommandEmpty>No models found</CommandEmpty>
                             <CommandGroup>
-                                <CommandItem value="Any model" onSelect={onClear}>
+                                <CommandItem value="Any Model" onSelect={onClear}>
                                     <Check
                                         className={cn(
                                             "h-4 w-4",
                                             selectedValues.length > 0 && "opacity-0"
                                         )}
                                     />
-                                    Any model
+                                    Any Model
                                 </CommandItem>
                                 {options.map((option) => (
                                     <CommandItem
@@ -909,7 +909,7 @@ const GeneratedImageItem = memo(
                             onClick={handleClick}
                         >
                             <span className="sr-only">
-                                {isSelectionMode ? "Select image" : "Open image details"}
+                                {isSelectionMode ? "Select Image" : "Open Image Details"}
                             </span>
                         </button>
                         {loadState !== "ready" && (
@@ -1027,7 +1027,7 @@ const GeneratedImageItem = memo(
                                 onClick={handleToggleImageHidden}
                             >
                                 <span className="sr-only">
-                                    {isImageHidden ? "Unhide image" : "Hide image"}
+                                    {isImageHidden ? "Unhide Image" : "Hide Image"}
                                 </span>
                                 {isImageHidden ? (
                                     <Eye className="h-4 w-4" />
@@ -2098,7 +2098,7 @@ export function LibraryView({
                         </SelectContent>
                     </Select>
                 </DesktopFilterField>
-                <DesktopFilterField label="Per page">
+                <DesktopFilterField label="Per Page">
                     <Select
                         value={String(draftPageSize)}
                         onValueChange={(value) =>
@@ -2106,7 +2106,7 @@ export function LibraryView({
                         }
                     >
                         <SelectTrigger
-                            aria-label="Per page"
+                            aria-label="Per Page"
                             className="h-8 w-full rounded-[var(--radius-md)]"
                         >
                             <SelectValue />
@@ -2144,7 +2144,7 @@ export function LibraryView({
                 onToggleValue={(value) => handleDraftFilterChange("orientations", value)}
             />
             <DesktopFilterSegments
-                label="Aspect ratio"
+                label="Aspect Ratio"
                 selectedValues={draftFilters.aspectRatios}
                 options={aspectRatioFilterOptions}
                 onToggleValue={(value) => handleDraftFilterChange("aspectRatios", value)}
@@ -2177,14 +2177,14 @@ export function LibraryView({
                               onChange={(event) => setDraftQuery(event.target.value)}
                               placeholder="Search images"
                               className="h-8 rounded-[var(--radius-md)] border-0 bg-glass-control pr-8 pl-8 shadow-none placeholder:text-muted-foreground md:text-sm dark:bg-glass-control"
-                              aria-label="Search library"
+                              aria-label="Search Library"
                           />
                           {draftQuery.length > 0 && (
                               <Button
                                   type="button"
                                   variant="ghost"
                                   size="icon"
-                                  aria-label="Clear search"
+                                  aria-label="Clear Search"
                                   className="absolute top-1/2 right-1 h-6 w-6 -translate-y-1/2 text-muted-foreground hover:bg-transparent"
                                   onClick={() => setDraftQuery("")}
                               >
@@ -2226,7 +2226,7 @@ export function LibraryView({
                                   maxHeight:
                                       "min(36rem, var(--radix-popover-content-available-height))"
                               }}
-                              aria-label="Library filters"
+                              aria-label="Library Filters"
                           >
                               <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4">
                                   {desktopFilterControls}
@@ -2239,7 +2239,7 @@ export function LibraryView({
                                       className="text-muted-foreground"
                                       onClick={handleResetFilters}
                                   >
-                                      Reset all
+                                      Reset All
                                   </Button>
                                   <Button type="button" size="sm" onClick={handleApplyFilters}>
                                       Apply
@@ -2416,14 +2416,14 @@ export function LibraryView({
                                     onChange={(event) => setDraftQuery(event.target.value)}
                                     placeholder="Search images"
                                     className="h-10 rounded-[var(--radius-lg)] border-border/60 bg-muted/35 pr-10 pl-9 shadow-none transition-colors placeholder:text-muted-foreground focus-visible:bg-background"
-                                    aria-label="Search library"
+                                    aria-label="Search Library"
                                 />
                                 {draftQuery.length > 0 && (
                                     <Button
                                         type="button"
                                         variant="ghost"
                                         size="icon"
-                                        aria-label="Clear search"
+                                        aria-label="Clear Search"
                                         className="absolute top-1/2 right-1 h-7 w-7 -translate-y-1/2 text-muted-foreground hover:bg-transparent"
                                         onClick={() => setDraftQuery("")}
                                     >
@@ -2512,7 +2512,7 @@ export function LibraryView({
                                         className="px-0"
                                         onClick={handleResetFilters}
                                     >
-                                        Reset all
+                                        Reset All
                                     </Button>
                                     <span className="text-muted-foreground text-sm">
                                         {draftActiveFilterCount > 0
@@ -2716,7 +2716,7 @@ export function LibraryView({
                             {(canGoPrevious || canGoNext) && (
                                 <nav
                                     id="library-pagination"
-                                    aria-label="Image library pagination"
+                                    aria-label="Image Library Pagination"
                                     className="mt-6 flex items-center justify-center gap-3 border-border/60 border-t pt-4 pb-2"
                                 >
                                     <Button
@@ -2733,7 +2733,7 @@ export function LibraryView({
                                         type="text"
                                         value={pageNumber}
                                         readOnly
-                                        aria-label="Current page"
+                                        aria-label="Current Page"
                                         aria-current="page"
                                         className="h-10 w-14 rounded-[var(--radius-md)] border-border/60 bg-transparent px-1 text-center font-medium text-foreground tabular-nums shadow-none"
                                     />
@@ -2742,7 +2742,7 @@ export function LibraryView({
                                         variant="ghost"
                                         disabled={!canGoNext || isNextPagePending}
                                         aria-label={
-                                            isNextPagePending ? "Loading next page" : "Next page"
+                                            isNextPagePending ? "Loading next page" : "Next Page"
                                         }
                                         aria-busy={isNextPagePending}
                                         onClick={handleNextPage}
@@ -2765,7 +2765,7 @@ export function LibraryView({
                     {isSelectionMode && selectedImageIds.size > 0 && (
                         <motion.div
                             role="toolbar"
-                            aria-label="Selected image actions"
+                            aria-label="Selected Image Actions"
                             initial={{ opacity: 0, y: 24, scale: 0.97 }}
                             animate={{ opacity: 1, y: 0, scale: 1 }}
                             exit={{ opacity: 0, y: 16, scale: 0.97 }}
@@ -2792,8 +2792,8 @@ export function LibraryView({
                                 size="sm"
                                 aria-label={
                                     allVisibleImagesSelected
-                                        ? "Clear page selection"
-                                        : "Select current page"
+                                        ? "Clear Page Selection"
+                                        : "Select Current Page"
                                 }
                                 aria-pressed={allVisibleImagesSelected}
                                 className="rounded-[var(--radius-md)] px-2.5 font-semibold sm:px-3"
@@ -2813,8 +2813,8 @@ export function LibraryView({
                                 size="sm"
                                 aria-label={
                                     isArchivedView
-                                        ? "Restore selected images"
-                                        : "Archive selected images"
+                                        ? "Restore Selected Images"
+                                        : "Archive Selected Images"
                                 }
                                 className="rounded-[var(--radius-md)] px-2 sm:px-3"
                                 onClick={isArchivedView ? handleBulkRestore : handleBulkArchive}
@@ -2833,7 +2833,7 @@ export function LibraryView({
                                 type="button"
                                 variant="ghost"
                                 size="sm"
-                                aria-label="Delete selected images"
+                                aria-label="Delete Selected Images"
                                 className="rounded-[var(--radius-md)] px-2 text-destructive hover:bg-destructive/10 hover:text-destructive sm:px-3"
                                 onClick={handleRequestBulkDelete}
                             >
@@ -2845,7 +2845,7 @@ export function LibraryView({
                                 type="button"
                                 variant="ghost"
                                 size="sm"
-                                aria-label="Cancel image selection"
+                                aria-label="Cancel Image Selection"
                                 className="rounded-[var(--radius-md)] px-2 text-muted-foreground sm:px-3"
                                 onClick={handleClearSelection}
                             >
@@ -2865,8 +2865,8 @@ export function LibraryView({
                         <AlertDialogHeader>
                             <AlertDialogTitle>
                                 {pendingDeleteImageIds.length === 1
-                                    ? "Delete this image?"
-                                    : `Delete ${pendingDeleteImageIds.length} images?`}
+                                    ? "Delete This Image?"
+                                    : `Delete ${pendingDeleteImageIds.length} Images?`}
                             </AlertDialogTitle>
                             <AlertDialogDescription>
                                 {pendingDeleteImageIds.length === 1
@@ -2883,7 +2883,7 @@ export function LibraryView({
                                 Cancel
                             </AlertDialogCancel>
                             <AlertDialogAction variant="destructive" onClick={handleConfirmDelete}>
-                                Delete permanently
+                                Delete Permanently
                             </AlertDialogAction>
                         </AlertDialogFooter>
                     </AlertDialogContent>

@@ -210,35 +210,35 @@ export const providers: Provider[] = [
 
 export const features: Feature[] = [
     {
-        title: "Multi-model mastery",
+        title: "Multi-Model Mastery",
         description:
             "Switch between GPT 6 Astra, Claude Fable 5.1, Gemini 3.8 Flash, and dozens more instantly.",
         Icon: BrainCircuit
     },
     {
-        title: "Real-time web search",
+        title: "Real-Time Web Search",
         description: "Ground chats with current web results for accurate, up-to-date answers.",
         Icon: Globe
     },
     {
-        title: "Stunning image generation",
+        title: "Stunning Image Generation",
         description:
             "Create and manage images in Library View using Nano Banana, Seedream, FLUX, and more.",
         Icon: ImageIcon
     },
     {
-        title: "Smart artifacts",
+        title: "Smart Artifacts",
         description: "Preview code and documents on the fly without switching tabs.",
         Icon: FileText
     },
     {
-        title: "Universal import",
+        title: "Universal Import",
         description:
             "Bring existing conversations from ChatGPT, Claude, T3, and other platforms into SilkChat.",
         Icon: FileUp
     },
     {
-        title: "Custom personas",
+        title: "Custom Personas",
         description:
             "Craft tailored AI personalities with unique prompts and context for specific workflows.",
         Icon: Users
@@ -252,9 +252,9 @@ export const useCases: UseCase[] = [
             "Compare answers across models and preview UI components directly in the chat.",
         Icon: Code,
         items: [
-            { label: "Code refactoring", Icon: Code },
-            { label: "Live UI previews", Icon: LayoutTemplate },
-            { label: "Complex debugging", Icon: Bug }
+            { label: "Code Refactoring", Icon: Code },
+            { label: "Live UI Previews", Icon: LayoutTemplate },
+            { label: "Complex Debugging", Icon: Bug }
         ]
     },
     {
@@ -263,9 +263,9 @@ export const useCases: UseCase[] = [
             "Brainstorm with sharp models and generate high-quality images from the same workspace.",
         Icon: Sparkles,
         items: [
-            { label: "4K image generation", Icon: ImageIcon },
-            { label: "Ideation and outlining", Icon: ListTree },
-            { label: "Creative feedback", Icon: MessageSquare }
+            { label: "4K Image Generation", Icon: ImageIcon },
+            { label: "Ideation and Outlining", Icon: ListTree },
+            { label: "Creative Feedback", Icon: MessageSquare }
         ]
     },
     {
@@ -274,9 +274,9 @@ export const useCases: UseCase[] = [
             "Use web search and file uploads to ground questions in sources and dense documents.",
         Icon: FileText,
         items: [
-            { label: "Live web grounding", Icon: Globe },
-            { label: "Document analysis", Icon: FileText },
-            { label: "Source summarization", Icon: Scroll }
+            { label: "Live Web Grounding", Icon: Globe },
+            { label: "Document Analysis", Icon: FileText },
+            { label: "Source Summarization", Icon: Scroll }
         ]
     },
     {
@@ -285,9 +285,9 @@ export const useCases: UseCase[] = [
             "Build custom personas with deep backstories, consistent voices, and flexible model choices.",
         Icon: VenetianMask,
         items: [
-            { label: "Deep character prompts", Icon: VenetianMask },
-            { label: "Consistent persona voice", Icon: MessageSquare },
-            { label: "Unfiltered model choices", Icon: ArrowLeftRight }
+            { label: "Deep Character Prompts", Icon: VenetianMask },
+            { label: "Consistent Persona Voice", Icon: MessageSquare },
+            { label: "Unfiltered Model Choices", Icon: ArrowLeftRight }
         ]
     }
 ]
@@ -297,14 +297,14 @@ export const pricingOptions: PricingOption[] = [
         title: "Free",
         price: "$0",
         cadence: "forever",
-        cta: "Start free",
+        cta: "Start Free",
         featured: false,
         description: "Try the app with zero commitment.",
         items: [
-            { label: "Small limits for basic usage ", Icon: Bot },
+            { label: "Small limits for basic usage", Icon: Bot },
             { label: "Chat, file uploads, and light reasoning", Icon: MessageSquare },
             { label: "Personas", Icon: VenetianMask },
-            { label: "Upgrade for more Intelligent models", Icon: Crown }
+            { label: "Upgrade for more intelligent models", Icon: Crown }
         ]
     },
     {

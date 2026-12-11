@@ -234,10 +234,10 @@ function PromptText({
                     className="inline-flex items-center gap-0.5 font-medium text-primary text-xs transition-colors hover:text-primary/80"
                     aria-expanded={expanded}
                     aria-controls={id}
-                    aria-label={expanded ? "Collapse image prompt" : "Expand image prompt"}
+                    aria-label={expanded ? "Collapse Image Prompt" : "Expand Image Prompt"}
                     onClick={() => setExpanded((value) => !value)}
                 >
-                    {expanded ? "Show less" : "Show more"}
+                    {expanded ? "Show Less" : "Show More"}
                     <ChevronDown
                         className={cn("size-3 transition-transform", expanded && "rotate-180")}
                     />
@@ -831,7 +831,7 @@ export const ImageGenerationToolRenderer = memo(
                                                 </span>
                                             </button>
                                         </TooltipTrigger>
-                                        <TooltipContent>Previous variant</TooltipContent>
+                                        <TooltipContent>Previous Variant</TooltipContent>
                                     </Tooltip>
                                     <Tooltip>
                                         <TooltipTrigger asChild>
@@ -866,7 +866,7 @@ export const ImageGenerationToolRenderer = memo(
                                                 </span>
                                             </button>
                                         </TooltipTrigger>
-                                        <TooltipContent>Next variant</TooltipContent>
+                                        <TooltipContent>Next Variant</TooltipContent>
                                     </Tooltip>
                                     <Tooltip>
                                         <TooltipTrigger asChild>
@@ -903,7 +903,7 @@ export const ImageGenerationToolRenderer = memo(
                                 icon={<SidebarAspectRatioIcon className="size-3" />}
                                 label={displayAspectRatio}
                                 ariaLabel={`Aspect ratio: ${displayAspectRatio}`}
-                                tooltip="Aspect ratio"
+                                tooltip="Aspect Ratio"
                                 tooltipSide="bottom"
                             />
                             <FrostedChip
@@ -919,7 +919,7 @@ export const ImageGenerationToolRenderer = memo(
                                 ariaLabel={`${variantCount} ${
                                     variantCount === 1 ? "variant" : "variants"
                                 }`}
-                                tooltip="Variant count"
+                                tooltip="Variant Count"
                                 tooltipSide="bottom"
                             />
                             <FrostedChip
@@ -933,7 +933,7 @@ export const ImageGenerationToolRenderer = memo(
                                 <FrostedChip
                                     icon={<SquareDashed className="size-3" />}
                                     label="Transparent"
-                                    ariaLabel="Transparent background"
+                                    ariaLabel="Transparent Background"
                                     tooltip="Background"
                                     tooltipSide="bottom"
                                 />
@@ -1188,7 +1188,7 @@ const ImageWithErrorHandler = memo(
                         className
                     )}
                     style={{ aspectRatio: cssAspectRatio }}
-                    aria-label={ariaLabel ?? "Open generated image details"}
+                    aria-label={ariaLabel ?? "Open Generated Image Details"}
                     onClick={() => {
                         if (image) setIsDetailsOpen(true)
                     }}

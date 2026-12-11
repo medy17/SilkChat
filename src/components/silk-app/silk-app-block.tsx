@@ -142,7 +142,7 @@ export const SilkAppBlock = memo(function SilkAppBlock({
                         key={runId}
                         code={code}
                         mode="inline"
-                        title="Interactive app"
+                        title="Interactive App"
                         onStatusChange={setStatus}
                         // The frame pads its body by 0.25rem so focus rings and shadows
                         // aren't clipped; this pulls the content back into line.
@@ -154,7 +154,7 @@ export const SilkAppBlock = memo(function SilkAppBlock({
             <div className="mt-1 flex h-8 items-center justify-end gap-0.5 opacity-0 transition-opacity focus-within:opacity-100 group-hover/app:opacity-100 [@media(hover:none)]:opacity-100">
                 <button
                     type="button"
-                    aria-label={showCode ? "Show app" : "Show code"}
+                    aria-label={showCode ? "Show App" : "Show Code"}
                     aria-pressed={showCode}
                     className={iconButtonClass}
                     onClick={() => setShowCode((current) => !current)}
@@ -165,7 +165,7 @@ export const SilkAppBlock = memo(function SilkAppBlock({
                     <>
                         <button
                             type="button"
-                            aria-label="Restart app"
+                            aria-label="Restart App"
                             className={iconButtonClass}
                             onClick={() => {
                                 setStatus({ status: "loading" })
@@ -177,7 +177,7 @@ export const SilkAppBlock = memo(function SilkAppBlock({
                         </button>
                         <button
                             type="button"
-                            aria-label="Expand app"
+                            aria-label="Expand App"
                             disabled={!rendered}
                             className={cn(
                                 iconButtonClass,
@@ -205,7 +205,7 @@ export const SilkAppBlock = memo(function SilkAppBlock({
                         maxHeight: "60rem"
                     }}
                 >
-                    <DialogTitle className="sr-only">Interactive app</DialogTitle>
+                    <DialogTitle className="sr-only">Interactive App</DialogTitle>
                     <DialogDescription className="sr-only">
                         The app from this message, expanded.
                     </DialogDescription>
@@ -215,7 +215,7 @@ export const SilkAppBlock = memo(function SilkAppBlock({
                         <DialogClose asChild>
                             <button
                                 type="button"
-                                aria-label="Close expanded app"
+                                aria-label="Close Expanded App"
                                 className={iconButtonClass}
                             >
                                 <X className="size-4" />
@@ -236,7 +236,7 @@ export const SilkAppBlock = memo(function SilkAppBlock({
                             <SilkAppFrame
                                 code={code}
                                 mode="expanded"
-                                title="Interactive app, expanded"
+                                title="Interactive App, Expanded"
                                 onStatusChange={setExpandedStatus}
                                 className={cn(
                                     "min-h-0 w-full flex-1",

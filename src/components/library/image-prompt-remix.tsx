@@ -445,7 +445,7 @@ export function ImagePromptSelectionToolbar({
             <div
                 ref={rowRef}
                 role="toolbar"
-                aria-label="Rewrite the selection"
+                aria-label="Rewrite the Selection"
                 className={cn(
                     "flex shrink-0 items-center gap-0.5 whitespace-nowrap",
                     docked ? "min-w-0 overflow-hidden" : "h-7"
@@ -463,7 +463,7 @@ export function ImagePromptSelectionToolbar({
                         <X />
                     </Button>
                 )}
-                {issue && actionButton("keep", "Keep this", <Check />, () => void handleKeep())}
+                {issue && actionButton("keep", "Keep This", <Check />, () => void handleKeep())}
                 {span &&
                     actionButton("riff", "Riff", <Shuffle />, toggleRiff, {
                         "aria-expanded": showRiffs
@@ -507,7 +507,7 @@ export function ImagePromptSelectionToolbar({
                         ) : (
                             <RefreshCw />
                         )}
-                        New ideas
+                        New Ideas
                     </button>
                 </div>
             )}
@@ -599,7 +599,7 @@ export function ImagePromptRecomposeRow({
                     Selection
                     <button
                         type="button"
-                        aria-label="Change the whole prompt instead"
+                        aria-label="Change the Whole Prompt Instead"
                         disabled={pending}
                         onClick={() => {
                             setScoped(false)
@@ -616,7 +616,7 @@ export function ImagePromptRecomposeRow({
                 value={instruction}
                 readOnly={pending}
                 maxLength={IMAGE_PROMPT_TYPED_INSTRUCTION_MAX_CHARS}
-                aria-label="Describe a change"
+                aria-label="Describe a Change"
                 placeholder={scoped ? "Change the selection…" : "Describe a change…"}
                 onChange={(event) => setInstruction(event.target.value)}
                 onKeyDown={(event) => {
@@ -633,7 +633,7 @@ export function ImagePromptRecomposeRow({
             <Button
                 type="button"
                 size="icon"
-                aria-label="Apply change"
+                aria-label="Apply Change"
                 disabled={!instruction.trim() || busy}
                 onClick={() => void submit()}
                 className="size-8 shrink-0"
@@ -649,12 +649,12 @@ type PromptRemixOp = "shorten" | "lengthen" | "soften"
 const PROMPT_ACTIONS: { op: PromptRemixOp; label: string; icon: LucideIcon; done: string }[] = [
     { op: "shorten", label: "Shorten", icon: Shrink, done: "Prompt shortened" },
     { op: "lengthen", label: "Lengthen", icon: Expand, done: "Prompt lengthened" },
-    { op: "soften", label: "Soften flagged", icon: ShieldCheck, done: "Flagged phrases softened" }
+    { op: "soften", label: "Soften Flagged", icon: ShieldCheck, done: "Flagged phrases softened" }
 ]
 
 const MENU_OWNER = "menu"
 
-// Whole-prompt rewrites. "Soften flagged" rewrites only the flagged spans. Also holds the
+// Whole-prompt rewrites. "Soften Flagged" rewrites only the flagged spans. Also holds the
 // highlights switch.
 export function ImagePromptRemixMenu({
     editorRef,
@@ -798,7 +798,7 @@ export function ImagePromptRemixMenu({
                     type="button"
                     variant="ghost"
                     size="icon"
-                    aria-label="Remix prompt"
+                    aria-label="Remix Prompt"
                     disabled={disabled || busy}
                     className="size-8 shrink-0 text-muted-foreground hover:text-foreground"
                 >
@@ -822,13 +822,13 @@ export function ImagePromptRemixMenu({
                 {canCheck && (
                     <DropdownMenuItem disabled={!promptReady} onSelect={() => void handleCheck()}>
                         <Scale />
-                        Check for issues
+                        Check for Issues
                     </DropdownMenuItem>
                 )}
                 {hasIssues && (
                     <DropdownMenuItem disabled={!promptReady} onSelect={() => void handleResolve()}>
                         <ListChecks />
-                        Resolve issues
+                        Resolve Issues
                     </DropdownMenuItem>
                 )}
                 <DropdownMenuSeparator />

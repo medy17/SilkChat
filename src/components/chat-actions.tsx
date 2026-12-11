@@ -417,7 +417,7 @@ export const ChatActions = memo(
                                 variant="ghost"
                                 size="icon"
                                 className="glass-surface h-7 w-7 border text-foreground hover:bg-accent hover:text-primary"
-                                aria-label="Branch chat"
+                                aria-label="Branch Chat"
                                 onClick={() => onBranch(message)}
                             >
                                 <BranchIcon className="h-3.5 w-3.5" />
@@ -436,14 +436,14 @@ export const ChatActions = memo(
                                 variant="ghost"
                                 size="icon"
                                 className="glass-surface h-7 w-7 border text-foreground hover:bg-accent hover:text-destructive"
-                                aria-label="Cancel edit"
+                                aria-label="Cancel Edit"
                                 onClick={onCancelEdit}
                             >
                                 <PenOff className="h-3.5 w-3.5" />
                             </Button>
                         </TooltipTrigger>
                         <TooltipContent side="bottom">
-                            <p>Cancel edit</p>
+                            <p>Cancel Edit</p>
                         </TooltipContent>
                     </Tooltip>
                 ) : !copyOnly ? (
@@ -491,7 +491,7 @@ export const ChatActions = memo(
                                 variant="ghost"
                                 size="icon"
                                 disabled={editing}
-                                aria-label={copied ? "Copied" : "Copy message"}
+                                aria-label={copied ? "Copied" : "Copy Message"}
                                 className="glass-surface h-7 w-7 border text-foreground hover:bg-accent hover:text-primary"
                                 onClick={handleCopy}
                             >

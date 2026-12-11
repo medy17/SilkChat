@@ -59,7 +59,7 @@ export const MemoryRetrievalToolRenderer = memo(
             mode === "search"
                 ? [
                       {
-                          label: "Relevant memories",
+                          label: "Relevant Memories",
                           items:
                               (output as MemorySearchOutput | undefined)?.results
                                   ?.map((result) => result.content)
@@ -68,20 +68,20 @@ export const MemoryRetrievalToolRenderer = memo(
                   ]
                 : [
                       {
-                          label: "Stable facts",
+                          label: "Stable Facts",
                           items:
                               (output as MemoryProfileOutput | undefined)?.profile?.stableFacts ??
                               []
                       },
                       {
-                          label: "Recent context",
+                          label: "Recent Context",
                           items:
                               (output as MemoryProfileOutput | undefined)?.profile?.recentContext ??
                               []
                       }
                   ]
         const resultCount = sections.reduce((total, section) => total + section.items.length, 0)
-        const title = mode === "search" ? "Memory search" : "What I remember"
+        const title = mode === "search" ? "Memory Search" : "What I remember"
 
         useEffect(() => {
             if (!contentRef.current || !innerRef.current) return

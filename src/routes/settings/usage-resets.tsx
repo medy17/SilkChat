@@ -36,7 +36,7 @@ function UsageResetsSettingsRoute() {
                             id="usage-reset-history-heading"
                             className="font-semibold text-foreground"
                         >
-                            Reset history
+                            Reset History
                         </h3>
                         <GlobalUsageResetHistory />
                     </section>

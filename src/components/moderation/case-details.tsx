@@ -112,7 +112,7 @@ export function StrikeMeter({ active, limit }: { active: number; limit: number }
     return (
         <div
             role="meter"
-            aria-label="Active strikes"
+            aria-label="Active Strikes"
             aria-valuemin={0}
             aria-valuemax={limit}
             aria-valuenow={active}
@@ -198,7 +198,7 @@ export function CaseDetails<Update extends CaseUpdateData>({
     const until = closed ? null : (data.expiresAt ?? data.endsAt)
     return (
         <dl className="space-y-2">
-            <DetailRow label="What we found">{data.violation}</DetailRow>
+            <DetailRow label="What We Found">{data.violation}</DetailRow>
             {data.policyReference && (
                 <DetailRow label="Policy">
                     {data.policyAnchor ? (
@@ -215,7 +215,7 @@ export function CaseDetails<Update extends CaseUpdateData>({
                 </DetailRow>
             )}
             {data.contentAction && (
-                <DetailRow label="Action on content">{data.contentAction}</DetailRow>
+                <DetailRow label="Action on Content">{data.contentAction}</DetailRow>
             )}
             {until !== null && (
                 <DetailRow label={`${endVerb(data.action)} on`}>

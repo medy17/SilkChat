@@ -65,7 +65,7 @@ export function NotFoundPage() {
             description="The page you're looking for doesn't exist or has been moved."
         >
             <Button size="lg" asChild>
-                <a href="/">Go home</a>
+                <a href="/">Go Home</a>
             </Button>
         </StatusPage>
     )

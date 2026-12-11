@@ -88,7 +88,7 @@ const MermaidCanvas = ({
                                 size="icon"
                                 variant="ghost"
                                 className="size-8 rounded-none"
-                                aria-label="Zoom out Mermaid diagram"
+                                aria-label="Zoom Out Mermaid Diagram"
                                 onClick={() => zoomOut()}
                             >
                                 <Minus className="size-4" />
@@ -98,7 +98,7 @@ const MermaidCanvas = ({
                                 size="sm"
                                 variant="ghost"
                                 className="h-8 min-w-16 rounded-none border-border border-x px-2 font-mono text-xs tabular-nums"
-                                aria-label="Fit Mermaid diagram to view"
+                                aria-label="Fit Mermaid Diagram to View"
                                 onClick={() => resetTransform(200)}
                             >
                                 <ScanSearch className="size-3.5" />
@@ -109,7 +109,7 @@ const MermaidCanvas = ({
                                 size="icon"
                                 variant="ghost"
                                 className="size-8 rounded-none"
-                                aria-label="Zoom in Mermaid diagram"
+                                aria-label="Zoom In Mermaid Diagram"
                                 onClick={() => zoomIn()}
                             >
                                 <Plus className="size-4" />
@@ -120,7 +120,7 @@ const MermaidCanvas = ({
                                     size="icon"
                                     variant="ghost"
                                     className="size-8 rounded-none border-border border-l"
-                                    aria-label="Open Mermaid diagram in fullscreen"
+                                    aria-label="Open Mermaid Diagram in Fullscreen"
                                     onClick={onExpand}
                                 >
                                     <Maximize2 className="size-4" />
@@ -236,7 +236,7 @@ const MermaidRenderer = memo(
                 >
                     <SpotlightHeader
                         className="pb-4"
-                        title="Mermaid diagram"
+                        title="Mermaid Diagram"
                         description="Pan and zoom to explore"
                         action={
                             <DialogClose asChild>
@@ -245,14 +245,14 @@ const MermaidRenderer = memo(
                                     size="icon"
                                     variant="ghost"
                                     className="size-8 rounded-[var(--radius-sm)]"
-                                    aria-label="Close fullscreen Mermaid diagram"
+                                    aria-label="Close Fullscreen Mermaid Diagram"
                                 >
                                     <X className="size-4" />
                                 </Button>
                             </DialogClose>
                         }
                     />
-                    <DialogTitle className="sr-only">Mermaid diagram</DialogTitle>
+                    <DialogTitle className="sr-only">Mermaid Diagram</DialogTitle>
                     <DialogDescription className="sr-only">
                         Fullscreen interactive Mermaid diagram with pan and zoom controls.
                     </DialogDescription>

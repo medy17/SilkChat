@@ -42,7 +42,7 @@ export function UploadingAttachmentTile({
             />
             {onCancel && (
                 <AttachmentAction
-                    label={job.status === "error" ? "Remove failed upload" : "Cancel upload"}
+                    label={job.status === "error" ? "Remove Failed Upload" : "Cancel Upload"}
                     onClick={onCancel}
                     disabled={disabled}
                 />

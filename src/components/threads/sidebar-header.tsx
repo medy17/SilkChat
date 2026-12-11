@@ -136,7 +136,7 @@ export function ThreadsSidebarHeader({
                             tabIndex={isLibraryMode ? -1 : 0}
                         >
                             <Search className="size-4 shrink-0" />
-                            <span>Search chats</span>
+                            <span>Search Chats</span>
                         </Button>
                     </div>
                 </div>

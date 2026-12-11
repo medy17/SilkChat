@@ -262,8 +262,8 @@ export function UsageResetGrantForm({
         }
     }
 
-    const actionLabel = delivery === "instant" ? "Reset now" : "Grant Banked Reset"
-    const audienceTitle = plan === "all" ? "everyone" : plan === "free" ? "Free users" : "Pro users"
+    const actionLabel = delivery === "instant" ? "Reset Now" : "Grant Banked Reset"
+    const audienceTitle = plan === "all" ? "Everyone" : plan === "free" ? "Free Users" : "Pro Users"
     const audience = `${plan === "all" ? "All" : plan === "free" ? "Free" : "Pro"} users who signed up by ${
         signedUpBefore ? formatDate(endOfLocalDay(signedUpBefore)) : "today"
     }`
@@ -305,7 +305,7 @@ export function UsageResetGrantForm({
                 >
                     {delivery === "banked" && (
                         <div className="space-y-2">
-                            <Label htmlFor={`${idPrefix}-expiry`}>Expires after</Label>
+                            <Label htmlFor={`${idPrefix}-expiry`}>Expires After</Label>
                             <Select value={expiry} onValueChange={setExpiry}>
                                 <SelectTrigger id={`${idPrefix}-expiry`} className="w-full">
                                     <SelectValue />
@@ -344,7 +344,7 @@ export function UsageResetGrantForm({
                                 </Select>
                             </div>
                             <div className="space-y-2">
-                                <Label htmlFor={`${idPrefix}-signed-up`}>Signed up by</Label>
+                                <Label htmlFor={`${idPrefix}-signed-up`}>Signed Up By</Label>
                                 <DatePicker
                                     id={`${idPrefix}-signed-up`}
                                     value={signedUpBefore}
@@ -388,7 +388,7 @@ export function UsageResetGrantForm({
                         <AlertDialogHeader>
                             <AlertDialogTitle>
                                 {delivery === "instant"
-                                    ? `Reset usage for ${audienceTitle}?`
+                                    ? `Reset Usage for ${audienceTitle}?`
                                     : `Grant a Banked Reset to ${audienceTitle}?`}
                             </AlertDialogTitle>
                             <AlertDialogDescription>

@@ -194,7 +194,7 @@ export const MarkdownTable = ({
 
             <div className="flex h-9 shrink-0 items-center border-border border-t bg-secondary/50 px-2">
                 <TableAction
-                    label={expanded ? "Collapse all cells" : "Expand all cells"}
+                    label={expanded ? "Collapse All Cells" : "Expand All Cells"}
                     onClick={() => setExpanded((value) => !value)}
                 >
                     {expanded ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
@@ -207,7 +207,7 @@ export const MarkdownTable = ({
                         <TooltipTrigger asChild>
                             <DropdownMenuTrigger asChild>
                                 <Button
-                                    aria-label="Download table"
+                                    aria-label="Download Table"
                                     className="size-7 rounded-[var(--radius-md)] text-muted-foreground hover:text-foreground"
                                     size="icon"
                                     type="button"
@@ -217,7 +217,7 @@ export const MarkdownTable = ({
                                 </Button>
                             </DropdownMenuTrigger>
                         </TooltipTrigger>
-                        <TooltipContent>Download table</TooltipContent>
+                        <TooltipContent>Download Table</TooltipContent>
                     </Tooltip>
                     <DropdownMenuContent align="end">
                         <DropdownMenuItem onSelect={() => handleDownload("markdown")}>
@@ -239,7 +239,7 @@ export const MarkdownTable = ({
                         <ContextMenuTrigger asChild>
                             <TooltipTrigger asChild>
                                 <Button
-                                    aria-label="Copy table as Markdown"
+                                    aria-label="Copy Table as Markdown"
                                     className="size-7 rounded-[var(--radius-md)] text-muted-foreground hover:text-foreground"
                                     onClick={() => void handleCopy("markdown")}
                                     size="icon"
@@ -258,7 +258,7 @@ export const MarkdownTable = ({
                     <ContextMenuContent>
                         <ContextMenuItem onSelect={() => void handleCopy("plain")}>
                             <FileText className="size-4" />
-                            Plain text
+                            Plain Text
                         </ContextMenuItem>
                         <ContextMenuItem onSelect={() => void handleCopy("csv")}>
                             <Code className="size-4" />

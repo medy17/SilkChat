@@ -79,7 +79,7 @@ describe("embedded roleplay rendering", () => {
                     'Before the scene.\n<roleplay><character name="Adelle"><action>She walks.</action><dialogue>“Hello.”</dialogue></character></roleplay>\nAfter the scene.'
             })
         )
-        const scene = screen.getByRole("group", { name: "Roleplay scene" })
+        const scene = screen.getByRole("group", { name: "Roleplay Scene" })
         expect(scene.textContent).toContain("Adelle")
         expect(scene.textContent).not.toContain("Before the scene")
         expect(screen.getByText("Before the scene.")).toBeTruthy()

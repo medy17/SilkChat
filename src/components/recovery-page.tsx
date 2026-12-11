@@ -56,11 +56,11 @@ export function RecoveryPage({ error, reset }: ErrorComponentProps) {
                     description="This page ran into an unexpected error. Try again, or head back home."
                 >
                     <Button size="lg" onClick={handleRetry}>
-                        Try again
+                        Try Again
                     </Button>
                     {/* A full load, so nothing from the crash carries over. */}
                     <Button size="lg" variant="outline" asChild>
-                        <a href="/">Go home</a>
+                        <a href="/">Go Home</a>
                     </Button>
                 </StatusPage>
             )}

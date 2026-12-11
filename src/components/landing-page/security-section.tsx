@@ -109,7 +109,7 @@ export function SecuritySection({
                             className="h-11 rounded-[var(--radius-lg)] border bg-transparent [border-color:var(--landing-border)] [color:var(--landing-fg)] hover:[background:var(--landing-surface-strong)] hover:[color:var(--landing-fg)]"
                         >
                             <GithubIcon className="mr-2 size-4" />
-                            View source code
+                            View Source Code
                         </Button>
                     </a>
                 </div>

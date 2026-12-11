@@ -64,7 +64,7 @@ export function AppealDialog({
                     </DialogDescription>
                 </DialogHeader>
                 <div className="space-y-2">
-                    <Label htmlFor="appeal-message">Your appeal</Label>
+                    <Label htmlFor="appeal-message">Your Appeal</Label>
                     <Textarea
                         id="appeal-message"
                         value={message}
@@ -87,7 +87,7 @@ export function AppealDialog({
                     </Button>
                     <Button onClick={() => void submit()} disabled={!trimmed || submitting}>
                         {submitting && <Loader2 className="size-4 animate-spin" />}
-                        Send appeal
+                        Send Appeal
                     </Button>
                 </DialogFooter>
             </DialogContent>

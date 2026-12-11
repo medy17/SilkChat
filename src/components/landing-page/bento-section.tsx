@@ -25,7 +25,7 @@ const firstQuoteIndex = Math.max(
 )
 const modelSlots = [
     ...providers.map(({ name, command, Icon }) => ({ name, model: command, Icon })),
-    { name: "More", model: "Any OpenRouter model", Icon: Ellipsis }
+    { name: "More", model: "Any OpenRouter Model", Icon: Ellipsis }
 ]
 const libraryShots = galleryImages.slice(0, 4)
 const cloneCommand = "gh repo clone medy17/silkchat"
@@ -430,7 +430,7 @@ export function BentoSection({ containerRef }: { containerRef: RefObject<HTMLDiv
                                 <h2 className="mb-3 max-w-md text-balance font-medium text-3xl leading-[1.05] lg:text-5xl">
                                     One interface for every model you trust.
                                 </h2>
-                                <p className="font-medium text-lg">Get started free</p>
+                                <p className="font-medium text-lg">Get Started Free</p>
                             </div>
                         </Link>
                     </motion.li>

@@ -120,7 +120,7 @@ function UsageModeTiles({
 }) {
     return (
         <div className="space-y-2">
-            <Label id="byok-usage-label">Use my key</Label>
+            <Label id="byok-usage-label">Use My Key</Label>
             <div
                 role="radiogroup"
                 aria-labelledby="byok-usage-label"
@@ -350,7 +350,7 @@ const ProviderCard = memo(
                             <SettingsFormActions
                                 isSaving={pending === "key"}
                                 canSave={Boolean(newKey.trim())}
-                                saveLabel={isSettingUp ? "Turn on" : "Save key"}
+                                saveLabel={isSettingUp ? "Turn On" : "Save Key"}
                                 onSave={() => void handleSaveKey()}
                                 onCancel={closeKeyEditor}
                             />
@@ -590,7 +590,7 @@ const CustomProviderCard = memo(
                             apiMode
                         }}
                         hasExistingKey={hasExistingKey}
-                        saveLabel={editMode === "enable" ? "Turn on" : undefined}
+                        saveLabel={editMode === "enable" ? "Turn On" : undefined}
                         onSave={async (update) => {
                             await onSave(
                                 providerId,
@@ -770,7 +770,7 @@ function OllamaProviderCard({
                                     to="/settings/ollama-guide"
                                     className="underline underline-offset-4"
                                 >
-                                    Read the recommended setup guide
+                                    Read the Recommended Setup Guide
                                 </SettingsHopLink>
                             </span>
                         </p>
@@ -778,7 +778,7 @@ function OllamaProviderCard({
                     <SettingsFormActions
                         isSaving={pending}
                         canSave={Boolean(endpoint.trim()) || isClearing}
-                        saveLabel={editMode === "setup" ? "Turn on" : undefined}
+                        saveLabel={editMode === "setup" ? "Turn On" : undefined}
                         onSave={() => void handleSaveEditor()}
                         onCancel={closeEditor}
                     />
@@ -878,7 +878,7 @@ export function ProvidersSettingsContent() {
     return (
         <div className="space-y-8">
             <section className="space-y-3">
-                <SettingsSectionHeader title="Bring your own key" />
+                <SettingsSectionHeader title="Bring Your Own Key" />
                 {CORE_PROVIDERS.filter(shouldShowCoreInferenceProvider).map((provider) => (
                     <ProviderCard
                         key={provider.id}
@@ -890,7 +890,7 @@ export function ProvidersSettingsContent() {
             </section>
 
             <section className="space-y-3">
-                <SettingsSectionHeader title="Self-hosted" />
+                <SettingsSectionHeader title="Self-Hosted" />
                 <OllamaProviderCard
                     provider={currentProviders.custom[OLLAMA_PROVIDER_ID]}
                     onSave={(update, message) =>
@@ -901,7 +901,7 @@ export function ProvidersSettingsContent() {
 
             <section className="space-y-3">
                 <SettingsSectionHeader
-                    title="Custom providers"
+                    title="Custom Providers"
                     action={
                         isAddingCustomProvider ? null : (
                             <Button
@@ -910,7 +910,7 @@ export function ProvidersSettingsContent() {
                                 onClick={() => setIsAddingCustomProvider(true)}
                             >
                                 <Plus className="size-4" />
-                                Add provider
+                                Add Provider
                             </Button>
                         )
                     }
@@ -934,12 +934,12 @@ export function ProvidersSettingsContent() {
 
                 {isAddingCustomProvider && (
                     <Card className="gap-4 p-4 shadow-xs">
-                        <h4 className="font-semibold text-sm">New provider</h4>
+                        <h4 className="font-semibold text-sm">New Provider</h4>
                         <CustomProviderForm
                             idPrefix="new-custom-provider"
                             initial={{ name: "", enabled: true, endpoint: "", apiMode: "chat" }}
                             hasExistingKey={false}
-                            saveLabel="Add provider"
+                            saveLabel="Add Provider"
                             savingLabel="Adding..."
                             onSave={handleAddCustomProvider}
                             onCancel={() => setIsAddingCustomProvider(false)}

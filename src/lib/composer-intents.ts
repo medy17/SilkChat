@@ -11,19 +11,19 @@ export const COMPOSER_INTENT_PREFIXES: Record<ComposerIntentId, string> = {
 export const IMAGE_IDEA_RECIPES = [
     {
         id: "watercolor-story",
-        label: "Watercolor story",
+        label: "Watercolor Story",
         image: "/intent-guide/watercolor-fox.webp",
         prompt: "Create an image of a charming hand-painted storybook scene with expressive watercolor texture, tactile paper grain, and a warm, gentle mood."
     },
     {
         id: "anime-character",
-        label: "Anime character",
+        label: "Anime Character",
         image: "/intent-guide/anime-adventurer.webp",
         prompt: "Create an image of an expressive anime character portrait with dynamic framing, painterly light, crisp detail, and an optimistic adventurous mood."
     },
     {
         id: "interior-redesign",
-        label: "Interior redesign",
+        label: "Interior Redesign",
         image: "/intent-guide/interior-nook.webp",
         prompt: "Create an image of a serene modern interior with sculptural furniture, natural materials, warm editorial lighting, and refined lived-in detail."
     },

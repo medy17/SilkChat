@@ -225,7 +225,7 @@ export function RoleplayScene({ nodes, renderMarkdown, streaming = false, avatar
                         icon={travelIcons[travelMode(node.via) ?? "unknown"]}
                         label={
                             node.via === "foot"
-                                ? "On foot"
+                                ? "On Foot"
                                 : node.via
                                   ? node.via[0].toUpperCase() + node.via.slice(1)
                                   : "Travel"
@@ -247,7 +247,7 @@ export function RoleplayScene({ nodes, renderMarkdown, streaming = false, avatar
     return (
         <div
             role="group"
-            aria-label="Roleplay scene"
+            aria-label="Roleplay Scene"
             className="roleplay-scene not-prose"
             data-roleplay-scene
         >

@@ -263,7 +263,7 @@ describe("MemoizedMarkdown", () => {
             React.createElement(MemoizedMarkdown, { content: `\`\`\`silk-app\n${app}\n\`\`\`` })
         )
 
-        fireEvent.click(getByRole("button", { name: "Show code" }))
+        fireEvent.click(getByRole("button", { name: "Show Code" }))
 
         expect(getByText(/export default/)).toBeTruthy()
         expect(queryByRole("tab", { name: "Preview" })).toBeNull()
@@ -362,7 +362,7 @@ describe("MemoizedMarkdown", () => {
         expect(screen.getByRole("heading", { name: "Tomato Soup" })).toBeTruthy()
         expect(screen.getByText("A quick tomato soup.")).toBeTruthy()
         expect(screen.getByText("200 g")).toBeTruthy()
-        fireEvent.click(screen.getByRole("button", { name: "Increase servings" }))
+        fireEvent.click(screen.getByRole("button", { name: "Increase Servings" }))
         expect(screen.getByText("300 g")).toBeTruthy()
         fireEvent.click(screen.getByRole("button", { name: "Units: Original" }))
         fireEvent.click(screen.getByRole("radio", { name: /Imperial/ }))
@@ -427,7 +427,7 @@ describe("MemoizedMarkdown", () => {
         const ingredient = screen.getByRole("checkbox") as HTMLInputElement
         fireEvent.click(ingredient)
         fireEvent.click(screen.getByRole("button", { name: "Mark step 1 complete" }))
-        fireEvent.click(screen.getByRole("button", { name: "Reset recipe progress" }))
+        fireEvent.click(screen.getByRole("button", { name: "Reset Recipe Progress" }))
 
         expect(ingredient.checked).toBe(false)
         expect(
@@ -436,7 +436,7 @@ describe("MemoizedMarkdown", () => {
                 .getAttribute("aria-pressed")
         ).toBe("false")
         expect(
-            screen.getByRole("button", { name: "Reset recipe progress" }).hasAttribute("disabled")
+            screen.getByRole("button", { name: "Reset Recipe Progress" }).hasAttribute("disabled")
         ).toBe(true)
     })
 
@@ -456,7 +456,7 @@ describe("MemoizedMarkdown", () => {
             })
         )
 
-        fireEvent.click(screen.getByRole("button", { name: "Print recipe" }))
+        fireEvent.click(screen.getByRole("button", { name: "Print Recipe" }))
 
         const printRoot = document.querySelector("body > [data-recipe-print-root]")
         expect(print).toHaveBeenCalledOnce()
@@ -480,16 +480,16 @@ describe("MemoizedMarkdown", () => {
             })
         )
 
-        fireEvent.click(screen.getByRole("button", { name: "Expand all cells" }))
+        fireEvent.click(screen.getByRole("button", { name: "Expand All Cells" }))
 
         const tableFrame = container.querySelector("[data-markdown-table]")
         const scroller = container.querySelector("[data-markdown-table-scroll]")
 
         expect(tableFrame?.getAttribute("data-rows-expanded")).toBe("true")
         expect(scroller?.className).toContain("[&_td>span]:whitespace-normal")
-        expect(screen.getByRole("button", { name: "Collapse all cells" })).toBeTruthy()
+        expect(screen.getByRole("button", { name: "Collapse All Cells" })).toBeTruthy()
 
-        fireEvent.click(screen.getByRole("button", { name: "Collapse all cells" }))
+        fireEvent.click(screen.getByRole("button", { name: "Collapse All Cells" }))
 
         expect(tableFrame?.getAttribute("data-rows-expanded")).toBe("false")
         expect(scroller?.className).toContain("[&_td>span]:truncate")

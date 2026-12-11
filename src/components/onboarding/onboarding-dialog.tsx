@@ -157,7 +157,7 @@ const ONBOARDING_STEPS: OnboardingStep[] = [
                     </div>
                 </Card>
                 <div className="space-y-3">
-                    <h3 className="font-semibold text-xl tracking-tight">Real-time Web Search</h3>
+                    <h3 className="font-semibold text-xl tracking-tight">Real-Time Web Search</h3>
                     <p className="text-muted-foreground text-sm leading-relaxed">
                         Access up-to-date information from the web and get comprehensive answers
                         backed by real sources. Works with nearly any model!
@@ -207,17 +207,17 @@ const ONBOARDING_STEPS: OnboardingStep[] = [
             <div className="space-y-6">
                 <div className="flex flex-wrap gap-1.5">
                     {[
-                        { icon: Image, label: "Image generation" },
-                        { icon: Folder, label: "Chat folders" },
-                        { icon: Command, label: "Keyboard shortcuts" },
-                        { icon: Paperclip, label: "Attachments management" },
-                        { icon: Play, label: "Resumable streams" },
+                        { icon: Image, label: "Image Generation" },
+                        { icon: Folder, label: "Chat Folders" },
+                        { icon: Command, label: "Keyboard Shortcuts" },
+                        { icon: Paperclip, label: "Attachments Management" },
+                        { icon: Play, label: "Resumable Streams" },
                         { icon: Edit, label: "Edit/Regenerate messages" },
-                        { icon: FileImage, label: "AI image library" },
-                        { icon: BarChart3, label: "Model usage dashboard" },
+                        { icon: FileImage, label: "AI Image Library" },
+                        { icon: BarChart3, label: "Model Usage Dashboard" },
                         { icon: FileUp, label: "Upload image/text/PDF files" },
                         { icon: Box, label: "HTML/Mermaid rendering" },
-                        { icon: Mic, label: "Voice input" }
+                        { icon: Mic, label: "Voice Input" }
                     ].map(({ icon: Icon, label }) => (
                         <div
                             key={label}

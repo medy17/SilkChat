@@ -165,7 +165,7 @@ export function RoleplayPortraitActions({
                     ) : (
                         <Crop className="size-4" aria-hidden="true" />
                     )}
-                    {isCurrent ? "Recrop" : "Crop & set"}
+                    {isCurrent ? "Recrop" : "Crop & Set"}
                 </Button>
             </div>
             <PersonaAvatarCropper

@@ -100,17 +100,17 @@ function KeepTemporaryChatDialog({
         }
     }
 
-    const title = "Keep this chat"
+    const title = "Keep This Chat"
     const description =
         "Personalize it to apply your custom instructions, response styles, and memory from here on."
     const keepAsIsButton = (
         <Button variant="outline" onClick={() => handleKeep(false)} disabled={isKeeping}>
-            Keep as is
+            Keep As Is
         </Button>
     )
     const keepAndPersonalizeButton = (
         <Button onClick={() => handleKeep(true)} disabled={isKeeping}>
-            Keep & personalize
+            Keep & Personalize
         </Button>
     )
 
@@ -233,7 +233,7 @@ export function TemporaryChatStarterRow({ className }: { className?: string }) {
             style={{ borderRadius: "var(--radius-md)" }}
         >
             <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-            <span>{draftEnabled ? "Back to a normal chat" : "Start a temporary chat"}</span>
+            <span>{draftEnabled ? "Back to a Normal Chat" : "Start a Temporary Chat"}</span>
         </button>
     )
 }
@@ -295,7 +295,7 @@ export function TemporaryChatKeepChip({
                                         className="size-4 text-muted-foreground"
                                         aria-hidden="true"
                                     />
-                                    <span className="text-muted-foreground">Temporary chat</span>
+                                    <span className="text-muted-foreground">Temporary Chat</span>
                                     <Button
                                         type="button"
                                         variant="ghost"

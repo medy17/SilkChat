@@ -430,7 +430,7 @@ export const MultimodalInput = forwardRef<
         if (isImageGenerationPending && !imageGenerationGateBypassRef.current) {
             toast.warning("An image is still generating in this chat.", {
                 action: {
-                    label: "Send anyway",
+                    label: "Send Anyway",
                     onClick: () => {
                         imageGenerationGateBypassRef.current = true
                         void handleSubmit()
@@ -673,7 +673,7 @@ export const MultimodalInput = forwardRef<
                 onOpenChange={(open) => handleComposerOverlayOpenChange("model", open)}
                 shortcutTarget="composer"
                 telemetrySurface="composer"
-                tooltip="Select model"
+                tooltip="Select Model"
                 suppressTooltip={activeComposerOverlay !== null}
                 requiresNativePdf={requiresNativePdfForModelSelection}
                 byokContextHint={byokContextHint}
@@ -761,14 +761,14 @@ export const MultimodalInput = forwardRef<
     const primaryActionLabel = voiceState.isTranscribing
         ? "Transcribing"
         : voiceState.isRecording
-          ? "Stop recording"
+          ? "Stop Recording"
           : isImageGenerationPending && !isLoading
             ? "Wait for image generation to finish"
             : showsVoiceStart && !isLoading
-              ? "Voice input"
+              ? "Voice Input"
               : isLoading
-                ? "Stop generation"
-                : "Send message"
+                ? "Stop Generation"
+                : "Send Message"
     const primaryActionIcon =
         voiceState.isTranscribing || status === "submitted" ? (
             <Loader2 className="size-5 animate-spin" />
@@ -1110,7 +1110,7 @@ export const MultimodalInput = forwardRef<
                                 type="button"
                                 variant="ghost"
                                 size="icon"
-                                aria-label={isExpanded ? "Collapse composer" : "Expand composer"}
+                                aria-label={isExpanded ? "Collapse Composer" : "Expand Composer"}
                                 onMouseDown={(event) => event.preventDefault()}
                                 onClick={toggleExpanded}
                                 className="absolute top-3 right-6 z-10 size-8 text-muted-foreground hover:bg-glass-control-hover hover:text-foreground"
@@ -1386,7 +1386,7 @@ export const MultimodalInput = forwardRef<
                                     type="button"
                                     variant="ghost"
                                     size="icon"
-                                    aria-label="Attach files"
+                                    aria-label="Attach Files"
                                     onClick={() => uploadInputRef.current?.click()}
                                     disabled={uploading}
                                     className="size-full text-foreground hover:bg-glass-control-hover"

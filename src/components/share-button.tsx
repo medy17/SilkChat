@@ -111,11 +111,11 @@ export function ShareButton({
                 <div className="space-y-4">
                     {!sharedUrl ? (
                         <Button onClick={handleShare} disabled={isSharing} className="w-full">
-                            {isSharing ? "Creating link..." : "Create shareable link"}
+                            {isSharing ? "Creating link..." : "Create Shareable Link"}
                         </Button>
                     ) : (
                         <div className="space-y-2">
-                            <Label htmlFor="share-url">Shareable link</Label>
+                            <Label htmlFor="share-url">Shareable Link</Label>
                             <div className="flex space-x-2">
                                 <Input
                                     id="share-url"

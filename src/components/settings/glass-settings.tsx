@@ -54,7 +54,7 @@ export function GlassSettings() {
                             variant="outline"
                             size="icon"
                             className="size-8"
-                            aria-label="Less transparent"
+                            aria-label="Less Transparent"
                             disabled={lowerStep === undefined}
                             onClick={() => lowerStep !== undefined && setIntensity(lowerStep)}
                         >
@@ -74,7 +74,7 @@ export function GlassSettings() {
                             variant="outline"
                             size="icon"
                             className="size-8"
-                            aria-label="More transparent"
+                            aria-label="More Transparent"
                             disabled={higherStep === undefined}
                             onClick={() => higherStep !== undefined && setIntensity(higherStep)}
                         >

@@ -136,7 +136,7 @@ function DevToolsGroup({
                         onClick={onShowOnboarding}
                     >
                         <PlayCircle className="h-4 w-4" />
-                        Show onboarding
+                        Show Onboarding
                     </Button>
                     <Button
                         type="button"
@@ -146,7 +146,7 @@ function DevToolsGroup({
                         onClick={onShowRenewalNudge}
                     >
                         <PlayCircle className="h-4 w-4" />
-                        Show renewal nudge
+                        Show Renewal Nudge
                     </Button>
                     <Button
                         type="button"
@@ -156,7 +156,7 @@ function DevToolsGroup({
                         onClick={onShowProWelcome}
                     >
                         <PlayCircle className="h-4 w-4" />
-                        Show Pro welcome
+                        Show Pro Welcome
                     </Button>
                     <Button
                         type="button"
@@ -166,7 +166,7 @@ function DevToolsGroup({
                         onClick={onShowWarningNotice}
                     >
                         <PlayCircle className="h-4 w-4" />
-                        Show warning notice
+                        Show Warning Notice
                     </Button>
                     <Button
                         type="button"
@@ -176,7 +176,7 @@ function DevToolsGroup({
                         onClick={onShowStrikeNotice}
                     >
                         <PlayCircle className="h-4 w-4" />
-                        Show strike notice
+                        Show Strike Notice
                     </Button>
                     <Button
                         type="button"
@@ -186,7 +186,7 @@ function DevToolsGroup({
                         onClick={onShowUsageResetNotice}
                     >
                         <PlayCircle className="h-4 w-4" />
-                        Show usage reset notice
+                        Show Usage Reset Notice
                     </Button>
                 </div>
             </SidebarGroupContent>

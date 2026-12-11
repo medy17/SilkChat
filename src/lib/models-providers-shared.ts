@@ -527,7 +527,7 @@ export const getReasoningEffortLabelForModel = (
         return "Thinking"
     }
 
-    if (effort === "xhigh") return "Extra high"
+    if (effort === "xhigh") return "Extra High"
 
     return effort.charAt(0).toUpperCase() + effort.slice(1)
 }

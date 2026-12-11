@@ -254,11 +254,11 @@ function BillingSettingsRoute() {
                             >
                                 {customerPortalUrl ? (
                                     <a href={customerPortalUrl} target="_blank" rel="noreferrer">
-                                        Manage subscription
+                                        Manage Subscription
                                         <ExternalLink className="size-4" />
                                     </a>
                                 ) : (
-                                    <span>Manage subscription</span>
+                                    <span>Manage Subscription</span>
                                 )}
                             </Button>
                         ) : undefined

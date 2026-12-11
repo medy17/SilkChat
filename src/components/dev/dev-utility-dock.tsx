@@ -87,8 +87,8 @@ const ModerationSeedDialog = lazy(() =>
 type DevDialog = "export-builder" | "moderation-seed"
 
 const DEV_DIALOGS: Array<{ id: DevDialog; label: string; icon: typeof FileText }> = [
-    { id: "export-builder", label: "Export builder", icon: FileText },
-    { id: "moderation-seed", label: "Moderation seed", icon: Gavel }
+    { id: "export-builder", label: "Export Builder", icon: FileText },
+    { id: "moderation-seed", label: "Moderation Seed", icon: Gavel }
 ]
 
 type CreditDevState = {
@@ -103,12 +103,12 @@ type CreditDevState = {
 }
 
 const storageActions: Array<{ scope: DevStorageScope; label: string }> = [
-    { scope: "convex", label: "Convex cache" },
-    { scope: "model", label: "Model prefs" },
+    { scope: "convex", label: "Convex Cache" },
+    { scope: "model", label: "Model Prefs" },
     { scope: "theme", label: "Theme" },
-    { scope: "credits", label: "Credit cache" },
-    { scope: "library", label: "Library state" },
-    { scope: "all-app-state", label: "All app state" }
+    { scope: "credits", label: "Credit Cache" },
+    { scope: "library", label: "Library State" },
+    { scope: "all-app-state", label: "All App State" }
 ]
 
 const getStorageCount = (scope: DevStorageScope) => {
@@ -631,7 +631,7 @@ export function DevUtilityDock() {
                                     <div className="flex items-center justify-between rounded-[var(--radius-lg)] border p-3">
                                         <div className="space-y-0.5">
                                             <p className="font-medium text-xs">
-                                                Contextual dev controls
+                                                Contextual Dev Controls
                                             </p>
                                             <p className="text-muted-foreground text-xs">
                                                 Show controls in their workflows
@@ -646,21 +646,21 @@ export function DevUtilityDock() {
 
                                     <div className="space-y-2 rounded-[var(--radius-lg)] border p-2">
                                         <DevToggleRow
-                                            label="Disable animations"
+                                            label="Disable Animations"
                                             hint="Kill CSS + motion transitions"
                                             checked={disableAnimations}
                                             disabled={!overridesActive}
                                             onCheckedChange={setDisableAnimations}
                                         />
                                         <DevToggleRow
-                                            label="Raw markdown"
+                                            label="Raw Markdown"
                                             hint="Show message source, no rendering"
                                             checked={rawMarkdown}
                                             disabled={!overridesActive}
                                             onCheckedChange={setRawMarkdown}
                                         />
                                         <DevToggleRow
-                                            label="Theme audit"
+                                            label="Theme Audit"
                                             hint={
                                                 auditResult
                                                     ? `${auditResult.elements} el · ${auditResult.radius} radius · ${auditResult.color} color`
@@ -703,7 +703,7 @@ export function DevUtilityDock() {
 
                                     <div className="space-y-2 rounded-[var(--radius-lg)] border p-2">
                                         <DevToggleRow
-                                            label="Crash as outdated build"
+                                            label="Crash as Outdated Build"
                                             hint="Recovery page asks for a refresh"
                                             checked={crashAsOutdated}
                                             disabled={false}
@@ -724,7 +724,7 @@ export function DevUtilityDock() {
                                                     }
                                                 >
                                                     <Bomb className="size-3.5" />
-                                                    {scope === "page" ? "Crash page" : "Crash app"}
+                                                    {scope === "page" ? "Crash Page" : "Crash App"}
                                                 </Button>
                                             ))}
                                         </div>
@@ -761,7 +761,7 @@ export function DevUtilityDock() {
                                             onClick={() => void handlePurgeOptimizerCache()}
                                         >
                                             <ImageOff className="size-3.5" />
-                                            Purge optimizer image cache
+                                            Purge Optimizer Image Cache
                                         </Button>
                                     )}
                                 </TabsContent>
@@ -821,7 +821,7 @@ export function DevUtilityDock() {
                                                 }
                                             />
                                             <DiagnosticRow
-                                                label="Ctx override"
+                                                label="Ctx Override"
                                                 value={
                                                     hostedContextLimitOverride == null &&
                                                     modelContextLimitOverride == null
@@ -845,7 +845,7 @@ export function DevUtilityDock() {
                                     className="mt-3 h-[22rem] flex-none space-y-2 overflow-y-auto pr-1"
                                 >
                                     <div className="flex items-center justify-between">
-                                        <span className="font-medium text-xs">Repro recorder</span>
+                                        <span className="font-medium text-xs">Repro Recorder</span>
                                         <div className="flex items-center gap-2">
                                             <span className="text-muted-foreground text-xs">
                                                 {reproEvents.length}
@@ -890,7 +890,7 @@ export function DevUtilityDock() {
                                 onClick={() => window.location.reload()}
                             >
                                 <RefreshCcw className="size-3.5" />
-                                Reload app
+                                Reload App
                             </Button>
                         </div>
                     </PopoverContent>
@@ -957,12 +957,12 @@ function ThreadDiagnosticsSection({
                 {persona.isPersonaThread && (
                     <>
                         <DiagnosticRow
-                            label="Persona default model"
+                            label="Persona Default Model"
                             value={persona.defaultModelId}
                         />
-                        <DiagnosticRow label="Selected model" value={persona.currentModelId} />
-                        <DiagnosticRow label="Avatar key" value={persona.avatarKey} />
-                        <DiagnosticRow label="Persona id" value={persona.id} />
+                        <DiagnosticRow label="Selected Model" value={persona.currentModelId} />
+                        <DiagnosticRow label="Avatar Key" value={persona.avatarKey} />
+                        <DiagnosticRow label="Persona ID" value={persona.id} />
                     </>
                 )}
                 <DiagnosticRow
@@ -974,14 +974,14 @@ function ThreadDiagnosticsSection({
                     value={`${stats.messages} (${stats.userMessages} user · ${stats.assistantMessages} asst)`}
                 />
                 <DiagnosticRow
-                    label="Canonical tok"
+                    label="Canonical Tok"
                     value={`${fmt(stats.canonicalTotalTokens)} (${fmt(stats.canonicalInputTokens)} in · ${fmt(stats.canonicalOutputTokens)} out)`}
                 />
                 <DiagnosticRow
                     label="Estimator tok (excl. sys)"
                     value={`${fmt(stats.estimatorTotalTokens)} (${fmt(stats.estimatorInputTokens)} in · ${fmt(stats.estimatorOutputTokens)} out)`}
                 />
-                <DiagnosticRow label="Thread cost" value={`${stats.totalCostUsd.toFixed(4)}`} />
+                <DiagnosticRow label="Thread Cost" value={`${stats.totalCostUsd.toFixed(4)}`} />
             </div>
         </div>
     )
@@ -1058,7 +1058,7 @@ function ContextRingDevControls({ disabled }: { disabled: boolean }) {
         <div className="space-y-2 border-t pt-2">
             <div className="flex items-center justify-between">
                 <div className="space-y-0.5">
-                    <p className="font-medium text-xs">Context ring</p>
+                    <p className="font-medium text-xs">Context Ring</p>
                     <p className="text-muted-foreground text-xs">
                         Composer ring visibility and tones
                     </p>
@@ -1097,7 +1097,7 @@ function ContextRingDevControls({ disabled }: { disabled: boolean }) {
             </Tabs>
             <DevNumberField
                 label="Show from % (auto)"
-                ariaLabel="Context ring show-from percentage"
+                ariaLabel="Context Ring Show-From Percentage"
                 placeholder="75"
                 min={0}
                 value={showFromPercent}
@@ -1174,7 +1174,7 @@ function ContextRingDevControls({ disabled }: { disabled: boolean }) {
                     onClick={addLevel}
                 >
                     <Plus className="size-3.5" />
-                    Add level
+                    Add Level
                 </Button>
             </div>
         </div>
@@ -1192,10 +1192,10 @@ function ComposerContextSection() {
 
     return (
         <div className="space-y-2">
-            <span className="font-medium text-xs">Composer context</span>
+            <span className="font-medium text-xs">Composer Context</span>
             <div className="space-y-1 rounded-[var(--radius-lg)] bg-muted/40 p-2 text-xs">
                 <DiagnosticRow
-                    label="Next send"
+                    label="Next Send"
                     value={`${fmt(usage.usedTokens)} / ${fmt(limitTokens)} · ${percent}%${
                         overrideActive ? " · OTF" : ""
                     }`}
@@ -1206,7 +1206,7 @@ function ComposerContextSection() {
                 />
                 <DiagnosticRow label="Tokenizer" value={usage.family} />
                 <DiagnosticRow
-                    label="Counted from"
+                    label="Counted From"
                     value={
                         anchor
                             ? `${anchor.modelId} · real ${fmt(anchor.realTokens)}${
@@ -1218,7 +1218,7 @@ function ComposerContextSection() {
                     }
                 />
                 <DiagnosticRow
-                    label="Estimated on top"
+                    label="Estimated on Top"
                     value={
                         anchor
                             ? `${fmt(anchor.tailTokens)} tail · ${fmt(usage.draftTokens)} draft`

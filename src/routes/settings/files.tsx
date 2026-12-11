@@ -64,11 +64,11 @@ type FileTypeFilter = "all" | "image" | "pdf" | "text" | "other"
 const PAGE_SIZE = 20
 
 export const FILE_FILTERS: { value: FileTypeFilter; label: string }[] = [
-    { value: "all", label: "All files" },
+    { value: "all", label: "All Files" },
     { value: "image", label: "Images" },
-    { value: "pdf", label: "PDF documents" },
-    { value: "text", label: "Text documents" },
-    { value: "other", label: "Other files" }
+    { value: "pdf", label: "PDF Documents" },
+    { value: "text", label: "Text Documents" },
+    { value: "other", label: "Other Files" }
 ]
 
 const parsePositiveInteger = (value: unknown, fallback: number) => {
@@ -284,7 +284,7 @@ function FilesSettingsRoute() {
             <div className="space-y-5">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <Select value={search.type} onValueChange={handleFilterChange}>
-                        <SelectTrigger className="w-full sm:w-56" aria-label="Filter files by type">
+                        <SelectTrigger className="w-full sm:w-56" aria-label="Filter Files by Type">
                             <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
@@ -302,7 +302,7 @@ function FilesSettingsRoute() {
                         ) : (
                             <ArrowUp className="size-4" />
                         )}
-                        {search.sort === "newest" ? "Newest first" : "Oldest first"}
+                        {search.sort === "newest" ? "Newest First" : "Oldest First"}
                     </Button>
                 </div>
 
@@ -408,7 +408,7 @@ function FilesSettingsRoute() {
                                                     <AlertDialogContent>
                                                         <AlertDialogHeader>
                                                             <AlertDialogTitle>
-                                                                Delete file?
+                                                                Delete File?
                                                             </AlertDialogTitle>
                                                             <AlertDialogDescription>
                                                                 “{fileName}” will become unavailable
@@ -427,7 +427,7 @@ function FilesSettingsRoute() {
                                                                 }
                                                                 variant="destructive"
                                                             >
-                                                                Delete file
+                                                                Delete File
                                                             </AlertDialogAction>
                                                         </AlertDialogFooter>
                                                     </AlertDialogContent>
@@ -478,7 +478,7 @@ function FilesSettingsRoute() {
                                 <PaginationNext
                                     href="#files-list"
                                     aria-label={
-                                        isNextPagePending ? "Loading next page" : "Next page"
+                                        isNextPagePending ? "Loading next page" : "Next Page"
                                     }
                                     aria-disabled={!canGoNext || isNextPagePending}
                                     className={

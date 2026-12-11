@@ -66,7 +66,7 @@ const PERSONA_METADATA: Record<string, string[]> = {
     "lucian-vampire": ["Gothic", "Romance", "Dangerous"],
     "seraphine-fae": ["Fantasy", "Fae", "Enchanting"],
     "nyx-netrunner": ["Cyberpunk", "Hacker", "Sardonic"],
-    "brooding-stranger": ["Contemporary", "Slow burn", "Brooding"]
+    "brooding-stranger": ["Contemporary", "Slow Burn", "Brooding"]
 }
 
 type CreateForm = {
@@ -116,12 +116,12 @@ function AvatarUploadArea({
                 <>
                     <img
                         src={previewUrl}
-                        alt="Avatar preview"
+                        alt="Avatar Preview"
                         className="size-full object-contain"
                     />
                     <span className="absolute inset-x-0 bottom-0 flex items-center justify-center gap-2 bg-background/85 px-3 py-2 font-medium text-xs backdrop-blur">
                         <Upload className="size-3.5" />
-                        Replace image
+                        Replace Image
                     </span>
                 </>
             ) : (
@@ -131,7 +131,7 @@ function AvatarUploadArea({
                     </span>
                     <span>
                         <span className="block font-medium text-foreground text-sm">
-                            Add an avatar
+                            Add an Avatar
                         </span>
                         <span className="mt-1 block text-xs">PNG, JPG, WebP or AVIF</span>
                     </span>
@@ -166,10 +166,10 @@ function MobileAvatarUploadButton({
             htmlFor={id}
             style={previewUrl ? { borderColor: "var(--persona-accent)" } : undefined}
             className="relative flex size-12 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-full border bg-background text-muted-foreground transition-colors hover:border-[var(--persona-accent)] hover:text-[var(--persona-accent)] sm:hidden"
-            aria-label={previewUrl ? "Replace persona avatar" : "Upload persona avatar"}
+            aria-label={previewUrl ? "Replace Persona Avatar" : "Upload Persona Avatar"}
         >
             {previewUrl ? (
-                <img src={previewUrl} alt="Avatar preview" className="size-full object-cover" />
+                <img src={previewUrl} alt="Avatar Preview" className="size-full object-cover" />
             ) : (
                 <Upload className="size-4" />
             )}
@@ -444,7 +444,7 @@ function PersonaOnboarding() {
                                     })}
                                     <button
                                         type="button"
-                                        aria-label="Create your own persona"
+                                        aria-label="Create Your Own Persona"
                                         aria-pressed={isCreating}
                                         onClick={() => setIsCreating(true)}
                                         style={
@@ -537,7 +537,7 @@ function PersonaOnboarding() {
                                                 </div>
                                                 <div className="space-y-2">
                                                     <Label htmlFor="new-persona-short-name">
-                                                        Short name
+                                                        Short Name
                                                     </Label>
                                                     <Input
                                                         id="new-persona-short-name"
@@ -572,7 +572,7 @@ function PersonaOnboarding() {
                                             </div>
                                             <div className="space-y-2">
                                                 <Label htmlFor="new-persona-instructions">
-                                                    Character instructions
+                                                    Character Instructions
                                                 </Label>
                                                 <Textarea
                                                     id="new-persona-instructions"
@@ -588,7 +588,7 @@ function PersonaOnboarding() {
                                                 />
                                             </div>
                                             <div className="space-y-2">
-                                                <Label>Conversation starters</Label>
+                                                <Label>Conversation Starters</Label>
                                                 {createForm.starters.map((starter, index) => (
                                                     <Input
                                                         key={index}
@@ -651,7 +651,7 @@ function PersonaOnboarding() {
                                                         className="size-4"
                                                         style={{ color: "var(--persona-accent)" }}
                                                     />
-                                                    Choose your opening
+                                                    Choose Your Opening
                                                 </p>
                                                 <div className="mt-3 border-border border-y">
                                                     {getBuiltInPersonaOpenings(selectedPersona).map(
@@ -714,7 +714,7 @@ function PersonaOnboarding() {
                                             <Save className="size-4" />
                                         ) : null}
                                         {isCreating
-                                            ? "Create persona"
+                                            ? "Create Persona"
                                             : `Begin with ${selectedPersona.shortName}`}
                                         {!isCreating && <ArrowRight className="size-4" />}
                                     </Button>

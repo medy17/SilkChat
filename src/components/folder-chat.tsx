@@ -241,7 +241,7 @@ export function FolderChat({ folderId, isActiveRoute = true }: FolderChatProps) 
                 <motion.div {...containerAnimProps} className="mt-8 w-full px-1">
                     <div className="mb-4 flex items-center gap-2 font-medium text-muted-foreground text-sm">
                         <Clock className="size-4" />
-                        Recent conversations
+                        Recent Conversations
                     </div>
                     <div className="grid grid-cols-1 gap-1.5 md:grid-cols-2">
                         <div className="col-span-full">
@@ -259,7 +259,7 @@ export function FolderChat({ folderId, isActiveRoute = true }: FolderChatProps) 
             <motion.div {...containerAnimProps} className="mt-8 w-full px-1">
                 <div className="mb-4 flex items-center gap-2 font-medium text-muted-foreground text-sm">
                     <Clock className="size-4" />
-                    Recent conversations
+                    Recent Conversations
                 </div>
                 <div className="grid grid-cols-1 gap-1.5 md:grid-cols-2">
                     {threads.map((thread, index) => {

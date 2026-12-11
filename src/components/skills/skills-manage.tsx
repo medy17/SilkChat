@@ -172,7 +172,7 @@ function ImportForm({
     return (
         <div className="space-y-4">
             <div className="space-y-2">
-                <Label htmlFor="skill-import-repository">GitHub repository</Label>
+                <Label htmlFor="skill-import-repository">GitHub Repository</Label>
                 <Input
                     id="skill-import-repository"
                     autoFocus
@@ -219,7 +219,7 @@ function ImportForm({
                     <SettingsFormActions
                         isSaving={pending}
                         canSave={canSave}
-                        saveLabel="Add skill"
+                        saveLabel="Add Skill"
                         savingLabel="Adding..."
                         onSave={() => void run(() => onImportRepository(reference.trim()))}
                         onCancel={onDone}
@@ -351,7 +351,7 @@ function AddSkillRow({
                 <Plus className="size-4 shrink-0" aria-hidden="true" />
                 <span className="min-w-0 flex-1">
                     <span className="block truncate font-medium text-sm leading-5">
-                        Add a skill
+                        Add a Skill
                     </span>
                     <span className="block truncate text-muted-foreground text-xs">
                         From GitHub or .zip files, or drop them anywhere on this page
@@ -476,7 +476,7 @@ function ManageRowBody({ skill, Instructions, onToggle, onUpdate, onRemove }: Ma
                                         {pending === "update" && (
                                             <Loader2 className="h-4 w-4 animate-spin" />
                                         )}
-                                        Check for updates
+                                        Check for Updates
                                     </Button>
                                 )}
                                 <AlertDialog>
@@ -756,7 +756,7 @@ export function SkillsManage({
                                     </p>
                                 </div>
                                 <Button variant="outline" size="sm" onClick={onBrowse}>
-                                    Browse skills
+                                    Browse Skills
                                 </Button>
                             </li>
                         )}

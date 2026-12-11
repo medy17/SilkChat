@@ -50,7 +50,7 @@ export function SidebarShortcutsHelper() {
                     variant="ghost"
                     size="icon"
                     className="size-8 rounded-[var(--radius-md)]"
-                    title="Keyboard shortcuts"
+                    title="Keyboard Shortcuts"
                 >
                     <Keyboard className="h-4 w-4" />
                     <span className="sr-only">

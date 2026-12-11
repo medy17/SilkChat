@@ -85,7 +85,7 @@ function PrivacySettingsRoute() {
                     >
                         <div className="space-y-1.5">
                             <h2 id="model-routing-heading" className="font-medium text-base">
-                                Model routing
+                                Model Routing
                             </h2>
                         </div>
                         <div
@@ -151,7 +151,7 @@ function PrivacySettingsRoute() {
                         <div className="flex items-start justify-between gap-4">
                             <div className="space-y-1.5">
                                 <Label htmlFor="usage-analytics" className="text-base">
-                                    Share usage analytics
+                                    Share Usage Analytics
                                 </Label>
                                 <p
                                     id="usage-analytics-description"
@@ -168,7 +168,7 @@ function PrivacySettingsRoute() {
                                 onCheckedChange={handleTelemetryToggle}
                                 disabled={isUpdating}
                                 aria-describedby="usage-analytics-description"
-                                aria-label="Share usage analytics"
+                                aria-label="Share Usage Analytics"
                             />
                         </div>
                     </Card>

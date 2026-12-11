@@ -138,7 +138,7 @@ export const ReasoningEffortSelector = ({
 
     return (
         <PromptInputAction
-            tooltip="Select reasoning effort"
+            tooltip="Select Reasoning Effort"
             side="right"
             delayDuration={COMPOSER_ACTION_TOOLTIP_DELAY_MS}
             open={suppressTooltip ? false : undefined}
@@ -445,7 +445,7 @@ function MobileSkillsRow({ threadId, onClose }: { threadId?: string; onClose: ()
                         className="flex w-full items-center gap-2 rounded-md py-2 pr-2 pl-9 text-left text-sm transition-colors hover:bg-accent/60"
                         onClick={() => picker.browse(onClose)}
                     >
-                        <span className="min-w-0 flex-1 truncate">Browse skills</span>
+                        <span className="min-w-0 flex-1 truncate">Browse Skills</span>
                         <ArrowUpRight className="size-4 shrink-0 text-muted-foreground" />
                     </button>
                 </div>
@@ -1153,7 +1153,7 @@ export function ComposerDesktopActions({
             {state.isImageModel ? null : (
                 <>
                     <PromptInputAction
-                        tooltip="Attach files"
+                        tooltip="Attach Files"
                         delayDuration={COMPOSER_ACTION_TOOLTIP_DELAY_MS}
                         open={suppressTooltips ? false : undefined}
                     >

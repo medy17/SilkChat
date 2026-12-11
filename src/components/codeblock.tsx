@@ -147,7 +147,7 @@ const MermaidActions = ({ code, svg }: { code: string; svg: string | null }) => 
                     <TooltipTrigger asChild>
                         <DropdownMenuTrigger asChild>
                             <Button
-                                aria-label="Download Mermaid diagram"
+                                aria-label="Download Mermaid Diagram"
                                 className="size-7 rounded-[var(--radius-md)] text-muted-foreground hover:text-foreground"
                                 size="icon"
                                 type="button"
@@ -157,7 +157,7 @@ const MermaidActions = ({ code, svg }: { code: string; svg: string | null }) => 
                             </Button>
                         </DropdownMenuTrigger>
                     </TooltipTrigger>
-                    <TooltipContent>Download Mermaid diagram</TooltipContent>
+                    <TooltipContent>Download Mermaid Diagram</TooltipContent>
                 </Tooltip>
                 <DropdownMenuContent align="end">
                     <DropdownMenuItem onSelect={() => void download("mmd")}>
@@ -180,7 +180,7 @@ const MermaidActions = ({ code, svg }: { code: string; svg: string | null }) => 
                     <TooltipTrigger asChild>
                         <ContextMenuTrigger asChild>
                             <Button
-                                aria-label="Copy Mermaid diagram as an image"
+                                aria-label="Copy Mermaid Diagram as an Image"
                                 className="size-7 rounded-[var(--radius-md)] text-muted-foreground hover:text-foreground"
                                 disabled={!svg}
                                 onClick={() => void copyImage()}
@@ -199,11 +199,11 @@ const MermaidActions = ({ code, svg }: { code: string; svg: string | null }) => 
                 <ContextMenuContent>
                     <ContextMenuItem disabled={!svg} onSelect={() => void copyImage()}>
                         <Image className="size-4" />
-                        Copy image
+                        Copy Image
                     </ContextMenuItem>
                     <ContextMenuItem onSelect={() => void copyCode()}>
                         <Code className="size-4" />
-                        Copy code
+                        Copy Code
                     </ContextMenuItem>
                 </ContextMenuContent>
             </ContextMenu>
@@ -393,7 +393,7 @@ export const Codeblock = memo(
                                         </Button>
                                     </TooltipTrigger>
                                     <TooltipContent>
-                                        {wrapped ? "Unwrap lines" : "Wrap lines"}
+                                        {wrapped ? "Unwrap Lines" : "Wrap Lines"}
                                     </TooltipContent>
                                 </Tooltip>
                             )}
@@ -417,7 +417,7 @@ export const Codeblock = memo(
                                             </Button>
                                         </TooltipTrigger>
                                         <TooltipContent>
-                                            {didRecentlyCopied ? "Copied!" : "Copy code"}
+                                            {didRecentlyCopied ? "Copied!" : "Copy Code"}
                                         </TooltipContent>
                                     </Tooltip>
                                 )}
@@ -521,7 +521,7 @@ export const Codeblock = memo(
                                         </Button>
                                     </TooltipTrigger>
                                     <TooltipContent>
-                                        {wrapped ? "Unwrap lines" : "Wrap lines"}
+                                        {wrapped ? "Unwrap Lines" : "Wrap Lines"}
                                     </TooltipContent>
                                 </Tooltip>
                             )}
@@ -544,7 +544,7 @@ export const Codeblock = memo(
                                         </Button>
                                     </TooltipTrigger>
                                     <TooltipContent>
-                                        {didRecentlyCopied ? "Copied!" : "Copy code"}
+                                        {didRecentlyCopied ? "Copied!" : "Copy Code"}
                                     </TooltipContent>
                                 </Tooltip>
                             )}

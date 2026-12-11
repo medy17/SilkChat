@@ -168,7 +168,7 @@ export function ImportDropVeil({ active }: { active: boolean }) {
         <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center rounded-[inherit] border-2 border-primary border-dashed bg-background/85 font-medium text-primary text-sm">
             <span className="inline-flex items-center gap-2">
                 <FileUp className="size-4" aria-hidden="true" />
-                Drop to add
+                Drop to Add
             </span>
         </div>
     )
@@ -188,7 +188,7 @@ export function ImportEmptyState({
             <FileUp className="size-6 text-muted-foreground" aria-hidden="true" />
             <div className="space-y-1">
                 <p className="font-medium text-sm">
-                    {isMobile ? "Choose export files" : "Drop exports here"}
+                    {isMobile ? "Choose Export Files" : "Drop Exports Here"}
                 </p>
                 <p className="text-muted-foreground text-xs">.md · .txt · .json</p>
             </div>
@@ -236,7 +236,7 @@ export function ImportListHeader({
                             checked={selection.checked}
                             disabled={selection.disabled || locked}
                             onCheckedChange={(checked) => onToggleAll?.(checked === true)}
-                            aria-label="Select all"
+                            aria-label="Select All"
                         />
                     </span>
                 )}
@@ -252,8 +252,8 @@ export function ImportListHeader({
                     className="size-7 rounded-[var(--radius-md)]"
                     disabled={locked}
                     onClick={onAddFiles}
-                    title="Add files"
-                    aria-label="Add files"
+                    title="Add Files"
+                    aria-label="Add Files"
                 >
                     <Plus className="size-4" />
                 </Button>
@@ -558,7 +558,7 @@ export function ImportFileGroupRows<Row extends ImportRow>({
                             type="button"
                             onClick={onRemoveGroup}
                             className={removeButtonClass}
-                            title="Remove file"
+                            title="Remove File"
                             aria-label={`Remove ${group.fileName}`}
                         >
                             <X className="size-3.5" aria-hidden="true" />

@@ -542,7 +542,7 @@ export function ImageGenerationSidebar({ disabled = false }: { disabled?: boolea
                 type="button"
                 variant="ghost"
                 size="icon"
-                aria-label="Describe a change"
+                aria-label="Describe a Change"
                 // Disabled while another tool runs, whose spinner this row would hide.
                 disabled={generationPanelDisabled || !promptReady || promptToolOp !== null}
                 // Keeps the editor's selection, which scopes the change.
@@ -1539,7 +1539,7 @@ export function ImageGenerationSidebar({ disabled = false }: { disabled?: boolea
                                 htmlFor={`transparent-background-${model.id}`}
                                 className="flex min-h-7 items-center justify-between gap-3 text-xs"
                             >
-                                <span className="opacity-70">Transparent background</span>
+                                <span className="opacity-70">Transparent Background</span>
                                 <Switch
                                     id={`transparent-background-${model.id}`}
                                     checked={isTransparent}
@@ -1569,7 +1569,7 @@ export function ImageGenerationSidebar({ disabled = false }: { disabled?: boolea
             <ChevronRight
                 className={cn("size-4 transition-transform", expandedLegacyModels && "rotate-90")}
             />
-            {listedLegacyModelIds.size > 0 ? "More legacy models" : "Legacy models"}
+            {listedLegacyModelIds.size > 0 ? "More Legacy Models" : "Legacy Models"}
         </button>
     )
 
@@ -1644,7 +1644,7 @@ export function ImageGenerationSidebar({ disabled = false }: { disabled?: boolea
                                                     className="group relative shrink-0"
                                                 >
                                                     <AttachmentTile
-                                                        fileName="Reference image"
+                                                        fileName="Reference Image"
                                                         nativeTitle={false}
                                                         previewUrl={getReferencePreviewSrc(
                                                             reference
@@ -1653,7 +1653,7 @@ export function ImageGenerationSidebar({ disabled = false }: { disabled?: boolea
                                                     {/* An in-flight generation still reads this reference. */}
                                                     {!isGenerating && (
                                                         <AttachmentAction
-                                                            label="Remove reference"
+                                                            label="Remove Reference"
                                                             onClick={() =>
                                                                 removeReference(
                                                                     reference.sourceHash
@@ -1669,7 +1669,7 @@ export function ImageGenerationSidebar({ disabled = false }: { disabled?: boolea
                                                     className="group relative shrink-0"
                                                 >
                                                     <AttachmentTile
-                                                        fileName="Reference image"
+                                                        fileName="Reference Image"
                                                         nativeTitle={false}
                                                         status={reference.status}
                                                         progress={reference.progress}
@@ -1678,7 +1678,7 @@ export function ImageGenerationSidebar({ disabled = false }: { disabled?: boolea
                                                         )}
                                                     />
                                                     <AttachmentAction
-                                                        label="Cancel upload"
+                                                        label="Cancel Upload"
                                                         onClick={() =>
                                                             removeReference(reference.sourceHash)
                                                         }
@@ -1705,7 +1705,7 @@ export function ImageGenerationSidebar({ disabled = false }: { disabled?: boolea
                                                     type="button"
                                                     variant="ghost"
                                                     size="icon"
-                                                    aria-label="Add reference images"
+                                                    aria-label="Add Reference Images"
                                                     onClick={() => fileInputRef.current?.click()}
                                                     disabled={
                                                         !supportsReferenceImagesForSelection ||
@@ -1726,7 +1726,7 @@ export function ImageGenerationSidebar({ disabled = false }: { disabled?: boolea
                                                         )}
                                                         <button
                                                             type="button"
-                                                            aria-label="Resize prompt vertically"
+                                                            aria-label="Resize Prompt Vertically"
                                                             onPointerDown={handlePromptResizeStart}
                                                             onPointerMove={handlePromptResizeMove}
                                                             onPointerUp={handlePromptResizeEnd}
@@ -1763,7 +1763,7 @@ export function ImageGenerationSidebar({ disabled = false }: { disabled?: boolea
 
                                 {highlightJumpChips.length > 0 && (
                                     <div
-                                        aria-label="Jump to prompt sections"
+                                        aria-label="Jump to Prompt Sections"
                                         // Dims while a new tagging pass runs.
                                         className={cn(
                                             "flex flex-wrap items-center gap-1 transition-opacity",
@@ -1827,11 +1827,11 @@ export function ImageGenerationSidebar({ disabled = false }: { disabled?: boolea
                             </div>
 
                             <section className="flex flex-col gap-2">
-                                <h3 className={SECTION_LABEL_CLASS}>Aspect ratio</h3>
+                                <h3 className={SECTION_LABEL_CLASS}>Aspect Ratio</h3>
                                 <Tabs value={aspectRatio} onValueChange={setAspectRatio}>
                                     <TabsList
                                         className={cn("h-auto w-full", SIDEBAR_TABS_CLASS)}
-                                        aria-label="Aspect ratio"
+                                        aria-label="Aspect Ratio"
                                     >
                                         {SELECTABLE_IMAGE_ASPECT_RATIOS.map((size) => {
                                             const [wStr, hStr] = size.split(":")
@@ -1929,7 +1929,7 @@ export function ImageGenerationSidebar({ disabled = false }: { disabled?: boolea
                             {isDevMode && (
                                 <section className="flex flex-col gap-2">
                                     <div className="flex items-center justify-between gap-3">
-                                        <h3 className={SECTION_LABEL_CLASS}>Image lab overrides</h3>
+                                        <h3 className={SECTION_LABEL_CLASS}>Image Lab Overrides</h3>
                                         <Button
                                             type="button"
                                             variant="ghost"
@@ -1949,19 +1949,19 @@ export function ImageGenerationSidebar({ disabled = false }: { disabled?: boolea
                                     </div>
                                     <div className="grid grid-cols-3 gap-2">
                                         <ImageOverrideNumber
-                                            label="Variant max"
+                                            label="Variant Max"
                                             value={imageVariantMaxOverride}
                                             min={1}
                                             onChange={setImageVariantMax}
                                         />
                                         <ImageOverrideNumber
-                                            label="Run total"
+                                            label="Run Total"
                                             value={imageRunTotalMaxOverride}
                                             min={1}
                                             onChange={setImageRunTotalMax}
                                         />
                                         <ImageOverrideNumber
-                                            label="Ref max"
+                                            label="Ref Max"
                                             value={imageReferenceMaxOverride}
                                             min={0}
                                             onChange={setImageReferenceMax}
@@ -1996,7 +1996,7 @@ export function ImageGenerationSidebar({ disabled = false }: { disabled?: boolea
                                     </div>
                                     <div className="flex items-center justify-between gap-3">
                                         <span className="text-muted-foreground text-xs">
-                                            Skip image compression
+                                            Skip Image Compression
                                         </span>
                                         <Switch
                                             checked={disableImageCompression}
@@ -2009,7 +2009,7 @@ export function ImageGenerationSidebar({ disabled = false }: { disabled?: boolea
                             {isDevMode && (
                                 <section className="flex flex-col gap-2">
                                     <div className="flex items-center justify-between gap-3">
-                                        <h3 className={SECTION_LABEL_CLASS}>Fake response time</h3>
+                                        <h3 className={SECTION_LABEL_CLASS}>Fake Response Time</h3>
                                         <span className="font-medium text-xs tabular-nums">
                                             {fakeResponseTimeSeconds}s
                                         </span>
@@ -2054,7 +2054,7 @@ export function ImageGenerationSidebar({ disabled = false }: { disabled?: boolea
                                         type="button"
                                         variant="ghost"
                                         size="icon"
-                                        aria-label="Back to models"
+                                        aria-label="Back to Models"
                                         onClick={() => setDetailModelId(null)}
                                         className="size-8 text-muted-foreground hover:text-foreground"
                                     >
@@ -2092,7 +2092,7 @@ export function ImageGenerationSidebar({ disabled = false }: { disabled?: boolea
                                         >
                                             <button
                                                 type="button"
-                                                aria-label="Fewer variants"
+                                                aria-label="Fewer Variants"
                                                 onClick={() =>
                                                     updateModelCount(
                                                         detailModel.id,
@@ -2112,7 +2112,7 @@ export function ImageGenerationSidebar({ disabled = false }: { disabled?: boolea
                                             </span>
                                             <button
                                                 type="button"
-                                                aria-label="More variants"
+                                                aria-label="More Variants"
                                                 onClick={() =>
                                                     updateModelCount(
                                                         detailModel.id,
@@ -2260,7 +2260,7 @@ export function ImageGenerationSidebar({ disabled = false }: { disabled?: boolea
                         {references.map((reference) => (
                             <AttachmentTile
                                 key={reference.sourceHash}
-                                fileName="Reference image"
+                                fileName="Reference Image"
                                 nativeTitle={false}
                                 previewUrl={getReferencePreviewSrc(reference)}
                             />
@@ -2278,7 +2278,7 @@ export function ImageGenerationSidebar({ disabled = false }: { disabled?: boolea
                                 if (run) void run()
                             }}
                         >
-                            Remove and generate
+                            Remove and Generate
                         </AlertDialogCancel>
                         <AlertDialogAction
                             onClick={() => {
@@ -2287,7 +2287,7 @@ export function ImageGenerationSidebar({ disabled = false }: { disabled?: boolea
                                 if (run) void run()
                             }}
                         >
-                            Generate with references
+                            Generate with References
                         </AlertDialogAction>
                     </AlertDialogFooter>
                 </AlertDialogContent>

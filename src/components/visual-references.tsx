@@ -90,8 +90,8 @@ const LoadLegacyVisuals = ({
                         {busy
                             ? "Loading visuals…"
                             : error
-                              ? "Retry loading visuals"
-                              : "Load visual references"}
+                              ? "Retry Loading Visuals"
+                              : "Load Visual References"}
                     </Button>
                 </div>
             </div>
@@ -313,7 +313,7 @@ export const VisualReferences = ({
                         tabIndex={0}
                         className="inline-block max-w-full truncate align-top focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
-                        {title || cue || "Visual references"}
+                        {title || cue || "Visual References"}
                     </span>
                 </TooltipTrigger>
                 <TooltipContent side="bottom">
@@ -321,7 +321,7 @@ export const VisualReferences = ({
                 </TooltipContent>
             </Tooltip>
         ) : (
-            <span className="block truncate">{title || cue || "Visual references"}</span>
+            <span className="block truncate">{title || cue || "Visual References"}</span>
         )
 
     const frame = (body: ReactNode) =>

@@ -157,12 +157,12 @@ function RestrictedAccountCard({
                 )}
                 <Button variant="outline" className="w-full" onClick={onBack}>
                     <ArrowLeft />
-                    Back to sign in
+                    Back to Sign In
                 </Button>
                 <Button asChild variant="outline" className="w-full">
                     <a href={appealHref}>
                         <Mail />
-                        Contact support
+                        Contact Support
                     </a>
                 </Button>
             </div>

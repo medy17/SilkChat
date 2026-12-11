@@ -65,7 +65,7 @@ export function ComputerComposerControl({ enabled }: { enabled: boolean }) {
                             disabled={acting}
                             onClick={() => void act(() => sleep({}))}
                         >
-                            Put to sleep
+                            Put to Sleep
                         </Button>
                     )}
                     {computer.state === "stuck" && (

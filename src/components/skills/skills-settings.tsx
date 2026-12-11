@@ -33,7 +33,7 @@ export function SkillsSettings({
             >
                 <TabsList className="grid w-full grid-cols-2 sm:mx-auto sm:min-w-[28rem] sm:max-w-[36rem]">
                     <TabsTrigger value="manage" className="text-center">
-                        Your skills
+                        Your Skills
                     </TabsTrigger>
                     <TabsTrigger value="browse" className="text-center">
                         Browse

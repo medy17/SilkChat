@@ -157,7 +157,7 @@ function AgentPromptButton() {
                 onClick={() => void handleCopy()}
             >
                 <CopyStateIcon copied={copied} />
-                <CopyStateLabel copied={copied} label="Copy prompt" />
+                <CopyStateLabel copied={copied} label="Copy Prompt" />
             </Button>
             <DropdownMenu>
                 <DropdownMenuTrigger asChild>
@@ -165,7 +165,7 @@ function AgentPromptButton() {
                         variant="outline"
                         size="sm"
                         className="rounded-l-none px-2"
-                        aria-label="More ways to use the prompt"
+                        aria-label="More Ways to Use the Prompt"
                     >
                         <ChevronDown className="size-4" />
                     </Button>
@@ -173,7 +173,7 @@ function AgentPromptButton() {
                 <DropdownMenuContent align="end">
                     <DropdownMenuItem onSelect={() => void handleCopy()}>
                         <Copy className="size-4" />
-                        Copy prompt for agents
+                        Copy Prompt for Agents
                     </DropdownMenuItem>
                     <DropdownMenuItem onSelect={() => openChat("https://chatgpt.com/?q=")}>
                         <OpenAIIcon className="size-4" />
@@ -352,7 +352,7 @@ function OllamaGuidePage() {
                     search={{ tab: "providers" }}
                 />
             }
-            title="Ollama guide"
+            title="Ollama Guide"
             description="How to put your Ollama server online safely, or have your coding agent set it up."
             action={<AgentPromptButton />}
         >

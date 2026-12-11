@@ -148,10 +148,10 @@ const customer = {
 const picker = (open = true) =>
     createElement(ImpersonationPicker, { open, onOpenChange: vi.fn(), currentUserId: "owner" })
 const findUser = (identifier = "customer@example.com") => {
-    fireEvent.change(screen.getByLabelText("Email address or user ID"), {
+    fireEvent.change(screen.getByLabelText("Email Address or User ID"), {
         target: { value: identifier }
     })
-    fireEvent.click(screen.getByRole("button", { name: "Find user" }))
+    fireEvent.click(screen.getByRole("button", { name: "Find User" }))
 }
 
 describe("impersonation confirmation", () => {
@@ -165,14 +165,14 @@ describe("impersonation confirmation", () => {
         )
         render(picker())
         expect(lookup).not.toHaveBeenCalled()
-        fireEvent.change(screen.getByLabelText("Email address or user ID"), {
+        fireEvent.change(screen.getByLabelText("Email Address or User ID"), {
             target: { value: customer.email }
         })
         expect(lookup).not.toHaveBeenCalled()
-        fireEvent.click(screen.getByRole("button", { name: "Find user" }))
+        fireEvent.click(screen.getByRole("button", { name: "Find User" }))
         expect(screen.getByRole("status").textContent).toContain("Loading user")
         expect(
-            (screen.getByRole("button", { name: "Continue as this user" }) as HTMLButtonElement)
+            (screen.getByRole("button", { name: "Continue as This User" }) as HTMLButtonElement)
                 .disabled
         ).toBe(true)
         expect(screen.queryByRole("alert")).toBeNull()
@@ -181,12 +181,12 @@ describe("impersonation confirmation", () => {
         expect(screen.getByText(customer.name)).toBeTruthy()
         expect(screen.getByText("No recorded activity")).toBeTruthy()
         expect(document.activeElement).toBe(
-            screen.getByRole("button", { name: "Continue as this user" })
+            screen.getByRole("button", { name: "Continue as This User" })
         )
         expect(impersonate).not.toHaveBeenCalled()
         impersonate.mockResolvedValue({ data: { user: { id: customer.id } }, error: null })
         await act(async () =>
-            fireEvent.click(screen.getByRole("button", { name: "Continue as this user" }))
+            fireEvent.click(screen.getByRole("button", { name: "Continue as This User" }))
         )
         expect(localStorage.getItem(ACCOUNT_STORAGE_OWNER)).toBe(customer.id)
     })
@@ -203,13 +203,13 @@ describe("impersonation confirmation", () => {
         findUser()
         fireEvent.click(screen.getByRole("button", { name: "Back" }))
         await act(async () => finish(customer))
-        expect(screen.getByLabelText("Email address or user ID")).toBeTruthy()
+        expect(screen.getByLabelText("Email Address or User ID")).toBeTruthy()
         expect(screen.queryByText(customer.name)).toBeNull()
         findUser()
         view.rerender(picker(false))
         view.rerender(picker(true))
         await act(async () => finish(customer))
-        expect((screen.getByLabelText("Email address or user ID") as HTMLInputElement).value).toBe(
+        expect((screen.getByLabelText("Email Address or User ID") as HTMLInputElement).value).toBe(
             ""
         )
         expect(screen.queryByText(customer.name)).toBeNull()

@@ -70,7 +70,7 @@ export function ExistingAttachmentTile({
                 </div>
             )}
             <AttachmentAction
-                label={removed ? "Restore attachment" : "Remove attachment from message"}
+                label={removed ? "Restore Attachment" : "Remove Attachment from Message"}
                 restore={removed}
                 disabled={disabled}
                 onClick={onToggleRemove}

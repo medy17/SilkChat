@@ -264,7 +264,7 @@ describe("ChatActions", () => {
             })
         )
 
-        screen.getByRole("button", { name: "Branch chat" }).click()
+        screen.getByRole("button", { name: "Branch Chat" }).click()
 
         expect(retryMenuMock).toHaveBeenCalled()
         expect(onBranch).toHaveBeenCalledWith(message)
@@ -298,7 +298,7 @@ describe("ChatActions", () => {
         )
 
         expect(screen.getAllByRole("button")).toHaveLength(1)
-        expect(screen.getByRole("button", { name: "Copy message" })).toBeTruthy()
+        expect(screen.getByRole("button", { name: "Copy Message" })).toBeTruthy()
         expect(screen.getByText("GPT 5.4 Mini")).toBeTruthy()
         expect(retryMenuMock).not.toHaveBeenCalled()
     })

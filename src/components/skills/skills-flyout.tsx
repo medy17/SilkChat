@@ -302,7 +302,7 @@ export function SkillsFlyoutPage({
                                             showOthers && "rotate-90"
                                         )}
                                     />
-                                    More skills
+                                    More Skills
                                 </button>
                                 <AnimatedCollapsible open={showOthers}>
                                     <div inert={!showOthers}>
@@ -331,7 +331,7 @@ export function SkillsFlyoutPage({
                     "border-border border-t text-sm"
                 )}
             >
-                Browse skills
+                Browse Skills
                 <ArrowUpRight
                     aria-hidden="true"
                     className="size-4 shrink-0 text-muted-foreground"

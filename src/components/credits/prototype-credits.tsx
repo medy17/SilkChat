@@ -247,7 +247,7 @@ function PrototypeCreditsBody({
                         className="size-8 rounded-[var(--radius-md)]"
                         onClick={() => void handleRefresh()}
                         disabled={shouldAnimateRefresh}
-                        title="Refresh usage"
+                        title="Refresh Usage"
                     >
                         <RefreshCw
                             className={cn(
@@ -255,7 +255,7 @@ function PrototypeCreditsBody({
                                 shouldAnimateRefresh && "animate-spin [animation-duration:800ms]"
                             )}
                         />
-                        <span className="sr-only">Refresh usage</span>
+                        <span className="sr-only">Refresh Usage</span>
                     </Button>
                 </div>
             ) : null}
@@ -368,7 +368,7 @@ const hostedUsagePresetActions: Array<{
     { label: "5h near", payload: { usageScenario: "usage_5h_near_limit" } },
     { label: "5h 0", payload: { usageScenario: "usage_5h_exhausted" } },
     { label: "5h expired", payload: { usageScenario: "usage_5h_expired" } },
-    { label: "Month near", payload: { usageScenario: "usage_monthly_near_limit" } },
+    { label: "Month Near", payload: { usageScenario: "usage_monthly_near_limit" } },
     { label: "Month 0", payload: { usageScenario: "usage_monthly_exhausted" } }
 ]
 
@@ -377,8 +377,8 @@ const periodPresetActions: Array<{
     payload: PrototypeCreditDevStatePayload
 }> = [
     { label: "Default", payload: { periodAnchorPreset: "default" } },
-    { label: "Ends today", payload: { periodAnchorPreset: "ending_today" } },
-    { label: "Ends tomorrow", payload: { periodAnchorPreset: "ending_tomorrow" } }
+    { label: "Ends Today", payload: { periodAnchorPreset: "ending_today" } },
+    { label: "Ends Tomorrow", payload: { periodAnchorPreset: "ending_tomorrow" } }
 ]
 
 function PrototypeCreditDevLab({
@@ -449,13 +449,13 @@ function PrototypeCreditDevLab({
                     onCheckedChange={(checked) => onSetDevCreditState({ isStaff: checked })}
                 />
                 <DevAccessSwitch
-                    label="Bypass usage limits"
+                    label="Bypass Usage Limits"
                     checked={bypassLimits}
                     disabled={disabled}
                     onCheckedChange={(checked) => onSetDevCreditState({ bypassLimits: checked })}
                 />
                 <DevAccessSwitch
-                    label="Bypass tool call limit"
+                    label="Bypass Tool Call Limit"
                     checked={bypassToolCallLimits}
                     disabled={disabled}
                     onCheckedChange={(checked) =>
@@ -588,7 +588,7 @@ export const PrototypeCreditsCard = memo(function PrototypeCreditsCard({
     onSetDevCreditState,
     onRefresh,
     planState,
-    title = "Included usage",
+    title = "Included Usage",
     headerAction,
     showPlanHeader = true,
     userId,

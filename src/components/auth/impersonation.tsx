@@ -282,7 +282,7 @@ export function ImpersonationPicker({
                 className="top-[30%] max-h-[calc(70dvh-1rem)] translate-y-0 overflow-y-auto rounded-lg outline-none"
             >
                 <DialogHeader>
-                    <DialogTitle>Impersonate user</DialogTitle>
+                    <DialogTitle>Impersonate User</DialogTitle>
                     <DialogDescription>Log-in as a different user.</DialogDescription>
                 </DialogHeader>
                 {loading || user ? (
@@ -302,7 +302,7 @@ export function ImpersonationPicker({
                                         )
                                 }}
                             >
-                                Continue as this user
+                                Continue as This User
                             </Button>
                         </div>
                     </>
@@ -312,7 +312,7 @@ export function ImpersonationPicker({
                             <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
                             <Input
                                 ref={inputRef}
-                                aria-label="Email address or user ID"
+                                aria-label="Email Address or User ID"
                                 placeholder="Enter an email address or user ID"
                                 autoComplete="off"
                                 spellCheck={false}
@@ -338,7 +338,7 @@ export function ImpersonationPicker({
                         )}
                         <div className="flex justify-end">
                             <Button type="submit" disabled={!identifier.trim()}>
-                                Find user
+                                Find User
                             </Button>
                         </div>
                     </form>

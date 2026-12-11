@@ -40,7 +40,7 @@ const BILLING_FACTS = [
 const REFUND_GROUPS = [
     {
         Icon: RotateCcw,
-        title: "When you can get a refund",
+        title: "When You Can Get a Refund",
         items: [
             "You have a right to a full refund within 14 days of the purchase date if you are a customer in the EU, EEA, or UK, and you have not utilized your subscription during that time.",
             `If you were charged in error, such as a duplicate charge or a renewal after you canceled, contact us at ${SUPPORT_EMAIL}. Our team will work with you to correct reported issues in the form of partial and/or full refunds, or other appropriate remedies including usage resets.`,
@@ -49,7 +49,7 @@ const REFUND_GROUPS = [
     },
     {
         Icon: CircleSlash2,
-        title: "What isn't refunded",
+        title: "What Isn't Refunded",
         items: [
             "If you cancel your subscription, you will not receive a refund for the current or any earlier billing period. Your subscription benefits will remain available until the end of your active billing period.",
             "If we suspend or terminate your account for breaking our Terms, you are not entitled to a refund.",
@@ -77,7 +77,7 @@ function PricingPage() {
             <style>{LANDING_THEME_CSS}</style>
 
             <header className="mx-auto flex w-full max-w-7xl items-center justify-between px-4 py-2 md:px-6">
-                <Link to="/" aria-label="SilkChat home">
+                <Link to="/" aria-label="SilkChat Home">
                     <LogoMark className="h-auto w-24 md:w-32" />
                 </Link>
                 <div className="flex items-center space-x-1 md:space-x-2">
@@ -107,7 +107,7 @@ function PricingPage() {
             <main className="flex-1">
                 <PricingSection standalone signedIn={isAuthenticated} />
 
-                <section aria-label="Billing details" className="pb-20 md:pb-28">
+                <section aria-label="Billing Details" className="pb-20 md:pb-28">
                     <dl className="mx-auto grid w-full max-w-4xl gap-x-10 gap-y-8 px-5 sm:grid-cols-3 md:px-8">
                         {BILLING_FACTS.map(({ Icon, title, body }) => (
                             <div key={title} className="flex gap-4 sm:flex-col">
@@ -137,7 +137,7 @@ function PricingPage() {
                                 id="refund-policy"
                                 className="mb-5 text-balance font-medium text-3xl leading-[1.05] [color:var(--landing-fg)] md:text-4xl"
                             >
-                                Refund policy
+                                Refund Policy
                             </h2>
                             <p className="leading-relaxed [color:var(--landing-muted)]">
                                 Under our Terms, subscription payments are non-refundable by

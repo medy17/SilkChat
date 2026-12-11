@@ -175,7 +175,7 @@ export function PersonaHeroSection() {
                             size="lg"
                             className="h-14 gap-2 px-8 font-semibold text-lg shadow-lg shadow-primary/20 transition-all hover:scale-105 active:scale-95"
                         >
-                            Start chatting free
+                            Start Chatting Free
                             <ArrowRight className="size-5" />
                         </Button>
                     </Link>
@@ -241,7 +241,7 @@ export function PersonaHeroSection() {
                             index === 4 && "hidden lg:block"
                         )}
                     >
-                        <div className="-left-12 -right-12 absolute inset-y-0 [transform:skewX(7deg)]">
+                        <div className="absolute inset-y-0 -right-12 -left-12 [transform:skewX(7deg)]">
                             <img
                                 src={getHeroGenreImageUrl(card.imagePath)}
                                 alt={card.genre}
@@ -265,7 +265,7 @@ export function PersonaHeroSection() {
                 style={{ willChange: "transform, opacity" }}
             >
                 <div className="flex flex-col items-center gap-3 sm:flex-row">
-                    <ul className="-space-x-2.5 flex shrink-0">
+                    <ul className="flex shrink-0 -space-x-2.5">
                         {showcasePersonas.map((persona) => (
                             <li key={persona.id} className="shrink-0">
                                 <img

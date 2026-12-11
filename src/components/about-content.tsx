@@ -4,11 +4,11 @@ import type { ReactNode } from "react"
 
 const FEATURES = [
     {
-        title: "Every major model",
+        title: "Every Major Model",
         body: "Chat with models from OpenAI, Anthropic, Google, and more in one place, and compare their answers to the same question."
     },
     {
-        title: "Switch mid-conversation",
+        title: "Switch Mid-Conversation",
         body: "Change models partway through a thread. Your history, attachments, and characters carry over."
     },
     {
@@ -20,7 +20,7 @@ const FEATURES = [
         body: "Image generation with resolution and variant control, organized in a library built for generating in bulk."
     },
     {
-        title: "Threads that behave like documents",
+        title: "Threads That Behave like Documents",
         body: "Branch a conversation at any message, share it, or export and import whole threads."
     },
     {
@@ -32,38 +32,38 @@ const FEATURES = [
         body: "Connect your own API keys, including OpenRouter, or add custom models and endpoints alongside the built-in catalog."
     },
     {
-        title: "Web search",
+        title: "Web Search",
         body: "Let a model search the web when a question needs current information."
     },
     {
-        title: "Memory across conversations",
+        title: "Memory Across Conversations",
         body: "Memory helps SilkChat pick up where you left off. Turn it on or off whenever you send a message."
     },
     {
-        title: "Reasoning control",
+        title: "Reasoning Control",
         body: "Set how hard a model thinks per message, on models that support adjustable reasoning effort."
     }
 ]
 
 const PRINCIPLES = [
     {
-        title: "Private by default",
+        title: "Private by Default",
         body: "Persona chats stay private — never in a public gallery, never used to train models."
     },
     {
-        title: "No model lock-in",
+        title: "No Model Lock-In",
         body: "Switch models mid-conversation and keep your characters and history."
     },
     {
-        title: "Streams that survive",
+        title: "Streams That Survive",
         body: "A response keeps generating through a refresh, a dropped connection, or a second device."
     },
     {
-        title: "Speed is a feature",
+        title: "Speed Is a Feature",
         body: "Aggressive caching and optimistic updates keep it fast, even on a slow connection."
     },
     {
-        title: "Independently built",
+        title: "Independently Built",
         body: "No company, just a developer. Feedback reaches the person who can act on it."
     }
 ]
@@ -75,7 +75,7 @@ const BET =
 export function AboutContent({ compact = false }: { compact?: boolean }) {
     return (
         <div className={cn(compact && "space-y-8")}>
-            <AboutRow title="What it is" compact={compact} gapClassName="gap-y-5">
+            <AboutRow title="What It Is" compact={compact} gapClassName="gap-y-5">
                 <div
                     className={cn(
                         "max-w-2xl",
@@ -115,7 +115,7 @@ export function AboutContent({ compact = false }: { compact?: boolean }) {
                 </div>
             )}
 
-            <AboutRow title="Everything inside" compact={compact}>
+            <AboutRow title="Everything Inside" compact={compact}>
                 <div className={cn("flex max-w-2xl flex-wrap", compact ? "gap-2" : "gap-2.5")}>
                     {FEATURES.map((feature) => (
                         <span
@@ -133,7 +133,7 @@ export function AboutContent({ compact = false }: { compact?: boolean }) {
                 </div>
             </AboutRow>
 
-            <AboutRow title="What I stand for" compact={compact} gapClassName="gap-y-8">
+            <AboutRow title="What I Stand For" compact={compact} gapClassName="gap-y-8">
                 <div
                     className={cn(
                         "grid max-w-2xl grid-cols-1 sm:grid-cols-2",
@@ -163,7 +163,7 @@ export function AboutContent({ compact = false }: { compact?: boolean }) {
                 </div>
             </AboutRow>
 
-            <AboutRow title="The maker" compact={compact}>
+            <AboutRow title="The Maker" compact={compact}>
                 <div
                     className={cn(
                         "flex max-w-2xl",

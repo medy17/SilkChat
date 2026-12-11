@@ -118,7 +118,7 @@ function OperatorCaseRows({ moderationCase }: { moderationCase: OperatorCase }) 
             {moderationCase.internalNote &&
                 row(
                     "notes",
-                    "Moderators' notes",
+                    "Moderators' Notes",
                     <span className="whitespace-pre-wrap">{moderationCase.internalNote}</span>
                 )}
         </>
@@ -162,7 +162,7 @@ export function CaseActions({ moderationCase }: { moderationCase: OperatorCase }
     )
     const longer =
         currentEnd === null ? [] : lengthOptions.filter((days) => now + days * DAY_MS > currentEnd)
-    const durationLabel = moderationCase.action === "strike" ? "Expires in" : "Ends in"
+    const durationLabel = moderationCase.action === "strike" ? "Expires In" : "Ends In"
     const change = ({ note, days }: { note?: string; days?: number }) =>
         changeEnd({ caseId: moderationCase.id, days: days ?? 1, note })
     const dialog = (kind: CaseEdit) => ({
@@ -328,7 +328,7 @@ function DataCopyStep({
                     <Button
                         variant="outline"
                         size="icon"
-                        aria-label="Copy ZIP password"
+                        aria-label="Copy ZIP Password"
                         className="shrink-0 rounded-[var(--radius-md)]"
                         onClick={() =>
                             void navigator.clipboard.writeText(password).then(() => setCopied(true))
@@ -347,7 +347,7 @@ function DataCopyStep({
     return (
         <div className="space-y-5">
             <StepHeader
-                title="Send data copy"
+                title="Send Data Copy"
                 description={`Emails an encrypted ZIP link to ${email}.`}
             />
             {nextRequestAt !== null && (
@@ -366,7 +366,7 @@ function DataCopyStep({
                     ) : (
                         <Download className="size-4" />
                     )}
-                    Prepare export
+                    Prepare Export
                 </Button>
             </div>
         </div>
@@ -461,7 +461,7 @@ export function ModerationUserPanel({
                                                 onClick={() => setStep("data-copy")}
                                             >
                                                 <Download className="size-4" />
-                                                Send data copy
+                                                Send Data Copy
                                             </Button>
                                             <Button onClick={() => setStep("moderate")}>
                                                 <Gavel className="size-4" />

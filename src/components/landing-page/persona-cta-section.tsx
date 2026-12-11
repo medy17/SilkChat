@@ -23,7 +23,7 @@ export function PersonaCtaSection() {
                 </p>
                 <div className="flex flex-wrap justify-center gap-3">
                     <SignInButton className="gap-2" redirect={PERSONA_ONBOARDING_PATH}>
-                        Start chatting free
+                        Start Chatting Free
                         <ArrowRight className="size-4" />
                     </SignInButton>
                     <a href="https://github.com/medy17/silkchat" target="_blank" rel="noreferrer">

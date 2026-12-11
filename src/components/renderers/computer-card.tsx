@@ -130,7 +130,7 @@ export const ComputerRequestCard = memo(
                     <>
                         <SpotlightHeader
                             className="pt-4"
-                            title="Give Silky a computer?"
+                            title="Give Silky a Computer?"
                             action={
                                 <>
                                     <Button
@@ -147,7 +147,7 @@ export const ComputerRequestCard = memo(
                                             )
                                         }
                                     >
-                                        Not now
+                                        Not Now
                                     </Button>
                                     <Button
                                         type="button"
@@ -262,7 +262,7 @@ function ComputerRunStep({ run }: { run: MessageComputerRun }) {
                     {typeof run.exitCode === "number" && (
                         <ComputerDisclosure label="Details">
                             <dl className="text-xs">
-                                <ComputerDetailItem label="Exit code" value={run.exitCode} />
+                                <ComputerDetailItem label="Exit Code" value={run.exitCode} />
                             </dl>
                         </ComputerDisclosure>
                     )}

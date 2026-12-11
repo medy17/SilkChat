@@ -137,7 +137,7 @@ export function PdfFilePreview({ url, filename }: { url: string; filename: strin
                     className="size-8 shrink-0"
                     disabled={!documentProxy || pageNumber <= 1}
                     onClick={() => setPageNumber((current) => Math.max(1, current - 1))}
-                    aria-label="Previous PDF page"
+                    aria-label="Previous PDF Page"
                 >
                     <ChevronLeft className="size-4" />
                 </Button>
@@ -151,7 +151,7 @@ export function PdfFilePreview({ url, filename }: { url: string; filename: strin
                     className="size-8 shrink-0"
                     disabled={!documentProxy || pageNumber >= pageCount}
                     onClick={() => setPageNumber((current) => Math.min(pageCount, current + 1))}
-                    aria-label="Next PDF page"
+                    aria-label="Next PDF Page"
                 >
                     <ChevronRight className="size-4" />
                 </Button>
@@ -163,7 +163,7 @@ export function PdfFilePreview({ url, filename }: { url: string; filename: strin
                     className="size-8 shrink-0"
                     disabled={!documentProxy || zoom <= 0.75}
                     onClick={() => setZoom((current) => Math.max(0.75, current - 0.25))}
-                    aria-label="Zoom out"
+                    aria-label="Zoom Out"
                 >
                     <Minus className="size-4" />
                 </Button>
@@ -177,7 +177,7 @@ export function PdfFilePreview({ url, filename }: { url: string; filename: strin
                     className="size-8 shrink-0"
                     disabled={!documentProxy || zoom >= 2}
                     onClick={() => setZoom((current) => Math.min(2, current + 0.25))}
-                    aria-label="Zoom in"
+                    aria-label="Zoom In"
                 >
                     <Plus className="size-4" />
                 </Button>
@@ -203,7 +203,7 @@ export function PdfFilePreview({ url, filename }: { url: string; filename: strin
                             size="sm"
                             onClick={() => setLoadAttempt((current) => current + 1)}
                         >
-                            Try again
+                            Try Again
                         </Button>
                     </div>
                 ) : (

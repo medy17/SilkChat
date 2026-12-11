@@ -54,7 +54,7 @@ export const StickToBottomButton = ({
                         variant="ghost"
                         className="h-7.5 rounded-full text-foreground transition-all duration-200 hover:bg-accent"
                     >
-                        <span className="inline-block">Scroll to bottom</span>
+                        <span className="inline-block">Scroll to Bottom</span>
                         <ChevronDown className="mt-0.5 h-4 w-4" />
                     </Button>
                 </motion.div>

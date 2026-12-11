@@ -171,10 +171,10 @@ export type WalkthroughStep = {
 }
 
 export const walkthroughSteps: WalkthroughStep[] = [
-    { title: "Name it and give it a face" },
-    { title: "Describe how it thinks" },
-    { title: "Feed it openers and lore compendiums" },
-    { title: "Pick a model and save" }
+    { title: "Name It and Give It a Face" },
+    { title: "Describe How It Thinks" },
+    { title: "Feed It Openers and Lore Compendiums" },
+    { title: "Pick a Model and Save" }
 ]
 
 export type PersonaValueBlock = {

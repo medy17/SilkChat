@@ -89,11 +89,11 @@ export const getProviderIcon = (model: DisplayModel, isCustom: boolean) => {
             case "meta":
                 return <MetaIcon className="size-4" />
             default:
-                return <Badge className="text-xs">Built-in</Badge>
+                return <Badge className="text-xs">Built-In</Badge>
         }
     }
 
-    return <Badge className="text-xs">Built-in</Badge>
+    return <Badge className="text-xs">Built-In</Badge>
 }
 
 export const getProviderSectionIcon = (

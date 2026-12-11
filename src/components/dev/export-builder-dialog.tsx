@@ -230,7 +230,7 @@ export function ExportBuilderDialog({
                 className="flex h-[min(56rem,calc(100dvh-2rem))] flex-col gap-0 overflow-hidden rounded-[var(--radius-xl)] p-0 sm:max-w-6xl"
             >
                 <DialogHeader className="border-b px-5 py-4">
-                    <DialogTitle>Export builder</DialogTitle>
+                    <DialogTitle>Export Builder</DialogTitle>
                     <DialogDescription>
                         Write a conversation and get the file a real export would produce.
                     </DialogDescription>
@@ -273,7 +273,7 @@ export function ExportBuilderDialog({
                                     onClick={addMessage}
                                 >
                                     <Plus />
-                                    {nextRole === "user" ? "Add a user message" : "Add a reply"}
+                                    {nextRole === "user" ? "Add a User Message" : "Add a Reply"}
                                 </Button>
                             </div>
                         </div>
@@ -297,7 +297,7 @@ export function ExportBuilderDialog({
                         onClick={() => fileInputRef.current?.click()}
                     >
                         <FolderOpen />
-                        Open a file
+                        Open a File
                     </Button>
                     <Button
                         type="button"
@@ -307,7 +307,7 @@ export function ExportBuilderDialog({
                         onClick={resetDraft}
                     >
                         <RotateCcw />
-                        Start over
+                        Start Over
                     </Button>
                     <input
                         ref={fileInputRef}
@@ -488,7 +488,7 @@ function MessageEditor({
                 {!isUser && (
                     <input
                         list={modelListId}
-                        aria-label="Model name"
+                        aria-label="Model Name"
                         placeholder="Model name"
                         value={message.modelName}
                         onChange={(event) => onChange({ modelName: event.target.value })}
@@ -497,7 +497,7 @@ function MessageEditor({
                 )}
                 <div className="ml-auto flex shrink-0 items-center">
                     <IconButton
-                        label="Add an attachment link"
+                        label="Add an Attachment Link"
                         onClick={() =>
                             onChange({
                                 attachments: [...message.attachments, createDraftAttachment()]
@@ -512,7 +512,7 @@ function MessageEditor({
                                 type="button"
                                 size="icon"
                                 variant="ghost"
-                                aria-label="Message actions"
+                                aria-label="Message Actions"
                                 className="size-7 shrink-0 rounded-[var(--radius-md)] text-muted-foreground [&_svg]:size-3.5"
                             >
                                 <MoreHorizontal />
@@ -525,7 +525,7 @@ function MessageEditor({
                             </DropdownMenuItem>
                             <DropdownMenuItem disabled={isLast} onClick={() => onMove(1)}>
                                 <ArrowDown className="size-4" />
-                                Move down
+                                Move Down
                             </DropdownMenuItem>
                             <DropdownMenuItem onClick={onDuplicate}>
                                 <CopyPlus className="size-4" />
@@ -571,7 +571,7 @@ function MessageEditor({
                         className="h-8 min-w-0 flex-[2] text-xs md:text-xs"
                     />
                     <Input
-                        aria-label="Attachment filename"
+                        aria-label="Attachment Filename"
                         placeholder="filename.png"
                         value={attachment.filename}
                         onChange={(event) => {
@@ -581,7 +581,7 @@ function MessageEditor({
                         className="h-8 min-w-0 flex-1 text-xs md:text-xs"
                     />
                     <IconButton
-                        label="Remove attachment"
+                        label="Remove Attachment"
                         onClick={() =>
                             onChange({
                                 attachments: message.attachments.filter(
@@ -660,10 +660,10 @@ function FilePane({
                 <p className="min-w-0 flex-1 truncate font-mono text-muted-foreground text-xs">
                     {exported?.fileName ?? "No file yet"}
                 </p>
-                <IconButton label="Copy markdown" disabled={!exported} onClick={onCopy}>
+                <IconButton label="Copy Markdown" disabled={!exported} onClick={onCopy}>
                     <Copy />
                 </IconButton>
-                <IconButton label="Download file" disabled={!exported} onClick={onDownload}>
+                <IconButton label="Download File" disabled={!exported} onClick={onDownload}>
                     <Download />
                 </IconButton>
             </div>

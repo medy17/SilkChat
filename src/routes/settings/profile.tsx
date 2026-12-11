@@ -615,7 +615,7 @@ export function AccountSettingsContent() {
                                                 Security Action
                                             </div>
                                             <div className="text-muted-foreground text-xs">
-                                                Sign out of all other devices
+                                                Sign Out of All Other Devices
                                             </div>
                                         </div>
                                         <Button
@@ -640,7 +640,7 @@ export function AccountSettingsContent() {
 
             <Card>
                 <CardHeader className="flex flex-col sm:grid sm:grid-cols-[1fr_auto] sm:grid-rows-[auto_auto]">
-                    <CardTitle>Export your data</CardTitle>
+                    <CardTitle>Export Your Data</CardTitle>
                     <CardDescription className="max-w-2xl space-y-1">
                         <p>
                             We’ll email you a link to a password-protected ZIP. You can request one
@@ -678,7 +678,7 @@ export function AccountSettingsContent() {
                             ) : (
                                 <Download className="h-4 w-4" />
                             )}
-                            {isExportingAccount ? "Preparing export..." : "Request export"}
+                            {isExportingAccount ? "Preparing export..." : "Request Export"}
                         </Button>
                     </CardAction>
                 </CardHeader>
@@ -689,8 +689,8 @@ export function AccountSettingsContent() {
                     <AlertDialogHeader>
                         <AlertDialogTitle>
                             {accountExportKey
-                                ? "Save your ZIP password"
-                                : "Export your SilkChat data"}
+                                ? "Save Your ZIP Password"
+                                : "Export Your SilkChat Data"}
                         </AlertDialogTitle>
                         <AlertDialogDescription>
                             {accountExportKey
@@ -715,7 +715,7 @@ export function AccountSettingsContent() {
                                             variant="outline"
                                             size="icon"
                                             className="shrink-0 rounded-[var(--radius-md)]"
-                                            aria-label="Copy ZIP password"
+                                            aria-label="Copy ZIP Password"
                                             onClick={() => void handleCopyAccountExportKey()}
                                         >
                                             <CopyStateIcon
@@ -725,7 +725,7 @@ export function AccountSettingsContent() {
                                         </Button>
                                     </TooltipTrigger>
                                     <TooltipContent className="z-[80]">
-                                        {accountExportKeyCopied ? "Copied!" : "Copy password"}
+                                        {accountExportKeyCopied ? "Copied!" : "Copy Password"}
                                     </TooltipContent>
                                 </Tooltip>
                             </div>
@@ -784,7 +784,7 @@ export function AccountSettingsContent() {
                             {accountExportAvailability?.siteKey && (
                                 <div className="space-y-2">
                                     <div>
-                                        <div className="font-medium text-sm">Security check</div>
+                                        <div className="font-medium text-sm">Security Check</div>
                                         <p className="text-muted-foreground text-xs">
                                             Confirm you’re human to continue.
                                         </p>
@@ -823,7 +823,7 @@ export function AccountSettingsContent() {
                                     onClick={() => void handleExportAccount()}
                                 >
                                     <Download className="h-4 w-4" />
-                                    Request export
+                                    Request Export
                                 </Button>
                             </>
                         )}
@@ -838,7 +838,7 @@ export function AccountSettingsContent() {
                 <CardContent>
                     <div className="flex flex-col gap-4 rounded-[var(--radius-lg)] border border-destructive/30 bg-destructive/5 p-4 sm:flex-row sm:items-center sm:justify-between">
                         <div className="space-y-1">
-                            <div className="font-medium text-sm">Delete account</div>
+                            <div className="font-medium text-sm">Delete Account</div>
                             <div className="max-w-2xl text-muted-foreground text-sm">
                                 Permanently delete your SilkChat account and all associated data.
                                 This action cannot be undone.
@@ -883,7 +883,7 @@ export function AccountSettingsContent() {
 
                     <div className="space-y-4">
                         <div className="space-y-2">
-                            <Label htmlFor="delete-confirmation-phrase">Confirmation phrase</Label>
+                            <Label htmlFor="delete-confirmation-phrase">Confirmation Phrase</Label>
                             <Input
                                 id="delete-confirmation-phrase"
                                 value={deleteConfirmationPhrase}
@@ -947,7 +947,7 @@ export function AccountSettingsContent() {
                             onClick={handleRequestAccountDeletion}
                         >
                             <Trash2 className="h-4 w-4" />
-                            {isRequestingDeletion ? "Requesting..." : "Request deletion"}
+                            {isRequestingDeletion ? "Requesting..." : "Request Deletion"}
                         </Button>
                     </AlertDialogFooter>
                 </AlertDialogContent>

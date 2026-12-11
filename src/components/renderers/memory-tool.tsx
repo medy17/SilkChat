@@ -41,21 +41,21 @@ const getErrorMessage = (error: unknown, fallback: string) => {
 
 const operationDetails = {
     add: {
-        title: "Remember this",
+        title: "Remember This",
         description: "Save this for future chats",
         confirmLabel: "Remember",
         completedLabel: "Remembered",
         icon: Plus
     },
     update: {
-        title: "Update memory",
+        title: "Update Memory",
         description: "Replace an existing memory with the corrected version",
         confirmLabel: "Update",
         completedLabel: "Updated",
         icon: Pencil
     },
     forget: {
-        title: "Forget memory",
+        title: "Forget Memory",
         description: "Stop remembering this in future chats",
         confirmLabel: "Forget",
         completedLabel: "Forgotten",

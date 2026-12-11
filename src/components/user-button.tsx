@@ -139,12 +139,12 @@ export function UserButton() {
                             }
                         >
                             <ArrowLeft className="h-4 w-4" />
-                            <span>Return to my account</span>
+                            <span>Return to My Account</span>
                         </DropdownMenuItem>
                     ) : currentUser?.canImpersonate ? (
                         <DropdownMenuItem onClick={() => setImpersonationOpen(true)}>
                             <UserIcon className="h-4 w-4" />
-                            <span>Impersonate user</span>
+                            <span>Impersonate User</span>
                         </DropdownMenuItem>
                     ) : null}
                 </DropdownMenuContent>

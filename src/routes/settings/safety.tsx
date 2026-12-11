@@ -55,7 +55,7 @@ function AppealAction({
                 href={`mailto:${supportEmail}?subject=${encodeURIComponent(`Appeal: case ${moderationCase.caseId}`)}`}
                 className="text-muted-foreground text-xs underline underline-offset-2 hover:text-primary"
             >
-                Appeal by email
+                Appeal by Email
             </a>
         )
     }

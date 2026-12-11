@@ -122,7 +122,7 @@ export function SelectionToolbar({
                             variant="ghost"
                             onClick={onSelectAllThreads}
                             disabled={isApplyingSelectionAction}
-                            title="Select all loaded threads"
+                            title="Select All Loaded Threads"
                         >
                             <CheckCheck className="h-4 w-4" />
                         </Button>
@@ -133,7 +133,7 @@ export function SelectionToolbar({
                             variant="ghost"
                             onClick={onBulkTogglePin}
                             disabled={isApplyingSelectionAction || !isPinStateResolved}
-                            title={areAllSelectedThreadsPinned ? "Unpin selected" : "Pin selected"}
+                            title={areAllSelectedThreadsPinned ? "Unpin Selected" : "Pin Selected"}
                         >
                             <Pin className="h-4 w-4" />
                         </Button>
@@ -144,7 +144,7 @@ export function SelectionToolbar({
                             variant="ghost"
                             onClick={onOpenBulkMoveDialog}
                             disabled={isApplyingSelectionAction}
-                            title="Move selected"
+                            title="Move Selected"
                         >
                             <FolderOpen className="h-4 w-4" />
                         </Button>
@@ -155,7 +155,7 @@ export function SelectionToolbar({
                             variant="ghost"
                             onClick={onOpenBulkDeleteDialog}
                             disabled={isApplyingSelectionAction}
-                            title="Delete selected"
+                            title="Delete Selected"
                         >
                             <Trash2 className="h-4 w-4" />
                         </Button>
@@ -167,7 +167,7 @@ export function SelectionToolbar({
                                     size="icon"
                                     variant="ghost"
                                     disabled={isApplyingSelectionAction}
-                                    title="More actions"
+                                    title="More Actions"
                                 >
                                     <MoreHorizontal className="h-4 w-4" />
                                 </Button>
@@ -180,14 +180,14 @@ export function SelectionToolbar({
                                     >
                                         <Pin className="h-4 w-4" />
                                         {areAllSelectedThreadsPinned
-                                            ? "Unpin selected"
-                                            : "Pin selected"}
+                                            ? "Unpin Selected"
+                                            : "Pin Selected"}
                                     </DropdownMenuItem>
                                 )}
                                 {overflowActions.includes("move") && (
                                     <DropdownMenuItem onClick={onOpenBulkMoveDialog}>
                                         <FolderOpen className="h-4 w-4" />
-                                        Move selected
+                                        Move Selected
                                     </DropdownMenuItem>
                                 )}
                                 {overflowActions.includes("delete") && (
@@ -196,7 +196,7 @@ export function SelectionToolbar({
                                         className="text-destructive focus:text-destructive"
                                     >
                                         <Trash2 className="h-4 w-4" />
-                                        Delete selected
+                                        Delete Selected
                                     </DropdownMenuItem>
                                 )}
                             </DropdownMenuContent>
@@ -207,7 +207,7 @@ export function SelectionToolbar({
                         variant="ghost"
                         onClick={onExitSelectionMode}
                         disabled={isApplyingSelectionAction}
-                        title="Exit selection"
+                        title="Exit Selection"
                     >
                         <X className="h-4 w-4" />
                     </Button>

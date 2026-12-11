@@ -81,14 +81,14 @@ export function Header() {
                                             className="h-8 w-8 text-muted-foreground transition-colors hover:text-foreground"
                                             onClick={handleNewChat}
                                             disabled={isNewChat || !isSidebarCollapsed}
-                                            aria-label="New chat"
+                                            aria-label="New Chat"
                                         >
                                             <Plus className="h-4 w-4" />
                                         </Button>
                                     </span>
                                 </TooltipTrigger>
                                 <TooltipContent side="bottom" sideOffset={4}>
-                                    New chat
+                                    New Chat
                                 </TooltipContent>
                             </Tooltip>
                         )}
@@ -142,8 +142,8 @@ export function Header() {
                             aria-expanded={areHeaderActionsVisible}
                             aria-label={
                                 areHeaderActionsVisible
-                                    ? "Hide header actions"
-                                    : "Show header actions"
+                                    ? "Hide Header Actions"
+                                    : "Show Header Actions"
                             }
                         >
                             <ChevronLeft

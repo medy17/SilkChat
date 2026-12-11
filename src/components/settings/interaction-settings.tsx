@@ -56,7 +56,7 @@ function HapticsSetting() {
                     id="haptics"
                     checked={hapticsEnabled}
                     onCheckedChange={handleHapticsToggle}
-                    aria-label="Enable haptics"
+                    aria-label="Enable Haptics"
                     aria-describedby="haptics-description"
                 />
             </div>
@@ -99,7 +99,7 @@ function ComposerSetting() {
             <div className="flex items-start justify-between gap-4">
                 <div className="space-y-1.5">
                     <Label htmlFor="invert-send-newline" className="text-base">
-                        Invert send and new line
+                        Invert Send and New Line
                     </Label>
                     <p
                         id="invert-send-newline-description"
