@@ -1067,7 +1067,7 @@ const GeneratedImageItem = memo(
                     {onStartSelection && !isSelectionMode && (
                         <>
                             <ContextMenuItem onClick={onStartSelection}>
-                                <CheckSquare2 className="mr-2 h-4 w-4" />
+                                <CheckSquare2 className="h-4 w-4" />
                                 Select Images
                             </ContextMenuItem>
                             <ContextMenuSeparator />
@@ -1078,13 +1078,13 @@ const GeneratedImageItem = memo(
                         <>
                             {onCompareSelected && selectedCount === 2 && (
                                 <ContextMenuItem onClick={onCompareSelected}>
-                                    <Images className="mr-2 h-4 w-4" />
+                                    <Images className="h-4 w-4" />
                                     Compare in New Tab
                                 </ContextMenuItem>
                             )}
                             {onBulkDownload && (
                                 <ContextMenuItem onClick={onBulkDownload}>
-                                    <Download className="mr-2 h-4 w-4" />
+                                    <Download className="h-4 w-4" />
                                     Save Selected
                                 </ContextMenuItem>
                             )}
@@ -1093,76 +1093,65 @@ const GeneratedImageItem = memo(
                                     onClick={isArchivedView ? onBulkRestore : onBulkArchive}
                                 >
                                     {isArchivedView ? (
-                                        <RotateCcw className="mr-2 h-4 w-4" />
+                                        <RotateCcw className="h-4 w-4" />
                                     ) : (
-                                        <Archive className="mr-2 h-4 w-4" />
+                                        <Archive className="h-4 w-4" />
                                     )}
                                     {isArchivedView ? "Restore Selected" : "Archive Selected"}
                                 </ContextMenuItem>
                             )}
-                            <ContextMenuSeparator />
                             {onBulkDelete && (
-                                <ContextMenuItem
-                                    onClick={onBulkDelete}
-                                    className="text-destructive focus:text-destructive"
-                                >
-                                    <Trash2 className="mr-2 h-4 w-4" />
+                                <ContextMenuItem onClick={onBulkDelete} variant="destructive">
+                                    <Trash2 className="h-4 w-4" />
                                     Delete Selected
                                 </ContextMenuItem>
                             )}
                         </>
                     ) : (
                         <>
+                            <ContextMenuItem onClick={handleViewFullResolution}>
+                                <ExternalLink className="h-4 w-4" />
+                                Open Full Resolution
+                            </ContextMenuItem>
                             <ContextMenuItem onClick={handleDownload}>
-                                <Download className="mr-2 h-4 w-4" />
+                                <Download className="h-4 w-4" />
                                 Save Image
                             </ContextMenuItem>
                             <ContextMenuItem onClick={handleCopyImage}>
-                                <Copy className="mr-2 h-4 w-4" />
+                                <Copy className="h-4 w-4" />
                                 Copy Image
                             </ContextMenuItem>
                             {image.prompt && (
                                 <ContextMenuItem onClick={handleCopyPrompt}>
-                                    <Clipboard className="mr-2 h-4 w-4" />
+                                    <Clipboard className="h-4 w-4" />
                                     Copy Prompt
                                 </ContextMenuItem>
                             )}
                             {onToggleImageHidden && (
                                 <ContextMenuItem onClick={onToggleImageHidden}>
                                     {isImageHidden ? (
-                                        <Eye className="mr-2 h-4 w-4" />
+                                        <Eye className="h-4 w-4" />
                                     ) : (
-                                        <EyeOff className="mr-2 h-4 w-4" />
+                                        <EyeOff className="h-4 w-4" />
                                     )}
                                     {isImageHidden ? "Unhide Image" : "Hide Image"}
                                 </ContextMenuItem>
                             )}
-                            <ContextMenuSeparator />
-                            <ContextMenuItem onClick={handleViewFullResolution}>
-                                <ExternalLink className="mr-2 h-4 w-4" />
-                                Open Full Resolution
-                            </ContextMenuItem>
                             {(onArchive || onRestore) && (
                                 <ContextMenuItem onClick={handleArchiveStateChange}>
                                     {isArchivedView ? (
-                                        <RotateCcw className="mr-2 h-4 w-4" />
+                                        <RotateCcw className="h-4 w-4" />
                                     ) : (
-                                        <Archive className="mr-2 h-4 w-4" />
+                                        <Archive className="h-4 w-4" />
                                     )}
                                     {isArchivedView ? "Restore Image" : "Archive Image"}
                                 </ContextMenuItem>
                             )}
                             {onDelete && (
-                                <>
-                                    <ContextMenuSeparator />
-                                    <ContextMenuItem
-                                        onClick={onDelete}
-                                        className="text-destructive focus:text-destructive"
-                                    >
-                                        <Trash2 className="mr-2 h-4 w-4" />
-                                        Delete Image
-                                    </ContextMenuItem>
-                                </>
+                                <ContextMenuItem onClick={onDelete} variant="destructive">
+                                    <Trash2 className="h-4 w-4" />
+                                    Delete Image
+                                </ContextMenuItem>
                             )}
                         </>
                     )}
