@@ -100,6 +100,7 @@ export function ArtifactsSection({
     const [artifactCount, setArtifactCount] = useState(0)
 
     const turn = useTransform(progress, [-0.45, 0.15], [-14, 0])
+    // Starts past the right edge on phones, so the section clips it.
     const slide = useTransform(progress, [-0.45, 0.15], [60, 0])
     // The preview only "renders" once the code above has finished arriving.
     const previewOpacity = useTransform(progress, [0.02, 0.25], [0.15, 1])
@@ -110,7 +111,7 @@ export function ArtifactsSection({
         <section
             id="artifacts"
             ref={sceneRef}
-            className="border-t py-20 [border-color:var(--landing-border)] md:py-32"
+            className="overflow-x-clip border-t py-20 [border-color:var(--landing-border)] md:py-32"
         >
             <div className="mx-auto grid w-full max-w-7xl items-center gap-12 px-5 md:grid-cols-[0.85fr_1.15fr] md:px-8 lg:gap-20">
                 <div>

@@ -400,7 +400,7 @@ function PrivacyDemo({ active, reduced }: DemoProps) {
 // The page's closing act: a map of every chapter that, with the footer,
 // fills the last screen. Each tile jumps back to its section and previews it
 // on hover; only the large tile leaves the page, for sign-in, and it carries
-// the closing headline.
+// the closing headline. Phones can't show the map at once, so there it comes last.
 export function BentoSection({ containerRef }: { containerRef: RefObject<HTMLDivElement | null> }) {
     const reduced = useReducedMotion() === true
     const tile = { containerRef, reduced }
@@ -418,7 +418,10 @@ export function BentoSection({ containerRef }: { containerRef: RefObject<HTMLDiv
                     variants={{ hidden: {}, shown: { transition: { staggerChildren: 0.06 } } }}
                     className="grid grid-flow-dense auto-rows-[9rem] grid-cols-2 gap-3 md:auto-rows-[8.5rem] md:grid-cols-4"
                 >
-                    <motion.li variants={tileMotion} className="col-span-2 row-span-2">
+                    <motion.li
+                        variants={tileMotion}
+                        className="col-span-2 row-span-2 max-md:order-last"
+                    >
                         <Link
                             to="/auth/$pathname"
                             params={{ pathname: "login" }}

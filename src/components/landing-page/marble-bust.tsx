@@ -7,7 +7,7 @@ function orbitImage(src: string, sourceWidth: number, fraction: number) {
         sourceWidth,
         sizes: [
             `(max-width: 39rem) and (max-height: 46rem) calc(clamp(9rem, 68svh - 14rem, 32svh) * ${fraction})`,
-            `(max-width: 39rem) calc(min(77vw, 39svh, 26rem) * 1.1 * ${fraction})`,
+            `(max-width: 39rem) calc(min(64vw, 33svh, 24rem) * 1.1 * ${fraction})`,
             `(max-aspect-ratio: 1/1) calc(min(77vw, 39svh, 26rem) * 1.1 * ${fraction})`,
             `calc(min(32vw, 51svh, 42rem) * ${fraction})`
         ].join(", ")

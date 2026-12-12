@@ -1,7 +1,7 @@
 "use client"
 
 import { Link } from "@tanstack/react-router"
-import { ArrowRight } from "lucide-react"
+import { ArrowDown, ArrowRight } from "lucide-react"
 import {
     easeInOut,
     type MotionStyle,
@@ -19,7 +19,7 @@ import Minds from "@/assets/hero/minds.svg"
 import One from "@/assets/hero/one.svg"
 import { GithubIcon } from "@/components/brand-icons"
 import { MarbleBust, wreathImage } from "@/components/landing-page/marble-bust"
-import { SilkBackdrop } from "@/components/landing-page/shared"
+import { SilkBackdrop, scrollToSection } from "@/components/landing-page/shared"
 import { MagneticButton } from "@/components/magnetic-button"
 import { Button } from "@/components/ui/button"
 import { useMediaQuery } from "@/hooks/use-media-query"
@@ -119,7 +119,8 @@ function HeroActions() {
 }
 
 // The bust opens as the page scrolls: the wreath and headline fade, the crown lifts,
-// and the collage unfolds. Reduced motion and short screens get the closed bust.
+// and the collage unfolds. Phones save the second half of the headline for the opened
+// bust, so neither screen is crowded or empty. Reduced motion and short screens get the closed bust.
 export function HeroSection({ containerRef }: { containerRef: RefObject<HTMLDivElement | null> }) {
     const mode = useThemeStore((state) => state.themeState.currentMode)
     const resolvedMode = useResolvedThemeMode(mode)
@@ -146,6 +147,9 @@ export function HeroSection({ containerRef }: { containerRef: RefObject<HTMLDivE
     const spin = useTransform(() => (halo.get() === 0 ? "paused" : "running"))
     const lift = useTransform(scrollYProgress, [0.16, 0.59], [0, 1], { ease: easeInOut })
     const bloom = useTransform(scrollYProgress, [0.25, 0.75], [0, 1])
+    const closing = useTransform(scrollYProgress, [0.18, 0.36], [0, 1])
+    const closingY = useTransform(scrollYProgress, [0.18, 0.4], [24, 0])
+    const closingVisibility = useTransform(() => (closing.get() === 0 ? "hidden" : "visible"))
     return (
         <section id="hero" ref={track} className={pinned ? "marble-track" : undefined}>
             <motion.div
@@ -204,6 +208,27 @@ export function HeroSection({ containerRef }: { containerRef: RefObject<HTMLDivE
                         <HeroActions />
                     </motion.div>
                 </div>
+                {pinned && (
+                    <motion.div
+                        className="hero-closing"
+                        style={{ opacity: closing, y: closingY, visibility: closingVisibility }}
+                    >
+                        {/* The h1 already reads this line to screen readers. */}
+                        <span className="hero-closing-phrase" aria-hidden="true">
+                            <One />
+                            <Chat />
+                        </span>
+                        <Button
+                            variant="ghost"
+                            size="lg"
+                            className="h-11 text-base"
+                            onClick={() => scrollToSection(containerRef.current, "models")}
+                        >
+                            Explore
+                            <ArrowDown />
+                        </Button>
+                    </motion.div>
+                )}
             </motion.div>
         </section>
     )
