@@ -203,7 +203,7 @@ export function ImageGallerySection({
                     </h2>
                     <p className="mb-8 max-w-md text-base leading-relaxed [color:var(--landing-muted)] md:text-lg">
                         <RevealedText
-                            text="Envision your ideas with GPT Image 2, Seedream 5 Pro, Nano Banana Pro, FLUX.2 [flex], and more in a first-class library made for concurrent generation and detailed parameters."
+                            text="Picture a mountain range floating above the clouds. Describe it once, try a few image models, and see which one comes closest to what you imagined."
                             progress={progress}
                             reduced={reduced}
                         />

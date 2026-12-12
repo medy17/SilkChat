@@ -15,6 +15,7 @@ import { LANDING_THEME_CSS, SilkBackdrop } from "./landing-page/shared"
 import { SocialProofSection } from "./landing-page/social-proof-section"
 import { StickyNav } from "./landing-page/sticky-nav"
 import { UseCasesSection } from "./landing-page/use-cases-section"
+import "./landing-page/landing-page.css"
 
 export function LandingPage() {
     const containerRef = useRef<HTMLDivElement>(null)
@@ -63,7 +64,7 @@ export function LandingPage() {
                 <StickyNav containerRef={containerRef} />
 
                 <main>
-                    <HeroSection />
+                    <HeroSection containerRef={containerRef} />
                     <ModelsSection containerRef={containerRef} />
                     <ArtifactsSection containerRef={containerRef} />
                     <ImageGallerySection containerRef={containerRef} />

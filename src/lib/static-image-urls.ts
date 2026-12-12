@@ -33,3 +33,29 @@ export const getOptimizedStaticImageUrl = (args: {
     // `/_vercel/image` only exists on Vercel; under local `vite dev` the raw asset
     // is served directly, so fall back to the original path there.
     import.meta.env.DEV ? args.src : buildVercelOptimizedImageUrl(args)
+
+// Only advertise widths the optimizer can serve without enlarging the source.
+export function getResponsiveStaticImageProps({
+    src,
+    sourceWidth,
+    sizes,
+    quality = 75
+}: {
+    src: string
+    sourceWidth: number
+    sizes: string
+    quality?: number
+}) {
+    if (import.meta.env.DEV) return { src }
+
+    const widths = VERCEL_IMAGE_SIZES.filter((width) => width <= sourceWidth)
+    const largest = widths.at(-1)
+    if (!largest) return { src }
+
+    const url = (width: number) => buildVercelOptimizedImageUrl({ src, width, quality })
+    return {
+        src: url(largest),
+        srcSet: widths.map((width) => `${url(width)} ${width}w`).join(", "),
+        sizes
+    }
+}

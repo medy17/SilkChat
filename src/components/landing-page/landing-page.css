@@ -1,0 +1,519 @@
+/* The spacer gives the sticky scene room to open without taking over scrolling. */
+.marble-track::after {
+    content: "";
+    display: block;
+    height: 115svh;
+}
+
+/* Marble and silk */
+.hero-head {
+    --lift-crown: 0;
+    --bloom: 0;
+    --halo: 1;
+    --orbit-width: min(32vw, 51svh, 42rem);
+    --hero-light: var(--background);
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    flex-direction: column;
+    min-height: 100svh;
+    overflow: clip;
+    color: var(--foreground);
+    background-color: var(--background);
+    padding-top: var(--app-header-height);
+}
+
+.marble-track .hero-head {
+    position: sticky;
+    top: 0;
+}
+
+.dark .hero-head {
+    --hero-light: var(--foreground);
+}
+
+.hero-head .hero-content {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: clamp(1rem, 3svh, 2.5rem);
+    width: min(92%, 124rem);
+    margin-inline: auto;
+    padding-bottom: clamp(2rem, 6svh, 5rem);
+    font-size: clamp(1rem, 1.45vw, 1.25rem);
+    text-align: center;
+}
+
+/* Reserve the middle of the headline for the sculpture. */
+.hero-headline {
+    display: grid;
+    place-items: center;
+}
+
+.hero-head h1 {
+    grid-area: 1 / 1;
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr var(--orbit-width) 1fr;
+    column-gap: min(1.5vw, 1.75rem);
+    align-items: center;
+    font-size: min(5.88vw, 10.5svh, 7.85rem);
+    line-height: 0.98;
+    text-wrap: balance;
+}
+
+/* ARP Display 240, outlined on a common baseline so each word can reflow. */
+.hero-phrase {
+    display: flex;
+    flex-direction: column;
+    align-items: start;
+    min-width: 0;
+}
+
+.hero-phrase svg {
+    height: 1.138em;
+    width: auto;
+    max-width: 100%;
+}
+
+.hero-phrase:first-child {
+    justify-self: end;
+    align-items: end;
+    translate: 0 -0.55em;
+}
+
+.hero-phrase:last-child {
+    grid-column: 3;
+    font-size: 1.12em;
+    translate: 0 0.55em;
+}
+
+.hero-head p {
+    margin: 0 auto 1.15em;
+    color: color-mix(in oklab, var(--foreground) 82%, var(--background));
+    font-size: clamp(1.125rem, 1.55vw, 1.375rem);
+    line-height: 1.45;
+    text-wrap: balance;
+}
+
+.hero-portrait {
+    grid-area: 1 / 1;
+    transform: translateY(calc(30% * var(--lift-crown)));
+}
+
+@media (max-width: 32rem) {
+    .hero-actions {
+        gap: 0.5rem;
+    }
+    .hero-actions [data-slot="button"] {
+        padding-inline: 0.7em;
+        height: 3rem;
+        font-size: clamp(0.813rem, 4vw, 1rem);
+    }
+    .hero-actions svg {
+        margin: 0;
+    }
+}
+
+.hero-orbit {
+    --brow: 27.5%;
+    --turn: 36s;
+    --wreath-radius: calc(var(--orbit-width) * 0.413);
+    position: relative;
+    width: var(--orbit-width);
+    aspect-ratio: 4 / 5;
+    perspective: calc(var(--orbit-width) * 3.2);
+    perspective-origin: 50% var(--brow);
+    transform-style: preserve-3d;
+    user-select: none;
+}
+
+.marble-bust {
+    position: absolute;
+    width: 86.5%;
+    aspect-ratio: 3 / 4;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    filter: sepia(0.08) brightness(1.03);
+    pointer-events: none;
+}
+
+.marble-open {
+    position: absolute;
+    inset: 0;
+    opacity: clamp(0, var(--lift-crown) * 14, 1);
+}
+
+.marble-closed {
+    opacity: calc(2 - 14 * var(--lift-crown));
+    position: relative;
+}
+
+.marble-crown {
+    position: absolute;
+    width: 83%;
+    left: calc(9% + 9% * var(--lift-crown));
+    top: calc(1% - 30% * var(--lift-crown));
+    transform: rotate(calc(12deg * var(--lift-crown)));
+}
+
+/* Each cutout starts below the rim, then eases out along its own path. */
+.collage-piece {
+    --remaining: calc((1 - var(--rise)) * (1 - var(--rise)));
+    position: absolute;
+    opacity: clamp(0, var(--rise) * 5, 1);
+    transform: translate(
+            calc(var(--drift) * var(--remaining)),
+            calc(var(--depth) * var(--remaining))
+        )
+        rotate(calc(var(--tilt) * var(--remaining))) scale(calc(1 - 0.45 * var(--remaining)));
+}
+
+.collage-peak {
+    --rise: clamp(0, var(--bloom) * 2.4, 1);
+    --drift: 23%;
+    --depth: 80%;
+    --tilt: 6deg;
+    width: 49%;
+    left: 8%;
+    top: 3%;
+}
+
+.collage-daisy {
+    --rise: clamp(0, (var(--bloom) - 0.05) * 1.8, 1);
+    --drift: 2%;
+    --depth: 68%;
+    --tilt: -29deg;
+    width: 50%;
+    left: 26%;
+    top: -10%;
+}
+
+.collage-saturn {
+    --rise: clamp(0, (var(--bloom) - 0.18) * 1.65, 1);
+    --drift: 49%;
+    --depth: 112%;
+    --tilt: 23deg;
+    width: 64%;
+    left: -11%;
+    top: -16%;
+}
+
+.collage-butterfly {
+    --rise: clamp(0, (var(--bloom) - 0.32) * 1.6, 1);
+    --drift: -75%;
+    --depth: 69%;
+    --tilt: -30deg;
+    width: 43%;
+    left: 62%;
+    top: -10%;
+}
+
+.marble-ink {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    opacity: clamp(0, (var(--bloom) - 0.5) * 6, 0.9);
+    stroke-dasharray: 1;
+    stroke-dashoffset: clamp(0, (1 - var(--bloom)) * 2, 1);
+}
+
+/* Follow the inner edge of the photographed rim on the original 3:4 canvas. */
+.marble-lip {
+    position: absolute;
+    inset: 0;
+    clip-path: polygon(
+        0 14%,
+        15% 14%,
+        16% 15.4%,
+        18% 15.7%,
+        20% 15.6%,
+        22% 16%,
+        25% 17.3%,
+        29% 17.5%,
+        31% 17.3%,
+        34% 17.6%,
+        37% 17.2%,
+        41% 18.3%,
+        44% 19%,
+        48% 18.8%,
+        51% 18.4%,
+        56% 19.1%,
+        59% 19.9%,
+        63% 19.6%,
+        68% 18.3%,
+        70% 18.4%,
+        73% 17.7%,
+        76% 16.5%,
+        78% 16.4%,
+        81% 14.2%,
+        83% 12%,
+        100% 12%,
+        100% 100%,
+        0 100%
+    );
+}
+
+/* Fade the leaves and individual marks without flattening the 3D scene. */
+.hero-wreath,
+.hero-emblems {
+    position: absolute;
+    pointer-events: none;
+    width: 100%;
+    aspect-ratio: 1;
+    top: var(--brow);
+    left: 50%;
+    transform-style: preserve-3d;
+    visibility: var(--halo-visibility, visible);
+    transform: translate3d(-50%, -50%, var(--depth, 0px)) rotateZ(13deg) translateX(3.4%)
+        scaleX(var(--spread, 1.07)) rotateX(15deg);
+}
+
+/* Clear the wider curls on the right before the logos pass behind the marble. */
+.hero-emblems {
+    --depth: calc(var(--orbit-width) * 0.065);
+    --spread: 1.14;
+}
+
+.hero-wreath img,
+.hero-emblem {
+    position: absolute;
+    inset: 0;
+    margin: auto;
+    opacity: var(--halo);
+    animation: wreath-turn var(--turn) linear infinite paused;
+}
+
+.hero-wreath img {
+    width: 94%;
+}
+
+.hero-emblem {
+    width: 17.7%;
+    height: 17.7%;
+    isolation: isolate;
+    pointer-events: auto;
+    animation-name: emblem-turn;
+}
+
+.hero-emblem img {
+    --lift: calc(var(--orbit-width) * 0.006);
+    filter: brightness(1.12)
+        drop-shadow(
+            0 var(--lift) var(--lift) color-mix(in oklab, var(--color-black) 55%, transparent)
+        );
+}
+
+.hero-orbit[data-spinning="true"] :is(.hero-wreath img, .hero-emblem) {
+    animation-play-state: var(--spin, running);
+}
+
+@keyframes wreath-turn {
+    from {
+        transform: rotateY(0deg) rotateX(-90deg);
+    }
+    to {
+        transform: rotateY(1turn) rotateX(-90deg);
+    }
+}
+
+/* Keep the marks upright and foreshorten them as they round each temple. */
+@keyframes emblem-turn {
+    from {
+        transform: rotateY(0deg) translateZ(var(--wreath-radius)) rotateY(0deg)
+            scaleX(calc(1 / var(--spread)));
+    }
+    25% {
+        transform: rotateY(90deg) translateZ(var(--wreath-radius)) rotateY(-90deg)
+            scaleX(calc(0.6 / var(--spread)));
+    }
+    50% {
+        transform: rotateY(180deg) translateZ(var(--wreath-radius)) rotateY(-180deg)
+            scaleX(calc(1 / var(--spread)));
+    }
+    75% {
+        transform: rotateY(270deg) translateZ(var(--wreath-radius)) rotateY(-270deg)
+            scaleX(calc(0.6 / var(--spread)));
+    }
+    to {
+        transform: rotateY(1turn) translateZ(var(--wreath-radius)) rotateY(-1turn)
+            scaleX(calc(1 / var(--spread)));
+    }
+}
+
+.hero-emblem span {
+    position: absolute;
+    inset: 0;
+    mask-size: contain;
+}
+
+/* Tint the silver midtones while keeping the brightest reflections white. */
+.hero-tint {
+    mix-blend-mode: overlay;
+    opacity: 0.22;
+    pointer-events: none;
+}
+
+.hero-glint {
+    opacity: 0;
+    background:
+        linear-gradient(115deg, transparent 40%, var(--hero-light) 50%, transparent 60%) 100% 50% /
+        300% 100%;
+}
+
+/* The testimonial marquee uses one transparent 3 × 2 sheet of marble carvings. */
+.marble-reviews {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.75rem;
+    max-width: 89rem;
+    margin-inline: auto;
+    mask-image: linear-gradient(to right, transparent, black 6%, black 94%, transparent);
+}
+
+.marble-review {
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    flex-shrink: 0;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 1.25rem;
+    width: min(84vw, clamp(23rem, 33vw, 29rem));
+    min-height: 11.5rem;
+    padding: 1.25rem;
+    border: 1px solid var(--landing-border);
+    border-radius: var(--radius-lg);
+    background: var(--landing-surface);
+    transition: background-color 250ms;
+}
+
+.marble-review:hover {
+    background: var(--landing-surface-strong);
+}
+
+.marble-review p {
+    color: color-mix(in oklab, var(--landing-fg) 87%, var(--landing-bg));
+    font-size: 1rem;
+    line-height: 1.45;
+    text-wrap: pretty;
+}
+
+.marble-review > div {
+    padding-right: 32%;
+}
+
+.marble-review-art {
+    position: absolute;
+    z-index: -1;
+    right: 0.625rem;
+    bottom: 0.25rem;
+    width: 32%;
+    max-width: 7.5rem;
+    aspect-ratio: 1;
+    background-size: 300% 200%;
+    background-repeat: no-repeat;
+    filter: grayscale(1) brightness(0.8) contrast(1.1);
+    mask-image: linear-gradient(170deg, transparent 8%, black 58%);
+    opacity: 0.5;
+    pointer-events: none;
+}
+
+.dark .marble-review-art {
+    filter: grayscale(1) contrast(1.1);
+    opacity: 0.58;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .marble-reviews {
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr));
+        padding-inline: 1.25rem;
+        mask-image: none;
+    }
+
+    /* Flatten both tracks and show each original once. */
+    .marble-reviews > div,
+    .marble-reviews > div > div,
+    .marble-reviews > div > div > div {
+        display: contents;
+    }
+
+    .marble-review[aria-hidden="true"] {
+        display: none;
+    }
+
+    .marble-review {
+        width: auto;
+    }
+}
+
+@media (max-width: 39rem), (max-aspect-ratio: 1 / 1) {
+    .hero-head {
+        --orbit-width: min(77vw, 39svh, 26rem);
+    }
+
+    .hero-portrait {
+        transform: translateY(calc(32% * var(--lift-crown)))
+            scale(calc(1 + 0.1 * var(--lift-crown)));
+    }
+
+    .hero-head .hero-content {
+        gap: 1.25rem;
+        padding-block: 1rem 2rem;
+    }
+
+    .hero-head h1 {
+        grid-template-columns: 1fr;
+        grid-template-rows: 1fr calc(var(--orbit-width) * 1.25) 1fr;
+        font-size: min(9.5vw, 5.5svh, 4.5rem);
+    }
+
+    .hero-phrase:first-child,
+    .hero-phrase:last-child {
+        grid-column: 1;
+        justify-self: center;
+        flex-direction: row;
+        gap: 0.36em;
+        translate: none;
+    }
+
+    .hero-phrase:last-child {
+        grid-row: 3;
+        font-size: 1.2em;
+    }
+
+    .hero-head p {
+        max-width: 21em;
+    }
+}
+
+@media (max-width: 47.999rem) {
+    .hero-head {
+        padding-top: 4.5rem;
+    }
+}
+
+@media (max-width: 39rem) and (max-height: 46rem) {
+    .hero-head {
+        --orbit-width: clamp(9rem, 68svh - 14rem, 32svh);
+        padding-top: 3.75rem;
+    }
+
+    .hero-head .hero-content {
+        padding-block: 0.5rem 1rem;
+        gap: 0.875rem;
+    }
+
+    .hero-head h1 {
+        font-size: min(9.5vw, 5.2svh);
+    }
+
+    .hero-head p {
+        font-size: 1rem;
+        margin-bottom: 1em;
+    }
+}

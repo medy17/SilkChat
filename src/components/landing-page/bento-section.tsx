@@ -12,13 +12,13 @@ import {
     pricingOptions,
     providers,
     testimonials,
-    useCases
+    useCases,
+    workflowPortraits
 } from "@/components/landing-page/content"
 import { scrollToSection } from "@/components/landing-page/shared"
 import { LibraryLogo } from "@/components/logo"
 import { cn } from "@/lib/utils"
 
-const workflowProps = ["cube", "ribbon", "prism", "mask"]
 const firstQuoteIndex = Math.max(
     0,
     testimonials.findIndex(({ name }) => name === "Nadia K.")
@@ -235,14 +235,16 @@ function LibraryStack({ active }: { active: boolean }) {
     )
 }
 
-// Each object steps aside to name the workflow it stands for.
+// Each portrait steps aside to name the workflow it stands for.
 function WorkflowsDemo({ active }: DemoProps) {
     return (
-        <div className="flex items-center gap-2">
-            {workflowProps.map((name, index) => (
-                <div key={name} className="flex items-center">
+        <div className="@container flex w-full items-center gap-2">
+            {workflowPortraits.map(({ src, srcSet, sizes }, index) => (
+                <div key={src} className="flex items-center">
                     <img
-                        src={`/images/workflows/${name}.webp`}
+                        src={src}
+                        srcSet={srcSet}
+                        sizes={sizes}
                         alt=""
                         loading="lazy"
                         decoding="async"
@@ -256,7 +258,7 @@ function WorkflowsDemo({ active }: DemoProps) {
                     <span
                         style={{ transitionDelay: `${index * 50}ms` }}
                         className={cn(
-                            "hidden overflow-hidden whitespace-nowrap text-xs transition-[max-width,opacity,margin] duration-500 [color:var(--landing-muted)] md:block",
+                            "@md:block hidden overflow-hidden whitespace-nowrap text-xs transition-[max-width,opacity,margin] duration-500 [color:var(--landing-muted)]",
                             settle,
                             active ? "ml-1 max-w-24 opacity-100" : "max-w-0 opacity-0"
                         )}
@@ -428,7 +430,7 @@ export function BentoSection({ containerRef }: { containerRef: RefObject<HTMLDiv
                             <ArrowRight className="size-8 self-end transition-transform duration-500 group-hover:translate-x-1 group-hover:-rotate-45" />
                             <div>
                                 <h2 className="mb-3 max-w-md text-balance font-medium text-3xl leading-[1.05] lg:text-5xl">
-                                    One interface for every model you trust.
+                                    What’s on your mind?
                                 </h2>
                                 <p className="font-medium text-lg">Get Started Free</p>
                             </div>
@@ -466,7 +468,7 @@ export function BentoSection({ containerRef }: { containerRef: RefObject<HTMLDiv
 
                     <SectionTile
                         target="workflows"
-                        title="Built for every workflow."
+                        title="How a chat begins"
                         className="col-span-2"
                         {...tile}
                     >

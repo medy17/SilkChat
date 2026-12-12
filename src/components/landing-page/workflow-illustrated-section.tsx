@@ -3,7 +3,12 @@
 import { motion, useReducedMotion, useTransform } from "motion/react"
 import { createRef, type RefObject, useRef, useState } from "react"
 
-import { type UseCase, useCases } from "@/components/landing-page/content"
+import {
+    type UseCase,
+    useCases,
+    type WorkflowPortrait,
+    workflowPortraits
+} from "@/components/landing-page/content"
 import {
     Capability,
     RevealedText,
@@ -12,91 +17,33 @@ import {
 } from "@/components/landing-page/scroll-scene"
 import { SectionHead } from "@/components/landing-page/shared"
 import { cn } from "@/lib/utils"
-import { workflowObjectOpacity } from "@/lib/workflow-scene"
 
-const objects = [
-    { src: "/images/workflows/cube.webp", alt: "An interlocking brushed silver cube", rotate: -7 },
-    { src: "/images/workflows/ribbon.webp", alt: "A looping ivory paper sculpture", rotate: 6 },
-    { src: "/images/workflows/prism.webp", alt: "A triangular optical glass prism", rotate: -4 },
-    { src: "/images/workflows/mask.webp", alt: "An ivory porcelain Venetian mask", rotate: 7 }
-]
-
-// Different trajectories reinforce the materials: the cube turns, the paper
-// sweeps, the prism rises, and the mask approaches before drifting away.
-const choreography = [
-    {
-        x: [-90, -24, 6, 24, 90],
-        y: [65, 16, -6, -18, -65],
-        turn: [-16, -6, 0, 4, 14],
-        light: [-70, -20, 30, 60, 100]
-    },
-    {
-        x: [90, 26, 0, -26, -100],
-        y: [35, -18, -30, -12, 50],
-        turn: [18, 6, -3, -8, -18],
-        light: [100, 45, 0, -40, -100]
-    },
-    {
-        x: [-25, -10, 0, 12, 35],
-        y: [100, 25, 0, -20, -95],
-        turn: [-9, -3, 0, 3, 9],
-        light: [-80, -35, 10, 45, 80]
-    },
-    {
-        x: [-65, -20, 5, 20, 65],
-        y: [35, 8, -4, 10, 45],
-        turn: [-12, -5, 0, 4, 11],
-        light: [70, 30, -10, -35, -70]
-    }
-]
-const sceneStops = [-0.2, 0.15, 0.5, 0.85, 1.2]
-
-function AnchoredObject({ index, ...refs }: SceneRefs & { index: number }) {
+function StagePortrait({
+    portrait,
+    index,
+    ...refs
+}: SceneRefs & { portrait: WorkflowPortrait; index: number }) {
     const progress = useSceneProgress(refs)
-    const object = objects[index]
-    const path = choreography[index]
-    const opacity = useTransform(() => workflowObjectOpacity(progress.get()))
-    const x = useTransform(progress, sceneStops, path.x)
-    const y = useTransform(progress, sceneStops, path.y)
-    const scale = useTransform(progress, sceneStops, [0.72, 0.91, 1.02, 0.97, 0.78])
-    const rotate = useTransform(progress, sceneStops, path.turn)
-    const lightX = useTransform(progress, sceneStops, path.light)
-    const lightScale = useTransform(progress, sceneStops, [0.65, 1, 1.2, 1, 0.65])
-    const atmosphere = useTransform(() => workflowObjectOpacity(progress.get()) * 0.8)
-    const filter = useTransform(progress, sceneStops, [
-        "blur(7px) brightness(0.7)",
-        "blur(0px) brightness(0.92)",
-        "blur(0px) brightness(1.05)",
-        "blur(0px) brightness(0.94)",
-        "blur(7px) brightness(0.7)"
-    ])
-    const shadowScale = useTransform(progress, sceneStops, [0.5, 0.8, 1, 0.85, 0.5])
+    // Scroll selects the portrait. A timed dissolve finishes even when scrolling stops.
+    // The first and last stay put so the stage is never empty on the way in or out.
+    const opacity = useTransform(() => {
+        // Adjacent scenes can otherwise round opposite ways at the exact same boundary.
+        const phase = Math.round(progress.get() * 10000) / 10000
+        if (index > 0 && phase < 0) return 0
+        if (index < workflowPortraits.length - 1 && phase >= 1) return 0
+        return 1
+    })
     return (
-        <>
-            <motion.div
-                style={{ opacity: atmosphere, x: lightX, scale: lightScale }}
-                className="pointer-events-none absolute -inset-x-16 inset-y-0 [background:radial-gradient(ellipse_at_45%_45%,color-mix(in_oklab,var(--landing-fg)_13%,transparent),transparent_65%)]"
-            />
-            <motion.div
-                style={{ opacity: atmosphere, x: lightX, rotate, scale: lightScale }}
-                className="pointer-events-none absolute inset-0 [background:conic-gradient(from_220deg_at_50%_55%,transparent_0deg,color-mix(in_oklab,var(--landing-fg)_7%,transparent)_35deg,transparent_70deg,transparent_360deg)] [mask-image:radial-gradient(ellipse,black_15%,transparent_68%)]"
-            />
-            <motion.div
-                style={{ opacity: atmosphere, scaleX: shadowScale, x }}
-                className="pointer-events-none absolute inset-x-16 bottom-[8%] h-[8%] blur-lg [background:radial-gradient(ellipse,var(--landing-border-strong),transparent_70%)]"
-            />
-            <motion.img
-                src={object.src}
-                alt=""
-                aria-hidden="true"
-                width={1024}
-                height={1024}
-                loading="lazy"
-                decoding="async"
-                style={{ opacity, x, y, scale, rotate, filter }}
-                className="pointer-events-none absolute inset-0 h-full w-full object-contain"
-            />
-        </>
+        <motion.img
+            className="absolute inset-0 size-full object-contain p-2 mix-blend-plus-lighter transition-opacity duration-500 ease-in-out"
+            src={portrait.src}
+            srcSet={portrait.srcSet}
+            sizes={portrait.sizes}
+            alt=""
+            loading="lazy"
+            decoding="async"
+            style={{ opacity }}
+        />
     )
 }
 
@@ -113,7 +60,7 @@ function WorkflowScene({
     const progress = useSceneProgress(refs)
     const opacity = useTransform(progress, [-0.3, 0.15, 0.95, 1.35], [0.4, 1, 1, 0.4])
     const y = useTransform(progress, [-0.3, 0.15], [24, 0])
-    const object = objects[index]
+    const portrait = workflowPortraits[index]
     return (
         <article
             ref={refs.sceneRef}
@@ -122,19 +69,19 @@ function WorkflowScene({
                 !reduced && "md:min-h-[min(70svh,40rem)] md:py-16"
             )}
         >
-            <motion.img
-                src={object.src}
-                alt={object.alt}
-                width={1024}
-                height={1024}
-                loading="lazy"
-                decoding="async"
-                style={reduced ? undefined : { opacity, y }}
-                className={cn(
-                    "mx-auto mb-6 aspect-square w-full max-w-72 object-contain",
-                    !reduced && "md:hidden"
-                )}
-            />
+            <div className={cn("mb-6 h-[min(52svh,26rem)]", !reduced && "md:hidden")}>
+                <img
+                    src={portrait.src}
+                    srcSet={portrait.srcSet}
+                    sizes={portrait.sizes}
+                    alt={portrait.alt}
+                    width={800}
+                    height={1200}
+                    loading="lazy"
+                    decoding="async"
+                    className="size-full object-contain"
+                />
+            </div>
             <motion.div style={reduced ? undefined : { opacity, y }}>
                 <h3 className="mb-5 font-medium text-2xl leading-tight [color:var(--landing-fg)] md:text-3xl">
                     {role.title}
@@ -173,10 +120,7 @@ export function WorkflowIllustratedSection({
             className="border-t py-16 [border-color:var(--landing-border)] md:py-24"
         >
             <div className="mx-auto max-w-7xl px-5 md:px-8">
-                <SectionHead className="mb-6 md:mb-8" title="Built for Every Workflow">
-                    Whether you are writing code, researching sources, generating images, or
-                    building characters, SilkChat adapts to the work in front of you.
-                </SectionHead>
+                <SectionHead className="mb-6 md:mb-8" title="How a chat begins" />
                 <div
                     className={cn(
                         "grid gap-x-12 lg:gap-x-20",
@@ -189,9 +133,10 @@ export function WorkflowIllustratedSection({
                                 ref={stageRef}
                                 className="sticky top-24 isolate h-[min(70svh,40rem)] overflow-clip"
                             >
-                                {objects.map(({ src }, index) => (
-                                    <AnchoredObject
-                                        key={src}
+                                {workflowPortraits.map((portrait, index) => (
+                                    <StagePortrait
+                                        key={portrait.src}
+                                        portrait={portrait}
                                         index={index}
                                         containerRef={containerRef}
                                         sceneRef={sceneRefs[index]}

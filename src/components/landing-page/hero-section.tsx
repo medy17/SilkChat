@@ -1,203 +1,210 @@
 "use client"
 
-import { useGSAP } from "@gsap/react"
 import { Link } from "@tanstack/react-router"
-import gsap from "gsap"
 import { ArrowRight } from "lucide-react"
-import { useRef } from "react"
-
 import {
-    ClaudeIcon,
-    DeepSeekIcon,
-    GeminiIcon,
-    GithubIcon,
-    OpenAIIcon,
-    XAIIcon,
-    ZAIIcon
-} from "@/components/brand-icons"
-import { LogoMark } from "@/components/logo"
+    easeInOut,
+    type MotionStyle,
+    motion,
+    useInView,
+    useReducedMotion,
+    useScroll,
+    useTransform
+} from "motion/react"
+import { type RefObject, useRef } from "react"
+
+import Chat from "@/assets/hero/chat.svg"
+import Many from "@/assets/hero/many.svg"
+import Minds from "@/assets/hero/minds.svg"
+import One from "@/assets/hero/one.svg"
+import { GithubIcon } from "@/components/brand-icons"
+import { MarbleBust, wreathImage } from "@/components/landing-page/marble-bust"
+import { SilkBackdrop } from "@/components/landing-page/shared"
 import { MagneticButton } from "@/components/magnetic-button"
-import { Silk } from "@/components/react-bits/silk"
 import { Button } from "@/components/ui/button"
+import { useMediaQuery } from "@/hooks/use-media-query"
 import { useResolvedThemeMode } from "@/hooks/use-resolved-theme-mode"
+import { getOptimizedStaticImageUrl } from "@/lib/static-image-urls"
 import { useThemeStore } from "@/lib/theme-store"
 
-type SilkControls = {
-    colorOverride?: string
-    contrast: number
-    noiseIntensity: number
-    speed: number
-    scale: number
-    overlayClassName: string
+const marks = [
+    { name: "gemini", tint: "bg-indigo-400" },
+    { name: "claude", tint: "bg-orange-400" },
+    { name: "deepseek", tint: "bg-blue-500" },
+    { name: "grok", tint: "bg-sky-300" },
+    { name: "openai", tint: "bg-violet-300" }
+]
+
+function ProviderWreath({ reducedMotion }: { reducedMotion: boolean }) {
+    return (
+        <>
+            <div className="hero-wreath" aria-hidden="true">
+                <img {...wreathImage} alt="" draggable={false} />
+            </div>
+            <div className="hero-emblems" aria-hidden="true">
+                {marks.map(({ name, tint }, index) => {
+                    // Share the exact URL between the badge and both CSS masks.
+                    const src = getOptimizedStaticImageUrl({
+                        src: `/hero/${name}.webp`,
+                        width: 320,
+                        quality: 65
+                    })
+                    const mask = { maskImage: `url(${src})` }
+                    return (
+                        <div
+                            key={name}
+                            className="hero-emblem"
+                            style={{
+                                animationDelay: `calc(var(--turn) * ${-index / marks.length})`
+                            }}
+                        >
+                            <img src={src} alt="" draggable={false} />
+                            <span className={`hero-tint ${tint}`} style={mask} />
+                            {!reducedMotion && (
+                                <span
+                                    className="hero-glint"
+                                    style={mask}
+                                    onPointerEnter={({ currentTarget }) => {
+                                        currentTarget.animate(
+                                            [
+                                                { backgroundPosition: "100% 50%", opacity: 0 },
+                                                {
+                                                    backgroundPosition: "50% 50%",
+                                                    opacity: 1,
+                                                    offset: 0.42
+                                                },
+                                                { backgroundPosition: "0% 50%", opacity: 0 }
+                                            ],
+                                            { duration: 720, easing: "ease-out" }
+                                        )
+                                    }}
+                                />
+                            )}
+                        </div>
+                    )
+                })}
+            </div>
+        </>
+    )
 }
 
-export function HeroSection() {
-    const { themeState } = useThemeStore()
-    const heroRef = useRef<HTMLDivElement>(null)
-    const subtitleRef = useRef<HTMLParagraphElement>(null)
-    const ctaRef = useRef<HTMLDivElement>(null)
-    const logosRef = useRef<HTMLDivElement>(null)
-    const resolvedMode = useResolvedThemeMode(themeState.currentMode)
-    const isDarkMode = resolvedMode === "dark"
-    const themeSilkColor = themeState.cssVars[resolvedMode]["muted-foreground"] || "#7B7481"
-
-    const silkControls: SilkControls = isDarkMode
-        ? {
-              colorOverride: "#9b969e",
-              contrast: 1,
-              noiseIntensity: 1.5,
-              speed: 5,
-              scale: 1,
-              overlayClassName: "bg-background/35"
-          }
-        : {
-              colorOverride: undefined,
-              contrast: 1.06,
-              noiseIntensity: 0.35,
-              speed: 3.4,
-              scale: 0.92,
-              overlayClassName: "bg-background/35"
-          }
-    const silkColor = silkControls.colorOverride ?? themeSilkColor
-
-    useGSAP(
-        () => {
-            const tl = gsap.timeline()
-            tl.fromTo(
-                ".hero-logo",
-                { y: 80, opacity: 0, scale: 0.9, filter: "blur(12px)" },
-                {
-                    y: 0,
-                    opacity: 1,
-                    scale: 1,
-                    filter: "blur(0px)",
-                    duration: 1.2,
-                    ease: "power4.out",
-                    delay: 0.1,
-                    clearProps: "willChange"
-                }
-            )
-                .fromTo(
-                    subtitleRef.current,
-                    { y: 30, opacity: 0, filter: "blur(12px)" },
-                    {
-                        y: 0,
-                        opacity: 1,
-                        filter: "blur(0px)",
-                        duration: 1.2,
-                        ease: "power3.out",
-                        clearProps: "willChange"
-                    },
-                    "-=1"
-                )
-                .fromTo(
-                    ctaRef.current,
-                    { y: 40, opacity: 0, scale: 0.8 },
-                    {
-                        y: 0,
-                        opacity: 1,
-                        scale: 1,
-                        duration: 1.5,
-                        ease: "elastic.out(1, 0.4)",
-                        clearProps: "willChange"
-                    },
-                    "-=1"
-                )
-                .fromTo(
-                    logosRef.current?.children || [],
-                    { y: 20, opacity: 0, scale: 0.5 },
-                    {
-                        y: 0,
-                        opacity: 0.5,
-                        scale: 1,
-                        duration: 0.8,
-                        stagger: 0.1,
-                        ease: "back.out(1.5)",
-                        clearProps: "willChange"
-                    },
-                    "-=1.2"
-                )
-        },
-        { scope: heroRef }
-    )
-
+function HeroActions() {
     return (
-        <section
-            id="hero"
-            ref={heroRef}
-            className="relative flex min-h-svh flex-col items-center justify-center overflow-hidden px-6 pt-24 pb-12 text-center"
-        >
-            <div className="pointer-events-none absolute inset-0 z-10">
-                <Silk
-                    className="h-full w-full opacity-70 dark:opacity-55"
-                    color={silkColor}
-                    contrast={silkControls.contrast}
-                    noiseIntensity={silkControls.noiseIntensity}
-                    rotation={0}
-                    scale={silkControls.scale}
-                    speed={silkControls.speed}
-                />
-                <div className={`absolute inset-0 ${silkControls.overlayClassName}`} />
-            </div>
-
-            <div className="relative z-10 flex flex-col items-center justify-center">
-                <h1
-                    className="hero-logo mx-auto mb-8 flex w-full max-w-[min(88vw,44rem)] items-center justify-center text-foreground"
-                    style={{ willChange: "transform, opacity" }}
+        <div className="hero-actions flex flex-wrap items-center justify-center gap-4">
+            <MagneticButton>
+                <Button
+                    asChild
+                    size="lg"
+                    className="h-14 px-8 font-semibold text-lg shadow-lg shadow-primary/20 transition-all hover:scale-105 active:scale-95"
                 >
-                    <span className="sr-only">SilkChat</span>
-                    <LogoMark className="h-auto w-full" />
-                </h1>
-
-                <p
-                    ref={subtitleRef}
-                    className="mx-auto mb-12 max-w-2xl text-balance text-lg text-muted-foreground md:text-xl"
-                    style={{ willChange: "transform, opacity" }}
-                >
-                    One platform. Every model. Switch between GPT, Claude, Gemini, and dozens more —
-                    with web search, image generation, and live code previews built right in.
-                </p>
-
-                <div
-                    ref={ctaRef}
-                    className="flex flex-col items-center justify-center gap-4 sm:flex-row"
-                    style={{ willChange: "transform, opacity" }}
-                >
-                    <MagneticButton>
-                        <Link to="/auth/$pathname" params={{ pathname: "login" }}>
-                            <Button
-                                size="lg"
-                                className="h-14 px-8 font-semibold text-lg shadow-lg shadow-primary/20 transition-all hover:scale-105 active:scale-95"
-                            >
-                                Get Started Free
-                                <ArrowRight className="ml-2 h-5 w-5" />
-                            </Button>
-                        </Link>
-                    </MagneticButton>
-                    <a href="https://github.com/medy17/silkchat" target="_blank" rel="noreferrer">
-                        <Button
-                            size="lg"
-                            variant="outline"
-                            className="h-14 gap-2 px-8 font-semibold text-lg transition-all hover:scale-105 active:scale-95"
-                        >
-                            <GithubIcon className="h-5 w-5" />
-                            Star on GitHub
-                        </Button>
-                    </a>
-                </div>
-            </div>
-
-            <div
-                ref={logosRef}
-                className="mt-12 flex flex-wrap justify-center gap-8 opacity-50 grayscale transition-all hover:opacity-100 hover:grayscale-0 md:mt-20 md:gap-16"
+                    <Link to="/auth/$pathname" params={{ pathname: "login" }}>
+                        Get Started Free
+                        <ArrowRight className="ml-2 h-5 w-5" />
+                    </Link>
+                </Button>
+            </MagneticButton>
+            <Button
+                asChild
+                size="lg"
+                variant="outline"
+                className="h-14 gap-2 px-8 font-semibold text-lg transition-all hover:scale-105 active:scale-95"
             >
-                <OpenAIIcon className="h-8 w-8" style={{ willChange: "transform, opacity" }} />
-                <ClaudeIcon className="h-8 w-8" style={{ willChange: "transform, opacity" }} />
-                <GeminiIcon className="h-8 w-8" style={{ willChange: "transform, opacity" }} />
-                <XAIIcon className="h-8 w-8" style={{ willChange: "transform, opacity" }} />
-                <DeepSeekIcon className="h-8 w-8" style={{ willChange: "transform, opacity" }} />
-                <ZAIIcon className="h-8 w-8" style={{ willChange: "transform, opacity" }} />
-            </div>
+                <a href="https://github.com/medy17/silkchat" target="_blank" rel="noreferrer">
+                    <GithubIcon className="h-5 w-5" />
+                    Star on GitHub
+                </a>
+            </Button>
+        </div>
+    )
+}
+
+// The bust opens as the page scrolls: the wreath and headline fade, the crown lifts,
+// and the collage unfolds. Reduced motion and short screens get the closed bust.
+export function HeroSection({ containerRef }: { containerRef: RefObject<HTMLDivElement | null> }) {
+    const mode = useThemeStore((state) => state.themeState.currentMode)
+    const resolvedMode = useResolvedThemeMode(mode)
+    const track = useRef<HTMLElement>(null)
+    const orbit = useRef<HTMLDivElement>(null)
+    const inView = useInView(orbit)
+    const reduced = useReducedMotion() === true
+    const compact = useMediaQuery("(max-height: 33rem)")
+    const pinned = !reduced && !compact
+    const { scrollYProgress } = useScroll({
+        container: containerRef,
+        target: track,
+        offset: ["start start", "end end"]
+    })
+
+    // The wreath clears the opening before the collage unfolds. Hold the
+    // finished composition through the last quarter of the pin.
+    const fade = useTransform(scrollYProgress, [0.02, 0.2], [1, 0])
+    const headlineY = useTransform(scrollYProgress, [0, 0.24], [0, -44])
+    const actionY = useTransform(scrollYProgress, [0, 0.2], [0, 24])
+    const visibility = useTransform(() => (fade.get() === 0 ? "hidden" : "visible"))
+    const halo = useTransform(scrollYProgress, [0.04, 0.26], [1, 0], { ease: easeInOut })
+    const haloVisibility = useTransform(() => (halo.get() === 0 ? "hidden" : "visible"))
+    const spin = useTransform(() => (halo.get() === 0 ? "paused" : "running"))
+    const lift = useTransform(scrollYProgress, [0.16, 0.59], [0, 1], { ease: easeInOut })
+    const bloom = useTransform(scrollYProgress, [0.25, 0.75], [0, 1])
+    return (
+        <section id="hero" ref={track} className={pinned ? "marble-track" : undefined}>
+            <motion.div
+                className="hero-head"
+                style={
+                    pinned
+                        ? ({
+                              "--lift-crown": lift,
+                              "--halo": halo,
+                              "--halo-visibility": haloVisibility,
+                              "--spin": spin,
+                              "--bloom": bloom
+                          } as MotionStyle)
+                        : undefined
+                }
+            >
+                <SilkBackdrop
+                    className="-z-10"
+                    silkClassName="opacity-70 dark:opacity-55"
+                    overlayClassName="bg-background/35"
+                    speed={resolvedMode === "dark" ? 5 : 3.4}
+                />
+                <div className="hero-content">
+                    <div className="hero-headline">
+                        <motion.h1 style={pinned ? { opacity: fade, y: headlineY } : undefined}>
+                            <span className="hero-phrase">
+                                <span className="sr-only">Many minds.</span>
+                                <Many aria-hidden="true" />
+                                <Minds aria-hidden="true" />
+                            </span>{" "}
+                            <span className="hero-phrase">
+                                <span className="sr-only">One chat.</span>
+                                <One aria-hidden="true" />
+                                <Chat aria-hidden="true" />
+                            </span>
+                        </motion.h1>
+                        <div className="hero-portrait">
+                            <div
+                                className="hero-orbit"
+                                ref={orbit}
+                                data-spinning={inView && !reduced}
+                            >
+                                <MarbleBust />
+                                <ProviderWreath reducedMotion={reduced} />
+                            </div>
+                        </div>
+                    </div>
+                    <motion.div
+                        className="hero-message"
+                        style={pinned ? { opacity: fade, y: actionY, visibility } : undefined}
+                    >
+                        <p>
+                            Talk through an idea with Claude, GPT, and Gemini without explaining it
+                            twice.
+                        </p>
+                        <HeroActions />
+                    </motion.div>
+                </div>
+            </motion.div>
         </section>
     )
 }

@@ -115,8 +115,8 @@ export function ArtifactsSection({
             <div className="mx-auto grid w-full max-w-7xl items-center gap-12 px-5 md:grid-cols-[0.85fr_1.15fr] md:px-8 lg:gap-20">
                 <div>
                     <ChapterCopy
-                        title="Generate & run code immediately."
-                        description="Smart Artifacts render React, HTML, and Markdown directly in the conversation. Stop copy-pasting and start seeing results instantly."
+                        title="Try it in the chat."
+                        description="“Can you make a button that counts how many times I click it?” SilkChat renders the code right in the conversation. Give it a click."
                         progress={progress}
                         reduced={reduced}
                     />

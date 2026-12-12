@@ -1,11 +1,19 @@
 "use client"
 
-import { testimonials } from "@/components/landing-page/content"
+import { type Testimonial, testimonials } from "@/components/landing-page/content"
 import { SectionHead } from "@/components/landing-page/shared"
+import { getOptimizedStaticImageUrl } from "@/lib/static-image-urls"
 
-// One looping set must be wider than the widest viewport, or the track runs out
-// before it wraps. 12 cards at 20rem + gap is ~4000px, enough for 4K.
-const MIN_CARDS_PER_SET = 12
+// One 3 × 2 sheet holds a carving for every testimonial.
+const CARVINGS_URL = getOptimizedStaticImageUrl({
+    src: "/hero/testimonials.webp",
+    width: 768,
+    quality: 65
+})
+
+// One looping set must be wider than its track, or it runs out before it wraps.
+// The track is capped at 89rem, which three cards fill, gaps included.
+const MIN_CARDS_PER_SET = 3
 const SECONDS_PER_CARD = [18, 21]
 
 function buildSet<T>(row: T[]) {
@@ -42,7 +50,7 @@ export function SocialProofSection() {
                 </SectionHead>
             </div>
 
-            <div className="relative flex flex-col gap-3 [mask-image:linear-gradient(90deg,transparent,black_10%,black_90%,transparent)]">
+            <div className="marble-reviews">
                 {rows.map((set, rowIndex) => (
                     <div key={rowIndex === 0 ? "first" : "second"} className="overflow-hidden">
                         <div
@@ -55,23 +63,11 @@ export function SocialProofSection() {
                             {[0, 1].map((groupIndex) => (
                                 <div key={`${rowIndex}-${groupIndex}`} className="flex gap-3 pr-3">
                                     {set.map(({ item: testimonial, repeatIndex, itemIndex }) => (
-                                        <article
+                                        <TestimonialCard
                                             key={`${repeatIndex}-${itemIndex}`}
-                                            aria-hidden={groupIndex > 0 || repeatIndex > 0}
-                                            className="flex h-36 w-[min(20rem,82vw)] shrink-0 flex-col justify-between rounded-[var(--radius-lg)] border p-4 transition-colors [background:var(--landing-surface)] [border-color:var(--landing-border)] hover:[background:var(--landing-surface-strong)]"
-                                        >
-                                            <p className="line-clamp-3 text-sm leading-6 [color:var(--landing-muted-soft)]">
-                                                "{testimonial.quote}"
-                                            </p>
-                                            <div>
-                                                <div className="font-medium text-sm [color:var(--landing-fg)]">
-                                                    {testimonial.name}
-                                                </div>
-                                                <div className="text-xs [color:var(--landing-muted-faint)]">
-                                                    {testimonial.role}
-                                                </div>
-                                            </div>
-                                        </article>
+                                            testimonial={testimonial}
+                                            duplicate={groupIndex > 0 || repeatIndex > 0}
+                                        />
                                     ))}
                                 </div>
                             ))}
@@ -80,5 +76,33 @@ export function SocialProofSection() {
                 ))}
             </div>
         </section>
+    )
+}
+
+function TestimonialCard({
+    testimonial,
+    duplicate
+}: {
+    testimonial: Testimonial
+    duplicate: boolean
+}) {
+    return (
+        <article aria-hidden={duplicate} className="marble-review">
+            <span
+                aria-hidden="true"
+                className="marble-review-art"
+                style={{
+                    backgroundImage: `url(${CARVINGS_URL})`,
+                    backgroundPosition: testimonial.artPosition
+                }}
+            />
+            <p>"{testimonial.quote}"</p>
+            <div>
+                <div className="font-medium text-sm [color:var(--landing-fg)]">
+                    {testimonial.name}
+                </div>
+                <div className="text-sm [color:var(--landing-muted)]">{testimonial.role}</div>
+            </div>
+        </article>
     )
 }

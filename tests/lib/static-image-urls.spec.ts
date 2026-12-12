@@ -1,6 +1,10 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 
-import { buildVercelOptimizedImageUrl, snapToVercelImageSize } from "@/lib/static-image-urls"
+import {
+    buildVercelOptimizedImageUrl,
+    getResponsiveStaticImageProps,
+    snapToVercelImageSize
+} from "@/lib/static-image-urls"
 
 describe("static-image-urls", () => {
     describe("snapToVercelImageSize", () => {
@@ -30,6 +34,32 @@ describe("static-image-urls", () => {
             expect(buildVercelOptimizedImageUrl({ src: "/avatars/aria.webp", width: 96 })).toBe(
                 "/_vercel/image?url=%2Favatars%2Faria.webp&w=320&q=75"
             )
+        })
+    })
+
+    describe("getResponsiveStaticImageProps", () => {
+        const image = { src: "/hero/marble.webp", sourceWidth: 470, sizes: "32vw" }
+
+        it("keeps the original URL and omits optimizer candidates in development", () => {
+            vi.stubEnv("DEV", true)
+            expect(getResponsiveStaticImageProps(image)).toEqual({ src: image.src })
+        })
+
+        it("advertises only supported widths up to the source size and preserves quality", () => {
+            vi.stubEnv("DEV", false)
+            const url = "/_vercel/image?url=%2Fhero%2Fmarble.webp"
+            expect(getResponsiveStaticImageProps({ ...image, quality: 70 })).toEqual({
+                src: `${url}&w=384&q=70`,
+                srcSet: `${url}&w=320&q=70 320w, ${url}&w=384&q=70 384w`,
+                sizes: image.sizes
+            })
+        })
+
+        it("skips responsive resizing when the source is smaller than every allowed width", () => {
+            vi.stubEnv("DEV", false)
+            expect(getResponsiveStaticImageProps({ ...image, sourceWidth: 256 })).toEqual({
+                src: image.src
+            })
         })
     })
 })

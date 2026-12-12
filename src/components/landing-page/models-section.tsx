@@ -27,16 +27,16 @@ const providerCatalog: Record<
         blurb: "Text, vision, tools, and search",
         models: [
             {
-                name: "GPT 6 Astra",
-                description: "Flagship for complex coding, research, and multimodal work."
+                name: "GPT 6.3 Astra",
+                description: "Flagship for complex engineering, design, and long projects."
             },
             {
-                name: "GPT 5.6 Sol",
-                description: "Advanced reasoning, coding, and extended tool workflows."
+                name: "GPT 6.2 Sol",
+                description: "Efficient model for everyday coding and writing."
             },
             {
-                name: "GPT 5.6 Terra",
-                description: "Balanced model for everyday coding, reasoning, and chat."
+                name: "GPT 6.1 Terra",
+                description: "Mid-tier model with a sharp eye for screenshots."
             }
         ]
     },
@@ -44,16 +44,16 @@ const providerCatalog: Record<
         blurb: "Deep reasoning and careful writing",
         models: [
             {
-                name: "Claude Fable 5.1",
-                description: "Complex codebase work, scientific research, and polished documents."
+                name: "Claude Fable 5.2",
+                description: "Multistep research and analysis, carried through to finished files."
             },
             {
-                name: "Claude Opus 5",
-                description: "Premium coding and knowledge work with planning and verification."
+                name: "Claude Opus 5.5",
+                description: "Premium model for complex coding, reasoning, and agent work."
             },
             {
-                name: "Claude Sonnet 5",
-                description: "Balanced model for coding, analysis, and daily conversations."
+                name: "Claude Sonnet 5.5",
+                description: "Everyday model for coding, documents, and daily conversations."
             }
         ]
     },
@@ -61,16 +61,16 @@ const providerCatalog: Record<
         blurb: "Multimodal chat with long context",
         models: [
             {
-                name: "Gemini 3.8 Flash",
-                description: "Responsive multimodal coding and complex, multi-step reasoning."
+                name: "Gemini 4 Carbon",
+                description: "Flagship for long-running engineering and grounded answers."
             },
             {
-                name: "Gemini 3.7 Flash",
-                description: "Previous Flash checkpoint for multimodal coding and tool use."
+                name: "Gemini 4 Neon",
+                description: "Fast mid-tier model for coding, analysis, and science work."
             },
             {
-                name: "Gemini 3.5 Flash Lite",
-                description: "Fast, efficient model for extraction and high-volume workloads."
+                name: "Gemini 4 Hydrogen",
+                description: "High-efficiency model for iterative coding and quick UI prototypes."
             }
         ]
     },
@@ -78,16 +78,16 @@ const providerCatalog: Record<
         blurb: "Real-time knowledge with attitude",
         models: [
             {
+                name: "Grok 4.7",
+                description: "Reasoning flagship for software engineering and knowledge work."
+            },
+            {
                 name: "Grok 4.6",
-                description: "Multimodal reasoning flagship for coding, knowledge work, and STEM."
+                description: "Previous flagship for coding, knowledge work, and STEM."
             },
             {
                 name: "Grok 4.5",
-                description: "Previous flagship for multimodal reasoning and complex tool use."
-            },
-            {
-                name: "Grok 4.3",
-                description: "Earlier reasoning model with vision and adjustable effort."
+                description: "Earlier flagship for multimodal reasoning and complex tool use."
             }
         ]
     },
@@ -95,16 +95,16 @@ const providerCatalog: Record<
         blurb: "Open-weight reasoning powerhouses",
         models: [
             {
+                name: "DeepSeek V4.1 Flash 1017",
+                description: "Latest refresh for coding and agent tasks with shorter outputs."
+            },
+            {
                 name: "DeepSeek V4 Pro 0813",
                 description: "Deep reasoning and repository-scale coding with long context."
             },
             {
-                name: "DeepSeek V4 Flash 0731",
-                description: "Fast coding and tool workflows with adjustable reasoning."
-            },
-            {
-                name: "DeepSeek V4 Pro",
-                description: "Original V4 Pro preview for deep reasoning and long coding tasks."
+                name: "DeepSeek V4.1 Flash",
+                description: "Original V4.1 Flash with vision and optional reasoning."
             }
         ]
     },
@@ -112,16 +112,16 @@ const providerCatalog: Record<
         blurb: "GLM models built for agents",
         models: [
             {
-                name: "GLM 5.3",
-                description: "Million-token reasoning for complex software engineering."
+                name: "GLM 5.4",
+                description: "Flagship with native vision and million-token context."
             },
             {
                 name: "GLM 5.3 Flash",
                 description: "Efficient multimodal coding and extended tool workflows."
             },
             {
-                name: "GLM 5.2",
-                description: "Long-context model for deep debugging and sustained coding work."
+                name: "GLM 5.3",
+                description: "Previous flagship for complex software engineering."
             }
         ]
     }
@@ -130,11 +130,11 @@ const providerCatalog: Record<
 // The six featured providers aren't the whole catalog: the last rail slot
 // covers the remaining built-ins and models users bring through OpenRouter.
 const moreProviders = [
-    { name: "Moonshot", model: "Kimi K3", Icon: MoonshotLogo },
-    { name: "Qwen", model: "Qwen3.8 Max", Icon: QwenIcon },
-    { name: "MiniMax", model: "MiniMax M3", Icon: MiniMaxIcon },
+    { name: "Moonshot", model: "Kimi K3.1 Pro", Icon: MoonshotLogo },
+    { name: "Qwen", model: "Qwen4 35B A3B", Icon: QwenIcon },
+    { name: "MiniMax", model: "MiniMax M4", Icon: MiniMaxIcon },
     { name: "Xiaomi", model: "MiMo V2.6 Pro", Icon: XiaomiIcon },
-    { name: "Meta", model: "Muse Spark 1.3", Icon: MetaIcon }
+    { name: "Meta", model: "Muse Wonder", Icon: MetaIcon }
 ]
 const MORE_INDEX = providers.length
 const SLOT_COUNT = providers.length + 1
@@ -442,7 +442,7 @@ export function ModelsSection({
                     </h2>
                     <p className="mb-8 max-w-md text-base leading-relaxed [color:var(--landing-muted)] md:text-lg">
                         <RevealedText
-                            text="Switch providers from message to message without starting a new chat. The right model for every turn, all on SilkChat."
+                            text="Ask Claude to sketch out a plan. Switch to GPT and ask, “What am I missing?” The whole conversation comes with you."
                             progress={progress}
                             reduced={reduced}
                         />

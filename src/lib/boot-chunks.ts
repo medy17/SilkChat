@@ -4,7 +4,7 @@ import { runBackgroundPreload } from "@/lib/stale-asset-recovery"
 
 // The two halves of `/` that only one kind of visitor needs. Signed-out visitors never
 // download the chat stack; signed-in users never download the landing page (three.js,
-// gsap, the pricing section).
+// the pricing section).
 export const LandingPageView = createPreloadableComponent(() =>
     import("@/components/landing-page").then((module) => module.LandingPage)
 )

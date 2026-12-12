@@ -32,6 +32,7 @@ import {
     XAIIcon,
     ZAIIcon
 } from "@/components/brand-icons"
+import { getResponsiveStaticImageProps } from "@/lib/static-image-urls"
 
 export type LandingIcon = ComponentType<{ className?: string }>
 
@@ -55,7 +56,11 @@ export type Testimonial = {
     quote: string
     name: string
     role: string
+    // This carving's place in the testimonials art sheet.
+    artPosition: string
 }
+
+export type WorkflowPortrait = { src: string; alt: string; srcSet?: string; sizes?: string }
 
 export type PricingOption = {
     title: string
@@ -200,19 +205,19 @@ export const galleryImages: GalleryImage[] = [
 ]
 
 export const providers: Provider[] = [
-    { name: "OpenAI", command: "GPT 6 Astra", Icon: OpenAIIcon },
-    { name: "Claude", command: "Fable 5.1", Icon: ClaudeIcon },
-    { name: "Gemini", command: "3.8 Flash", Icon: GeminiIcon },
-    { name: "xAI", command: "Grok 4.6", Icon: XAIIcon },
-    { name: "DeepSeek", command: "V4 Pro 0813", Icon: DeepSeekIcon },
-    { name: "Z.ai", command: "GLM 5.3", Icon: ZAIIcon }
+    { name: "OpenAI", command: "GPT 6.3 Astra", Icon: OpenAIIcon },
+    { name: "Claude", command: "Fable 5.2", Icon: ClaudeIcon },
+    { name: "Gemini", command: "4 Carbon", Icon: GeminiIcon },
+    { name: "xAI", command: "Grok 4.7", Icon: XAIIcon },
+    { name: "DeepSeek", command: "V4.1 Flash", Icon: DeepSeekIcon },
+    { name: "Z.ai", command: "GLM 5.4", Icon: ZAIIcon }
 ]
 
 export const features: Feature[] = [
     {
         title: "Multi-Model Mastery",
         description:
-            "Switch between GPT 6 Astra, Claude Fable 5.1, Gemini 3.8 Flash, and dozens more instantly.",
+            "Switch between GPT 6.3 Astra, Claude Fable 5.2, Gemini 4 Carbon, and dozens more instantly.",
         Icon: BrainCircuit
     },
     {
@@ -245,11 +250,38 @@ export const features: Feature[] = [
     }
 ]
 
+// The workflow scenes and the footer tile share one download per portrait.
+const workflowPortrait = (src: string, alt: string) => ({
+    ...getResponsiveStaticImageProps({
+        src,
+        sourceWidth: 800,
+        sizes: "(max-width: 48rem) min(34.67svh, 17.34rem), min(46.67svh, 26.67rem)"
+    }),
+    alt
+})
+
+// In the order of `useCases`.
+export const workflowPortraits: WorkflowPortrait[] = [
+    workflowPortrait(
+        "/hero/bust-cube.webp",
+        "An upward-looking marble head holding a puzzle cube."
+    ),
+    workflowPortrait(
+        "/hero/bust-ribbon.webp",
+        "A marble ribbon looping out of a serene head with closed eyes."
+    ),
+    workflowPortrait("/hero/bust-prism.webp", "A cracked prism nestled in a bowed marble head."),
+    workflowPortrait(
+        "/hero/bust-castle.webp",
+        "A miniature castle rising from a smiling marble head."
+    )
+]
+
 export const useCases: UseCase[] = [
     {
         title: "Developers",
         description:
-            "Compare answers across models and preview UI components directly in the chat.",
+            "“This works on the first click and breaks on the second. Can you help me trace it?”",
         Icon: Code,
         items: [
             { label: "Code Refactoring", Icon: Code },
@@ -260,7 +292,7 @@ export const useCases: UseCase[] = [
     {
         title: "Creators",
         description:
-            "Brainstorm with sharp models and generate high-quality images from the same workspace.",
+            "“I’m designing an album cover. What would a Möbius strip look like carved out of marble?”",
         Icon: Sparkles,
         items: [
             { label: "4K Image Generation", Icon: ImageIcon },
@@ -271,7 +303,7 @@ export const useCases: UseCase[] = [
     {
         title: "Researchers",
         description:
-            "Use web search and file uploads to ground questions in sources and dense documents.",
+            "“These papers cite the same study but reach opposite conclusions. Where do they disagree?”",
         Icon: FileText,
         items: [
             { label: "Live Web Grounding", Icon: Globe },
@@ -282,7 +314,7 @@ export const useCases: UseCase[] = [
     {
         title: "Roleplayers",
         description:
-            "Build custom personas with deep backstories, consistent voices, and flexible model choices.",
+            "“You’re the last guard at the castle gate. I’ve been missing for a hundred years. Why do you recognize me?”",
         Icon: VenetianMask,
         items: [
             { label: "Deep Character Prompts", Icon: VenetianMask },
@@ -317,7 +349,7 @@ export const pricingOptions: PricingOption[] = [
         items: [
             { label: "Everything in Free, plus:", Icon: Plus },
             { label: "25x more usage limits", Icon: Activity },
-            { label: "40+ models including Opus and 5.6 Sol", Icon: Crown },
+            { label: "40+ models including Opus and 6.2 Sol", Icon: Crown },
             { label: "High Reasoning for more complex tasks", Icon: Brain },
             { label: "Premium image generation in SilkScreen", Icon: ImageIcon },
             { label: "Concurrent image generations", Icon: LayersPlus },
@@ -331,31 +363,37 @@ export const testimonials: Testimonial[] = [
     {
         quote: "Going from maintaining two $20 subscriptions to a single $8.99 plan made an AI sub feel so much more worth it.",
         name: "Haytham A.",
+        artPosition: "left top",
         role: "QA Engineer"
     },
     {
         quote: "The artifacts feature is kinda neat. Being able to mock components directly in a chat and see them render live is incredible.",
         name: "Priya S.",
+        artPosition: "center top",
         role: "UX Designer"
     },
     {
         quote: "SilkChat made me feel insulted when other AI apps didn't offer BYOK. Spoils you proper.",
         name: "Hubert B.",
+        artPosition: "right top",
         role: "Security Consultant"
     },
     {
         quote: "Actually crazy to have Claude, GPT, and Gemini in one app.",
         name: "Nadia K.",
+        artPosition: "left bottom",
         role: "Research Lead"
     },
     {
         quote: "No clue why more apps don't have an import feature. Super handy and made me feel at home on day one.",
         name: "Owen L.",
+        artPosition: "center bottom",
         role: "Product Engineer"
     },
     {
         quote: "Search, images, files, and personas in one thread is exactly how AI tooling should feel.",
         name: "Mary L.",
+        artPosition: "right bottom",
         role: "Creative Director"
     }
 ]

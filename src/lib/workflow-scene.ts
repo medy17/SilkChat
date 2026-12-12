@@ -9,7 +9,3 @@ export function workflowScenePhase(
 ) {
     return scrollProgress * (1 + viewportToSceneRatio) - viewportToSceneRatio * (1 - anchor)
 }
-
-export function workflowObjectOpacity(phase: number) {
-    return Math.max(0, Math.min(1, (phase + 0.2) / 0.4, (1.2 - phase) / 0.4))
-}
