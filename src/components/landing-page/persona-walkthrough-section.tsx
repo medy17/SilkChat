@@ -51,7 +51,7 @@ const stepSlices: React.ReactNode[] = [
                 Conversation Starters
             </p>
             <div className="flex flex-wrap gap-2">
-                {["Summarise the archive", "What does the lore say about…"].map((chip) => (
+                {["Summarize the archive", "What does the lore say about…"].map((chip) => (
                     <span
                         key={chip}
                         className="rounded-[var(--radius-sm)] px-2.5 py-1 text-xs [background:var(--landing-surface-stronger)] [color:var(--landing-muted)]"
@@ -65,7 +65,7 @@ const stepSlices: React.ReactNode[] = [
 
     // 4. Pick a model and save
     <div key="model" className="space-y-4">
-        <MockField label="Default Model">Claude Sonnet 4.6</MockField>
+        <MockField label="Default Model">Claude Sonnet 5.5</MockField>
         <div className="flex items-center justify-end">
             <span className="inline-flex items-center gap-1.5 rounded-[var(--radius-md)] bg-primary px-3 py-1.5 font-medium text-primary-foreground text-sm">
                 <Save className="size-3.5" />

@@ -33,7 +33,7 @@ export function PricingSection({
                     as={standalone ? "h1" : "h2"}
                     title="Simple Pricing. Serious AI Access."
                 >
-                    Start free. Upgrade Anytime.
+                    Start free. Upgrade anytime.
                 </SectionHead>
 
                 <div className="mx-auto grid max-w-4xl gap-x-4 gap-y-8 md:grid-cols-2">

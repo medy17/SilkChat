@@ -221,7 +221,7 @@ export function ImageGallerySection({
                         ))}
                     </ul>
                     <SignInButton className="gap-2">
-                        Start generating
+                        Start Generating
                         <ArrowRight className="size-4" />
                     </SignInButton>
                 </div>

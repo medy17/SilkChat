@@ -202,7 +202,7 @@ function ProModelsSlide() {
                         <div className="mb-2 flex items-end justify-between">
                             <div>
                                 <div className="font-medium text-sm">Anthropic</div>
-                                <div className="text-muted-foreground text-xs">9 available</div>
+                                <div className="text-muted-foreground text-xs">10 available</div>
                             </div>
                             <span className="inline-flex items-center gap-1 text-primary text-xs">
                                 <Crown className="size-3.5" /> Pro unlocked
@@ -212,12 +212,12 @@ function ProModelsSlide() {
                         <div className="space-y-2">
                             <DemoModelCard
                                 selected
-                                name="Claude Opus 4.8"
-                                description="Highest-end Claude model for complex reasoning and agentic work"
+                                name="Claude Opus 5.5"
+                                description="Premium Opus-class Claude for complex coding, reasoning, and extended agent work"
                             />
                             <DemoModelCard
-                                name="Claude Sonnet 4.6"
-                                description="Fast, capable Claude model for everyday work and coding"
+                                name="Claude Sonnet 5.5"
+                                description="Everyday Claude for coding, agent work, and polished documents"
                             />
                         </div>
                     </div>
@@ -248,8 +248,8 @@ function ProModelsSlide() {
                         </div>
                         <DemoModelCard
                             selected
-                            name="Claude Opus 4.8"
-                            description="Highest-end Claude model for complex reasoning and agentic work"
+                            name="Claude Opus 5.5"
+                            description="Premium Opus-class Claude for complex coding, reasoning, and extended agent work"
                         />
                     </div>
                 </div>
