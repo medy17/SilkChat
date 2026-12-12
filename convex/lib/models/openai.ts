@@ -30,19 +30,35 @@ const FREE_UP_TO_LOW_REASONING_ACCESS = {
 
 export const OPENAI_MODELS: SharedModel[] = [
     {
+        id: "gpt-6.3-astra",
+        name: "GPT 6.3 Astra",
+        addedOn: "2026-12-12",
+        shortName: "6.3 Astra",
+        shortDescription:
+            "OpenAI's GPT-6.3 flagship for complex engineering, interface design, and long professional projects",
+        description:
+            "GPT 6.3 Astra is OpenAI's flagship GPT-6.3 model for complex engineering, interface design, and professional work. It builds more polished websites than GPT 6.2 Astra, follows a codebase's existing conventions, and keeps track of details across long projects. It accepts text, images, and PDFs, with tool calling and reasoning that stays on for every request.",
+        developer: "OpenAI",
+        releaseOrder: 20261034,
+        adapters: openAiTextAdapters("gpt-6.3-astra"),
+        supportsVerbosity: true,
+        abilities: ["reasoning", "vision", "function_calling", "native_pdf", "effort_control"]
+    },
+    {
         id: "gpt-6.2-astra",
         name: "GPT 6.2 Astra",
         addedOn: "2026-11-18",
         shortName: "6.2 Astra",
         shortDescription:
-            "OpenAI's GPT-6.2 flagship for the hardest engineering, research, and professional projects",
+            "OpenAI's previous flagship for hard engineering, research, and professional projects",
         description:
-            "GPT 6.2 Astra is OpenAI's flagship GPT-6.2 model for real-world engineering, professional work, and scientific research. It finishes demanding tasks in fewer output tokens, keeps code changes clean with focused tests, and rebuilds interfaces from screenshots down to layout, color, and font size. It accepts text, images, and PDFs, with tool calling and reasoning that stays on for every request.",
+            "GPT 6.2 Astra is OpenAI's previous flagship model for real-world engineering, professional work, and scientific research. It finishes demanding tasks in fewer output tokens, keeps code changes clean with focused tests, and rebuilds interfaces from screenshots down to layout, color, and font size. It accepts text, images, and PDFs, with tool calling and reasoning that stays on for every request.",
         developer: "OpenAI",
         releaseOrder: 20261033,
         adapters: openAiTextAdapters("gpt-6.2-astra"),
         supportsVerbosity: true,
-        abilities: ["reasoning", "vision", "function_calling", "native_pdf", "effort_control"]
+        abilities: ["reasoning", "vision", "function_calling", "native_pdf", "effort_control"],
+        replacementId: "gpt-6.3-astra"
     },
     {
         id: "gpt-6.2-sol",
@@ -131,9 +147,9 @@ export const OPENAI_MODELS: SharedModel[] = [
         name: "GPT 6 Astra",
         addedOn: "2026-09-05",
         shortName: "6 Astra",
-        shortDescription: "OpenAI's previous-generation flagship for coding and multimodal work",
+        shortDescription: "OpenAI's original GPT-6 flagship for coding and multimodal work",
         description:
-            "GPT 6 Astra is OpenAI's previous-generation flagship model for complex work spanning analysis, software engineering, scientific research, and document creation. It handles text, images, and PDFs, with adjustable reasoning and tool calling for tasks that require many steps. It's OpenAI's largest model by parameter count since GPT-4.5.",
+            "GPT 6 Astra is OpenAI's original GPT-6 flagship model for complex work spanning analysis, software engineering, scientific research, and document creation. It handles text, images, and PDFs, with adjustable reasoning and tool calling for tasks that require many steps. It's OpenAI's largest model by parameter count since GPT-4.5.",
         developer: "OpenAI",
         releaseOrder: 20261027,
         adapters: openAiTextAdapters("gpt-6-astra"),
