@@ -11,7 +11,7 @@ import {
 } from "@/lib/synced-favorites"
 import { getBuiltInThemeUrl, normalizeThemeImportUrl } from "@/lib/theme-utils"
 import { type Infer, v } from "convex/values"
-import type { Doc, Id } from "./_generated/dataModel"
+import type { Id } from "./_generated/dataModel"
 import { type QueryCtx, internalQuery, mutation, query } from "./_generated/server"
 import { assertAccountNotDeleting } from "./lib/account_deletion_status"
 import { getHostedContextPolicy } from "./lib/context_limits"
@@ -34,6 +34,10 @@ import {
 import { resolveToolAvailability } from "./lib/tools/availability"
 import type { UserSettings } from "./schema"
 import { applyModelRouting } from "./lib/model_routing"
+import {
+    type SharedModelMetadataOverlay,
+    toSharedModelMetadataOverlayEntry
+} from "./lib/model_provider_metadata_diff"
 import { compactRoutingMetadata } from "./lib/model_routing_metadata"
 import { ModelRoutingMode } from "./schema/model_routing"
 import {
@@ -180,7 +184,15 @@ const hasInternalOpenRouterForModel = (model: SharedModel, adapter: RegistryKey)
 const getOpenRouterMetadataByProviderModelId = async (
     ctx: QueryCtx,
     models: readonly Pick<SharedModel, "adapters">[]
-) => {
+): Promise<Record<string, SharedModelMetadataOverlay>> => {
+    const snapshot = await ctx.db
+        .query("sharedModelMetadataSnapshots")
+        .withIndex("byProvider", (q) => q.eq("provider", "openrouter"))
+        .first()
+    if (snapshot?.models) {
+        return snapshot.models
+    }
+
     const providerModelIds = Array.from(
         new Set(models.map(getOpenRouterProviderModelId).filter((id): id is string => Boolean(id)))
     )
@@ -193,11 +205,13 @@ const getOpenRouterMetadataByProviderModelId = async (
                 )
                 .first()
 
-            return metadata ? ([providerModelId, metadata] as const) : null
+            return metadata
+                ? ([providerModelId, toSharedModelMetadataOverlayEntry(metadata)] as const)
+                : null
         })
     )
 
-    const metadataByProviderModelId: Record<string, Doc<"modelProviderMetadata">> = {}
+    const metadataByProviderModelId: Record<string, SharedModelMetadataOverlay> = {}
     for (const entry of metadataEntries) {
         if (!entry) continue
         const [providerModelId, metadata] = entry
@@ -220,7 +234,7 @@ const overlayOpenRouterMetadata = <
     >
 >(
     model: TModel,
-    metadataByProviderModelId: Record<string, Doc<"modelProviderMetadata">>
+    metadataByProviderModelId: Record<string, SharedModelMetadataOverlay>
 ) => {
     const providerModelId = getOpenRouterProviderModelId(model)
     const metadata = providerModelId ? metadataByProviderModelId[providerModelId] : undefined

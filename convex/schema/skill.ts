@@ -29,14 +29,21 @@ export const SkillVersion = v.object({
     slug: v.string(),
     hash: v.string(),
     description: v.string(),
-    // SKILL.md without its frontmatter. The other files are in R2.
-    instructions: v.string(),
+    // Legacy inline SKILL.md body; new installs store instructions in skillVersionInstructions.
+    instructions: v.optional(v.string()),
     instructionTokens: v.number(),
     files: v.array(SkillFile),
     runsCode: v.boolean(),
     sizeBytes: v.number(),
     source: SkillSource,
     createdAt: v.number()
+})
+
+// Full SKILL.md body stored separately from skillVersions so metadata lists stay light.
+export const SkillVersionInstructions = v.object({
+    versionId: v.id("skillVersions"),
+    userId: v.string(),
+    instructions: v.string()
 })
 
 // A skill in someone's library. There is one per name.

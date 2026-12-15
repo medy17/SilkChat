@@ -15,11 +15,22 @@ export type ChatSkill = {
     hash: string
 }
 
-export const toChatSkill = (version: Doc<"skillVersions">): ChatSkill => ({
+export const readSkillVersionInstructions = async (
+    ctx: QueryCtx,
+    version: Doc<"skillVersions">
+): Promise<string> => {
+    const stored = await ctx.db
+        .query("skillVersionInstructions")
+        .withIndex("byVersionId", (q) => q.eq("versionId", version._id))
+        .first()
+    return stored?.instructions ?? version.instructions ?? ""
+}
+
+export const toChatSkill = (version: Doc<"skillVersions">, instructions: string): ChatSkill => ({
     versionId: version._id,
     slug: version.slug,
     description: version.description,
-    instructions: version.instructions,
+    instructions,
     files: version.files,
     runsCode: version.runsCode,
     userId: version.userId,
@@ -35,11 +46,15 @@ export const readThreadSkills = async (ctx: QueryCtx, threadId: Id<"threads">) =
         .query("threadSkills")
         .withIndex("byThread", (q) => q.eq("threadId", threadId))
         .collect()
-    const versions = await Promise.all(rows.map((row) => ctx.db.get(row.versionId)))
-    return versions
-        .filter((version): version is Doc<"skillVersions"> => version !== null)
-        .map(toChatSkill)
-        .sort((a, b) => a.slug.localeCompare(b.slug))
+    const versions = (await Promise.all(rows.map((row) => ctx.db.get(row.versionId)))).filter(
+        (version): version is Doc<"skillVersions"> => version !== null
+    )
+    const skills = await Promise.all(
+        versions.map(async (version) =>
+            toChatSkill(version, await readSkillVersionInstructions(ctx, version))
+        )
+    )
+    return skills.sort((a, b) => a.slug.localeCompare(b.slug))
 }
 
 /**
@@ -55,10 +70,14 @@ export const resolveNewThreadSkills = async (ctx: QueryCtx, userId: string, slug
     const chosen = library
         .filter((skill) => (picked ? picked.has(skill.slug) : skill.enabled))
         .slice(0, MAX_SKILLS_PER_CHAT)
-    const versions = await Promise.all(chosen.map((skill) => ctx.db.get(skill.currentVersionId)))
-    return versions
-        .filter((version): version is Doc<"skillVersions"> => version !== null)
-        .map(toChatSkill)
+    const versions = (
+        await Promise.all(chosen.map((skill) => ctx.db.get(skill.currentVersionId)))
+    ).filter((version): version is Doc<"skillVersions"> => version !== null)
+    return await Promise.all(
+        versions.map(async (version) =>
+            toChatSkill(version, await readSkillVersionInstructions(ctx, version))
+        )
+    )
 }
 
 /** Fixes a new chat's skills. Versions that aren't the author's are dropped. */

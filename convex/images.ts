@@ -13,7 +13,6 @@ import { buildGeneratedImageSearchText } from "@/lib/generated-image-search"
 import { mergedStream, stream } from "convex-helpers/server/stream"
 import { paginationOptsValidator } from "convex/server"
 import { v } from "convex/values"
-import type { Doc } from "./_generated/dataModel"
 import {
     type MutationCtx,
     type QueryCtx,
@@ -33,10 +32,6 @@ import schema from "./schema"
 
 type ImageFacetCtx = Pick<QueryCtx, "db"> | Pick<MutationCtx, "db">
 type GeneratedImageFacetSnapshot = ReturnType<typeof createEmptyFacetSnapshot>
-type GeneratedImageFacetImage = Pick<
-    Doc<"generatedImages">,
-    "modelId" | "resolution" | "aspectRatio" | "isArchived"
->
 
 const generatedImageSortValidator = v.union(
     v.literal("relevance"),
@@ -126,11 +121,6 @@ const applyImageToFacetCounts = (
     )
 }
 
-const getFacetSnapshotForImage = (
-    snapshot: GeneratedImageFacetSnapshot,
-    image: { isArchived?: boolean }
-) => (image.isArchived === true ? snapshot.archived : snapshot.active)
-
 const getGeneratedImageFacetsDoc = async (ctx: ImageFacetCtx, userId: string) =>
     await ctx.db
         .query("generatedImageFacets")
@@ -140,23 +130,10 @@ const getGeneratedImageFacetsDoc = async (ctx: ImageFacetCtx, userId: string) =>
 const patchGeneratedImageFacets = async (
     ctx: MutationCtx,
     userId: string,
-    update: (snapshot: GeneratedImageFacetSnapshot) => void,
-    options?: {
-        rebuildIfMissing?: boolean
-    }
+    update: (snapshot: GeneratedImageFacetSnapshot) => void
 ) => {
     const existing = await getGeneratedImageFacetsDoc(ctx, userId)
-    if (!existing && options?.rebuildIfMissing) {
-        await rebuildGeneratedImageFacets(ctx, userId)
-        return null
-    }
-
-    const snapshot = existing
-        ? cloneFacetSnapshot({
-              active: existing.active,
-              archived: existing.archived
-          })
-        : createEmptyFacetSnapshot()
+    const snapshot = existing ? cloneFacetSnapshot(existing) : createEmptyFacetSnapshot()
 
     update(snapshot)
 
@@ -175,31 +152,6 @@ const patchGeneratedImageFacets = async (
     return await ctx.db.insert("generatedImageFacets", payload)
 }
 
-const buildGeneratedImageFacetSnapshot = (images: GeneratedImageFacetImage[]) => {
-    const snapshot = createEmptyFacetSnapshot()
-    for (const image of images) {
-        applyImageToFacetCounts(getFacetSnapshotForImage(snapshot, image), image, 1)
-    }
-
-    return snapshot
-}
-
-const rebuildGeneratedImageFacets = async (ctx: MutationCtx, userId: string) => {
-    const images = await ctx.db
-        .query("generatedImages")
-        .withIndex("byUserIdAndCreatedAt", (q) => q.eq("userId", userId))
-        .collect()
-
-    const snapshot = buildGeneratedImageFacetSnapshot(images)
-
-    await patchGeneratedImageFacets(ctx, userId, (next) => {
-        next.active = snapshot.active
-        next.archived = snapshot.archived
-    })
-
-    return snapshot
-}
-
 export const insertGeneratedImage = internalMutation({
     args: {
         userId: v.string(),
@@ -211,8 +163,7 @@ export const insertGeneratedImage = internalMutation({
         transparentBackground: v.optional(v.boolean()),
         referenceImageKeys: v.optional(v.array(v.string())),
         generationJobId: v.optional(v.id("imageGenerationJobs")),
-        falRequestId: v.optional(v.string()),
-        createdAt: v.optional(v.number())
+        falRequestId: v.optional(v.string())
     },
     handler: async (ctx, args) => {
         await assertAccountNotDeleting(ctx, args.userId)
@@ -231,51 +182,19 @@ export const insertGeneratedImage = internalMutation({
         // generations only come through here.
         await markReferenceUploadsUsed(ctx, args.userId, args.referenceImageKeys)
 
-        const { createdAt, ...rest } = args
         const image = {
-            ...rest,
-            ...getGeneratedImageFilterFields(rest.aspectRatio),
-            searchText: buildGeneratedImageSearchText(rest),
-            createdAt: createdAt ?? Date.now()
+            ...args,
+            ...getGeneratedImageFilterFields(args.aspectRatio),
+            searchText: buildGeneratedImageSearchText(args),
+            createdAt: Date.now()
         }
         const id = await ctx.db.insert("generatedImages", image)
 
-        await patchGeneratedImageFacets(
-            ctx,
-            args.userId,
-            (snapshot) => {
-                applyImageToFacetCounts(snapshot.active, image, 1)
-            },
-            { rebuildIfMissing: true }
-        )
+        await patchGeneratedImageFacets(ctx, args.userId, (snapshot) => {
+            applyImageToFacetCounts(snapshot.active, image, 1)
+        })
 
         return id
-    }
-})
-
-export const listGeneratedImagesInternal = internalQuery({
-    args: { userId: v.string() },
-    handler: async (ctx, args) => {
-        return await ctx.db
-            .query("generatedImages")
-            .withIndex("byUserIdAndCreatedAt", (q) => q.eq("userId", args.userId))
-            .collect()
-    }
-})
-
-export const listGeneratedImages = query({
-    args: {},
-    handler: async (ctx) => {
-        const user = await getUserIdentity(ctx.auth, { allowAnons: false })
-        if ("error" in user) return []
-
-        const images = await ctx.db
-            .query("generatedImages")
-            .withIndex("byUserIdAndCreatedAt", (q) => q.eq("userId", user.id))
-            .order("desc")
-            .collect()
-
-        return images
     }
 })
 
@@ -415,30 +334,9 @@ export const getGeneratedImageFacetOptions = query({
     },
     handler: async (ctx, { view }) => {
         const user = await getUserIdentity(ctx.auth, { allowAnons: false })
-        if ("error" in user) {
-            return {
-                modelIds: [],
-                resolutions: [],
-                aspectRatios: [],
-                orientations: []
-            }
-        }
-
-        const facets = await getGeneratedImageFacetsDoc(ctx, user.id)
-        if (facets) {
-            return getGeneratedImageFilterOptionsFromCounts(
-                view === "archived" ? facets.archived : facets.active
-            )
-        }
-
-        const images = await ctx.db
-            .query("generatedImages")
-            .withIndex("byUserIdAndCreatedAt", (q) => q.eq("userId", user.id))
-            .collect()
-        const snapshot = buildGeneratedImageFacetSnapshot(images)
-        return getGeneratedImageFilterOptionsFromCounts(
-            view === "archived" ? snapshot.archived : snapshot.active
-        )
+        const facets = "error" in user ? null : await getGeneratedImageFacetsDoc(ctx, user.id)
+        const counts = view === "archived" ? facets?.archived : facets?.active
+        return getGeneratedImageFilterOptionsFromCounts(counts ?? createEmptyFacetCounts())
     }
 })
 
@@ -458,15 +356,10 @@ export const archiveGeneratedImage = mutation({
             isArchived: true
         })
 
-        await patchGeneratedImageFacets(
-            ctx,
-            image.userId,
-            (snapshot) => {
-                applyImageToFacetCounts(snapshot.active, image, -1)
-                applyImageToFacetCounts(snapshot.archived, image, 1)
-            },
-            { rebuildIfMissing: true }
-        )
+        await patchGeneratedImageFacets(ctx, image.userId, (snapshot) => {
+            applyImageToFacetCounts(snapshot.active, image, -1)
+            applyImageToFacetCounts(snapshot.archived, image, 1)
+        })
     }
 })
 
@@ -486,15 +379,10 @@ export const restoreGeneratedImage = mutation({
             isArchived: false
         })
 
-        await patchGeneratedImageFacets(
-            ctx,
-            image.userId,
-            (snapshot) => {
-                applyImageToFacetCounts(snapshot.archived, image, -1)
-                applyImageToFacetCounts(snapshot.active, image, 1)
-            },
-            { rebuildIfMissing: true }
-        )
+        await patchGeneratedImageFacets(ctx, image.userId, (snapshot) => {
+            applyImageToFacetCounts(snapshot.archived, image, -1)
+            applyImageToFacetCounts(snapshot.active, image, 1)
+        })
     }
 })
 
@@ -513,34 +401,9 @@ export const removeGeneratedImageInternal = internalMutation({
 
         await ctx.db.delete(args.id)
 
-        await patchGeneratedImageFacets(
-            ctx,
-            image.userId,
-            (snapshot) => {
-                applyImageToFacetCounts(getFacetSnapshotForImage(snapshot, image), image, -1)
-            },
-            { rebuildIfMissing: true }
-        )
-    }
-})
-
-export const rebuildGeneratedImageFacetsInternal = internalMutation({
-    args: {
-        userId: v.string()
-    },
-    handler: async (ctx, args) => {
-        await rebuildGeneratedImageFacets(ctx, args.userId)
-    }
-})
-
-export const updateGeneratedImageSearchTextInternal = internalMutation({
-    args: {
-        id: v.id("generatedImages"),
-        searchText: v.optional(v.string())
-    },
-    handler: async (ctx, args) => {
-        await ctx.db.patch(args.id, {
-            searchText: args.searchText
+        await patchGeneratedImageFacets(ctx, image.userId, (snapshot) => {
+            const counts = image.isArchived ? snapshot.archived : snapshot.active
+            applyImageToFacetCounts(counts, image, -1)
         })
     }
 })

@@ -13,15 +13,19 @@ import { useMemo } from "react"
  * from the skills that are on for new chats. A chat that has started reports the skills it
  * was created with and can't change them.
  */
-export function useChatSkillPicker(threadId: string | undefined) {
+export function useChatSkillPicker(threadId: string | undefined, options?: { enabled?: boolean }) {
+    const enabled = options?.enabled ?? true
     const session = useSession()
     const isMobile = useIsMobile()
     const navigate = useNavigate()
     const signedIn = Boolean(session.user?.id)
-    const library = useConvexQuery(api.skills.listMySkills, signedIn && !threadId ? {} : "skip")
+    const library = useConvexQuery(
+        api.skills.listMySkills,
+        enabled && signedIn && !threadId ? {} : "skip"
+    )
     const threadSkills = useConvexQuery(
         api.skills.listThreadSkills,
-        signedIn && threadId ? { threadId: threadId as Id<"threads"> } : "skip"
+        enabled && signedIn && threadId ? { threadId: threadId as Id<"threads"> } : "skip"
     )
     const picked = useSkillDraftStore((state) => state.picked)
     const setPicked = useSkillDraftStore((state) => state.setPicked)

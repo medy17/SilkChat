@@ -73,8 +73,6 @@ describe("All files cursor pagination", () => {
             paginationOpts: { numItems: 20, cursor: null }
         })
         expect(other.page.map((file) => file.key)).toEqual(["tts/user-1/new-speech.wav"])
-        const gallery = await user.query(api.attachments.listGeneratedFiles, {})
-        expect(gallery.map((file) => file.key)).toEqual(["generations/user-1/image.png"])
     })
 
     it.each(["newest", "oldest"] as const)(

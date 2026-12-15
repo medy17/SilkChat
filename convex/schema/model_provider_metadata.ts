@@ -49,3 +49,22 @@ export const ModelProviderMetadata = v.object({
     fetchedAt: v.number(),
     source: v.literal("openrouter")
 })
+
+// Compact overlay subset of ModelProviderMetadata used by getSharedModels and getUserRegistry.
+export const SharedModelMetadataOverlayEntry = v.object({
+    contextLength: v.optional(v.number()),
+    maxCompletionTokens: v.optional(v.number()),
+    knowledgeCutoff: v.optional(v.string()),
+    inputUsdPer1MTokens: v.optional(v.number()),
+    outputUsdPer1MTokens: v.optional(v.number()),
+    routing: v.optional(ModelRoutingMetadata),
+    fetchedAt: v.number()
+})
+
+// Single-document snapshot of overlay metadata for built-in shared models so chat turns and
+// getSharedModels don't read 100+ full catalog rows or re-run across sync batches.
+export const SharedModelMetadataSnapshot = v.object({
+    provider: v.literal("openrouter"),
+    models: v.record(v.string(), SharedModelMetadataOverlayEntry),
+    updatedAt: v.number()
+})

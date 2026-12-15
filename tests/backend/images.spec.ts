@@ -27,12 +27,13 @@ const setup = async (images: SeedImage[]) => {
     const user = t.withIdentity({ subject: "user-1" })
     const ids = new Map<string, string>()
     for (const image of images) {
-        const { key, ...rest } = image
+        const { key, createdAt, ...rest } = image
         const id = await t.mutation(internal.images.insertGeneratedImage, {
             userId: "user-1",
             storageKey: key,
             ...rest
         })
+        await t.run((ctx) => ctx.db.patch(id, { createdAt }))
         ids.set(key, id)
     }
     // Another user's images must never leak into these pages.
@@ -41,8 +42,7 @@ const setup = async (images: SeedImage[]) => {
         storageKey: "other-user",
         modelId: "flux",
         resolution: "1K",
-        aspectRatio: "1:1",
-        createdAt: 1
+        aspectRatio: "1:1"
     })
 
     const readAll = async (
@@ -98,6 +98,38 @@ const expectedKeys = (
 ) => filterAndSortGeneratedImages(images, { filters, sortBy }).map((image) => image.key)
 
 const choices = <T>(values: T[]) => [[], [values[0]], [values[1], values[2]]] as T[][]
+
+describe("generated image filters", () => {
+    it("maintains filter options from the first image through archive, restore and deletion", async () => {
+        const { t, user } = await setup([])
+        const options = (view: "active" | "archived") =>
+            user.query(api.images.getGeneratedImageFacetOptions, { view })
+        const empty = { modelIds: [], resolutions: [], aspectRatios: [], orientations: [] }
+        const populated = {
+            modelIds: ["flux"],
+            resolutions: ["2K"],
+            aspectRatios: ["16:9"],
+            orientations: ["landscape"]
+        }
+        expect(await options("active")).toEqual(empty)
+        const id = await t.mutation(internal.images.insertGeneratedImage, {
+            userId: "user-1",
+            storageKey: "first",
+            modelId: "flux",
+            resolution: "2K",
+            aspectRatio: "1792x1024"
+        })
+        expect(await options("active")).toEqual(populated)
+        await user.mutation(api.images.archiveGeneratedImage, { id })
+        expect(await options("active")).toEqual(empty)
+        expect(await options("archived")).toEqual(populated)
+        await user.mutation(api.images.restoreGeneratedImage, { id })
+        expect(await options("archived")).toEqual(empty)
+        expect(await options("active")).toEqual(populated)
+        await t.mutation(internal.images.removeGeneratedImageInternal, { id })
+        expect(await options("active")).toEqual(empty)
+    })
+})
 
 describe("paginateGeneratedImages", () => {
     it("fills every page with matches when they are spread thinly through the library", async () => {

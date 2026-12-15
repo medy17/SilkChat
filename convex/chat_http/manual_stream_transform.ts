@@ -2,6 +2,7 @@ import { type ProviderErrorSource, buildProviderErrorPayload } from "@/lib/provi
 import type { TextStreamPart, UIMessageChunk } from "ai"
 import type { GenericActionCtx } from "convex/server"
 import type { Infer } from "convex/values"
+import { internal } from "../_generated/api"
 import type { DataModel } from "../_generated/dataModel"
 import { r2 } from "../attachments"
 import { createPersistedToolError } from "../lib/persisted_tool_error"
@@ -298,6 +299,20 @@ export const manualStreamTransform = (
                                 key,
                                 type: mediaType
                             })
+
+                            if (typeof actionCtx.runMutation === "function") {
+                                await actionCtx
+                                    .runMutation(internal.images.insertGeneratedImage, {
+                                        userId,
+                                        storageKey: storedKey
+                                    })
+                                    .catch((error) => {
+                                        console.error(
+                                            "[cvx][chat][stream] Failed to index generated image:",
+                                            error
+                                        )
+                                    })
+                            }
 
                             parts.push({
                                 type: "file",

@@ -33,6 +33,8 @@ vi.mock("../../convex/_generated/api", () => ({
     internal: {
         model_provider_metadata: {
             upsertOpenRouterModelMetadataInternal: "upsertOpenRouterModelMetadataInternal",
+            syncSharedOpenRouterMetadataSnapshotInternal:
+                "syncSharedOpenRouterMetadataSnapshotInternal",
             markRemovedOpenRouterModelsInternal: "markRemovedOpenRouterModelsInternal"
         }
     }
@@ -43,6 +45,7 @@ import { OPENAI_MODELS } from "../../convex/lib/models/openai"
 import { XAI_MODELS } from "../../convex/lib/models/xai"
 import {
     markRemovedOpenRouterModelsInternal,
+    syncSharedOpenRouterMetadataSnapshotInternal,
     upsertOpenRouterModelMetadataInternal
 } from "../../convex/model_provider_metadata"
 import { syncOpenRouterModelMetadata } from "../../convex/model_provider_metadata_node"
@@ -56,6 +59,10 @@ const markRemovedOpenRouterModelsInternalHandler =
     }
 const upsertOpenRouterModelMetadataInternalHandler =
     upsertOpenRouterModelMetadataInternal as unknown as {
+        handler: (ctx: any, args: any) => Promise<any>
+    }
+const syncSharedOpenRouterMetadataSnapshotInternalHandler =
+    syncSharedOpenRouterMetadataSnapshotInternal as unknown as {
         handler: (ctx: any, args: any) => Promise<any>
     }
 
@@ -467,5 +474,176 @@ describe("model_provider_metadata", () => {
             },
             floor: next.routing.floor
         })
+    })
+
+    it("skips replacing unchanged metadata rows when only sync timestamps advance", async () => {
+        const existing = {
+            _id: "row-1",
+            _creationTime: 100,
+            provider: "openrouter",
+            providerModelId: "vendor/model",
+            contextLength: 128000,
+            inputUsdPer1MTokens: 1,
+            outputUsdPer1MTokens: 2,
+            providerCount: 3,
+            routing: {
+                silkchat: {
+                    available: true,
+                    pricing: { inputUsdPer1MTokens: 1, outputUsdPer1MTokens: 2 },
+                    fetchedAt: 100
+                }
+            },
+            benchmarks: { intelligenceIndex: 70, asOf: 100 },
+            fetchedAt: 100,
+            source: "openrouter"
+        }
+        const ctx = {
+            db: {
+                query: () => ({ withIndex: () => ({ first: async () => existing }) }),
+                replace: vi.fn(),
+                insert: vi.fn()
+            }
+        }
+
+        const result = await upsertOpenRouterModelMetadataInternalHandler.handler(ctx, {
+            models: [
+                {
+                    provider: "openrouter",
+                    providerModelId: "vendor/model",
+                    contextLength: 128000,
+                    inputUsdPer1MTokens: 1,
+                    outputUsdPer1MTokens: 2,
+                    providerCount: 3,
+                    routing: {
+                        silkchat: {
+                            available: true,
+                            pricing: { inputUsdPer1MTokens: 1, outputUsdPer1MTokens: 2 },
+                            fetchedAt: 999
+                        }
+                    },
+                    benchmarks: { intelligenceIndex: 70, asOf: 999 },
+                    fetchedAt: 999,
+                    source: "openrouter"
+                }
+            ]
+        })
+
+        expect(ctx.db.replace).not.toHaveBeenCalled()
+        expect(result).toEqual({ upserted: 0 })
+
+        // A returning model that had removedAt must still be replaced to clear removedAt.
+        const returningCtx = {
+            db: {
+                query: () => ({
+                    withIndex: () => ({ first: async () => ({ ...existing, removedAt: 50 }) })
+                }),
+                replace: vi.fn(),
+                insert: vi.fn()
+            }
+        }
+        const returningResult = await upsertOpenRouterModelMetadataInternalHandler.handler(
+            returningCtx,
+            {
+                models: [
+                    {
+                        provider: "openrouter",
+                        providerModelId: "vendor/model",
+                        contextLength: 128000,
+                        inputUsdPer1MTokens: 1,
+                        outputUsdPer1MTokens: 2,
+                        providerCount: 3,
+                        routing: {
+                            silkchat: {
+                                available: true,
+                                pricing: { inputUsdPer1MTokens: 1, outputUsdPer1MTokens: 2 },
+                                fetchedAt: 999
+                            }
+                        },
+                        benchmarks: { intelligenceIndex: 70, asOf: 999 },
+                        fetchedAt: 999,
+                        source: "openrouter"
+                    }
+                ]
+            }
+        )
+        expect(returningCtx.db.replace).toHaveBeenCalledTimes(1)
+        expect(returningResult).toEqual({ upserted: 1 })
+    })
+
+    it("stores only shared overlay fields in the snapshot and skips unchanged snapshot writes", async () => {
+        registryModels.push({ adapters: ["openrouter:vendor/model"] })
+        const fullRow = {
+            _id: "row-1",
+            provider: "openrouter",
+            providerModelId: "vendor/model",
+            description: "Huge catalog description",
+            supportedParameters: ["tools", "reasoning"],
+            benchmarks: { intelligenceIndex: 72, asOf: 500 },
+            contextLength: 200000,
+            maxCompletionTokens: 16384,
+            knowledgeCutoff: "2026-01-01",
+            inputUsdPer1MTokens: 1.5,
+            outputUsdPer1MTokens: 6,
+            routing: {
+                silkchat: {
+                    available: true,
+                    pricing: { inputUsdPer1MTokens: 1.5, outputUsdPer1MTokens: 6 },
+                    fetchedAt: 500
+                }
+            },
+            fetchedAt: 500,
+            source: "openrouter"
+        }
+
+        const state: { snapshot: { _id: string; models?: Record<string, unknown> } | null } = {
+            snapshot: null
+        }
+        const ctx = {
+            db: {
+                query: vi.fn((tableName: string) => ({
+                    withIndex: vi.fn(() => ({
+                        first: vi.fn(async () =>
+                            tableName === "sharedModelMetadataSnapshots" ? state.snapshot : fullRow
+                        )
+                    }))
+                })),
+                insert: vi.fn(async (_table: string, doc: Record<string, unknown>) => {
+                    state.snapshot = {
+                        _id: "snap-1",
+                        ...(doc as { models?: Record<string, unknown> })
+                    }
+                }),
+                replace: vi.fn(async (_id: string, doc: Record<string, unknown>) => {
+                    state.snapshot = {
+                        _id: "snap-1",
+                        ...(doc as { models?: Record<string, unknown> })
+                    }
+                })
+            }
+        }
+
+        const first = await syncSharedOpenRouterMetadataSnapshotInternalHandler.handler(ctx, {
+            updatedAt: 500
+        })
+        expect(first).toEqual({ updated: true, count: 1 })
+        expect(ctx.db.insert).toHaveBeenCalledTimes(1)
+        expect(state.snapshot?.models?.["vendor/model"]).toEqual({
+            contextLength: 200000,
+            maxCompletionTokens: 16384,
+            knowledgeCutoff: "2026-01-01",
+            inputUsdPer1MTokens: 1.5,
+            outputUsdPer1MTokens: 6,
+            routing: fullRow.routing,
+            fetchedAt: 500
+        })
+
+        // Second sync with only newer fetchedAt skips replacing the snapshot.
+        fullRow.fetchedAt = 900
+        fullRow.routing.silkchat.fetchedAt = 900
+        const second = await syncSharedOpenRouterMetadataSnapshotInternalHandler.handler(ctx, {
+            updatedAt: 900
+        })
+        expect(second).toEqual({ updated: false, count: 1 })
+        expect(ctx.db.replace).not.toHaveBeenCalled()
     })
 })

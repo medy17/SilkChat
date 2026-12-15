@@ -174,7 +174,8 @@ const createCtx = (
                         .mockResolvedValue(
                             tableName === "userAccess"
                                 ? (options.userAccess ?? null)
-                                : tableName === "modelProviderMetadata"
+                                : tableName === "modelProviderMetadata" ||
+                                    tableName === "sharedModelMetadataSnapshots"
                                   ? null
                                   : settings
                         )
@@ -454,6 +455,46 @@ describe("settings", () => {
             sharedModel.inputUsdPer1MTokens = originalInputPrice
             sharedModel.outputUsdPer1MTokens = originalOutputPrice
         }
+    })
+
+    it("reads shared model overlays from the single snapshot without scanning modelProviderMetadata", async () => {
+        const queriedTables: string[] = []
+        const ctx = createCtx(null)
+        ctx.db.query = vi.fn((tableName: string) => {
+            queriedTables.push(tableName)
+            return {
+                withIndex: vi.fn().mockReturnValue({
+                    first: vi.fn().mockImplementation(async () => {
+                        if (tableName === "userAccess") return null
+                        if (tableName === "sharedModelMetadataSnapshots") {
+                            return {
+                                provider: "openrouter",
+                                updatedAt: 789,
+                                models: {
+                                    "or-shared": {
+                                        inputUsdPer1MTokens: 0.75,
+                                        outputUsdPer1MTokens: 2.5,
+                                        fetchedAt: 789
+                                    }
+                                }
+                            }
+                        }
+                        return null
+                    })
+                })
+            }
+        })
+
+        const result = await getSharedModelsHandler.handler(ctx, {})
+
+        expect(result.version).toBe("test-version:789")
+        expect(result.models[0]).toMatchObject({
+            id: "shared-text",
+            inputUsdPer1MTokens: 0.75,
+            outputUsdPer1MTokens: 2.5
+        })
+        expect(queriedTables).toContain("sharedModelMetadataSnapshots")
+        expect(queriedTables).not.toContain("modelProviderMetadata")
     })
 
     it("normalizes legacy custom-model pdf abilities to native_pdf in the registry", async () => {

@@ -447,6 +447,56 @@ describe("credits module", () => {
         })
     })
 
+    it("reads credit events once and queries only active reservations in getMyCreditUsageSummary", async () => {
+        const queriedIndexes: Array<{ table: string; index: string }> = []
+        const ctx = createCtx({
+            account: { userId: "user-1", enabled: true, plan: "free" },
+            events: [
+                {
+                    accountingKind: "usage",
+                    settledMicrousd: 50_000,
+                    counted: true,
+                    bucket: "none",
+                    units: 0,
+                    messageKey: "msg-1",
+                    createdAt: Date.now()
+                },
+                {
+                    counted: false,
+                    bucket: "none",
+                    units: 0,
+                    messageKey: "msg-2",
+                    createdAt: Date.now()
+                }
+            ]
+        })
+        const origQuery = ctx.db.query
+        ctx.db.query = vi.fn((table: string) => {
+            const chain = origQuery(table)
+            return {
+                withIndex: vi.fn((index: string, filterFn: unknown) => {
+                    queriedIndexes.push({ table, index })
+                    return chain.withIndex(index, filterFn)
+                })
+            }
+        })
+
+        const result = await getMyCreditUsageSummaryHandler.handler(ctx, {})
+
+        expect(result.requestCounts).toEqual({ internal: 1, byok: 1, total: 2 })
+        expect(
+            queriedIndexes.filter((entry) => entry.table === "prototypeCreditEvents")
+        ).toHaveLength(1)
+        expect(queriedIndexes).toContainEqual({
+            table: "prototypeCreditReservations",
+            index: "byUserPeriodActive"
+        })
+        expect(queriedIndexes).toContainEqual({
+            table: "prototypeToolCallReservations",
+            index: "byUserPeriodActive"
+        })
+    })
+
     it("reconciles a settled fal reservation with the billing event cost", async () => {
         const ctx = createCtx({
             existingEvent: {

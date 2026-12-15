@@ -12,7 +12,7 @@ import {
 import { assertAccountNotDeleting } from "./lib/account_deletion_status"
 import { getUserIdentity } from "./lib/identity"
 import { MAX_INSTALLED_SKILLS, getSkillFileKey } from "./lib/skill_bundle"
-import { readThreadSkills } from "./lib/thread_skills"
+import { readSkillVersionInstructions } from "./lib/thread_skills"
 import { SkillFile, SkillSource } from "./schema/skill"
 
 const THREAD_SKILL_BATCH = 1000
@@ -47,6 +47,16 @@ const scheduleFileDeletion = async (ctx: MutationCtx, version: Doc<"skillVersion
     }
 }
 
+const deleteVersionInstructions = async (ctx: MutationCtx, versionId: Id<"skillVersions">) => {
+    const rows = await ctx.db
+        .query("skillVersionInstructions")
+        .withIndex("byVersionId", (q) => q.eq("versionId", versionId))
+        .collect()
+    for (const row of rows) {
+        await ctx.db.delete(row._id)
+    }
+}
+
 // An old version goes once it is neither the skill's current one nor any chat's.
 const deleteVersionIfUnused = async (ctx: MutationCtx, versionId: Id<"skillVersions">) => {
     const version = await ctx.db.get(versionId)
@@ -61,6 +71,7 @@ const deleteVersionIfUnused = async (ctx: MutationCtx, versionId: Id<"skillVersi
         .withIndex("byVersion", (q) => q.eq("versionId", versionId))
         .first()
     if (reference) return
+    await deleteVersionInstructions(ctx, versionId)
     await ctx.db.delete(versionId)
     await scheduleFileDeletion(ctx, version)
 }
@@ -102,7 +113,9 @@ export const getMySkillInstructions = query({
     args: { skillId: v.id("skills") },
     handler: async (ctx, { skillId }) => {
         const skill = await requireOwnSkill(ctx, skillId)
-        return (await ctx.db.get(skill.currentVersionId))?.instructions ?? ""
+        const version = await ctx.db.get(skill.currentVersionId)
+        if (!version) return ""
+        return await readSkillVersionInstructions(ctx, version)
     }
 })
 
@@ -112,9 +125,29 @@ export const listThreadSkills = query({
     handler: async (ctx, { threadId }) => {
         const user = await getUserIdentity(ctx.auth, { allowAnons: false })
         if ("error" in user) return []
-        const thread = await ctx.db.get(threadId)
-        if (!thread || thread.authorId !== user.id) return []
-        return (await readThreadSkills(ctx, threadId)).map((skill) => skill.slug)
+        // Authorize via threadSkills.userId instead of reading the threads doc so streaming
+        // and updatedAt updates don't re-run this query on every turn.
+        const rows = (
+            await ctx.db
+                .query("threadSkills")
+                .withIndex("byThread", (q) => q.eq("threadId", threadId))
+                .collect()
+        ).filter((row) => row.userId === user.id)
+        if (rows.length === 0) return []
+        // Verify each skill is still installed via its lightweight `skills` row so removed
+        // skills disappear immediately while threadSkills links purge asynchronously.
+        const activeSlugs = await Promise.all(
+            rows.map(async (row) => {
+                const installed = await ctx.db
+                    .query("skills")
+                    .withIndex("byUserSlug", (q) => q.eq("userId", user.id).eq("slug", row.slug))
+                    .first()
+                return installed ? row.slug : null
+            })
+        )
+        return Array.from(
+            new Set(activeSlugs.filter((slug): slug is string => slug !== null))
+        ).sort((a, b) => a.localeCompare(b))
     }
 })
 
@@ -137,6 +170,7 @@ export const removeMySkill = mutation({
             .withIndex("byUserSlugHash", (q) => q.eq("userId", skill.userId).eq("slug", skill.slug))
             .collect()
         for (const version of versions) {
+            await deleteVersionInstructions(ctx, version._id)
             await ctx.db.delete(version._id)
             await scheduleFileDeletion(ctx, version)
         }
@@ -211,7 +245,7 @@ export const commitInstall = internalMutation({
         sizeBytes: v.number(),
         source: SkillSource
     },
-    handler: async (ctx, { userId, slug, hash, ...details }) => {
+    handler: async (ctx, { userId, slug, hash, instructions, ...details }) => {
         await assertAccountNotDeleting(ctx, userId)
         const now = Date.now()
         const stored = await ctx.db
@@ -229,6 +263,18 @@ export const commitInstall = internalMutation({
                 ...details,
                 createdAt: now
             }))
+
+        const existingInstructions = await ctx.db
+            .query("skillVersionInstructions")
+            .withIndex("byVersionId", (q) => q.eq("versionId", versionId))
+            .first()
+        if (!existingInstructions) {
+            await ctx.db.insert("skillVersionInstructions", {
+                versionId,
+                userId,
+                instructions
+            })
+        }
 
         const skill = await ctx.db
             .query("skills")

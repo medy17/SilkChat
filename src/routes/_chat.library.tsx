@@ -1184,7 +1184,6 @@ export function LibraryView({
     const toolbarSlot = useHeaderToolbarSlotStore((state) => state.element)
     const setHeaderToolbarHidden = useHeaderToolbarSlotStore((state) => state.setHidden)
     const { models: sharedModels } = useSharedModels()
-    const migrateImages = useAction(api.images_node.migrateUserImages)
     const galleryRef = useRef<HTMLDivElement>(null)
     const libraryHeaderRef = useRef<HTMLDivElement>(null)
     const lastHeaderScrollTopRef = useRef(0)
@@ -1383,13 +1382,6 @@ export function LibraryView({
     const [animatedImageIds, setAnimatedImageIds] = useState<string[]>([])
     const previousPageImageIdsRef = useRef<string[]>([])
     const previousGenerationCountRef = useRef(0)
-
-    useEffect(() => {
-        if (session.user?.id) {
-            // Run migration in background. It checks for missing DB entries.
-            migrateImages().catch(console.error)
-        }
-    }, [session.user?.id, migrateImages])
 
     useEffect(() => {
         if (isMobile) {

@@ -62,7 +62,7 @@ vi.mock("../../convex/_generated/server", () => ({
 
 vi.mock("../../convex/_generated/api", () => ({
     internal: {
-        chat_readiness: { get: "getReadiness", getThreadContext: "getThreadContext" },
+        chat_readiness: { get: "getReadiness" },
         chat_stream: { runTurn: "runTurn" },
         account_deletion: {
             getAccountDeletionBlockerInternal: "getAccountDeletionBlockerInternal"
@@ -457,12 +457,6 @@ const withReadinessQueries =
                       }
                     : null,
                 newThreadSkills: []
-            }
-        if (name === "getThreadContext")
-            return {
-                messages: (await fixture("getMessagesByThreadId")) ?? [],
-                personaSnapshot: await fixture("getThreadPersonaSnapshotInternal"),
-                skills: []
             }
         return fixture(name)
     }

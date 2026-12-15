@@ -32,7 +32,7 @@ releases live state and its setup reservations.
 
 `runTurn` has no auth context. The job carries the user ID, which model resolution
 uses instead of `ctx.auth`, so nothing in the generation path depends on the
-sender's token staying valid. The action rereads readiness and committed context,
+sender's token staying valid. The action rereads readiness (including committed context),
 runs the model, and writes output through `chat_http/stream_delta_writer.ts`:
 
 - Chunks are buffered for about 80 ms and written as one `streamDeltas` row per batch.
@@ -141,8 +141,8 @@ committed history is still checked, including any attachments absent from prefli
 For a normal successful turn in an existing thread with no enabled tools or special
 attachments, the fixed path is the HTTP action, readiness, model reservation,
 message insertion, stream registration, live-start mutation, turn scheduling, the
-generation action, its initial stop check, its readiness and committed-context
-queries, the terminal mutation, and credit settlement.
+generation action, its initial stop check, its post-commit readiness query,
+the terminal mutation, and credit settlement.
 
 Each turn also adds delta writes (two lifecycle rows plus about one per 80 ms of
 output), a health check every 30 s, and delta cleanup. Each delta write reruns

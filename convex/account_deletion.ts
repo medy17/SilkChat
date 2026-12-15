@@ -833,6 +833,18 @@ export const purgeAccountData = internalMutation({
         )
         if (skills) return skills
 
+        const skillVersionInstructions = await deleteUserBatch(
+            "purging_skill_versions",
+            deleteBatch(
+                ctx,
+                ctx.db
+                    .query("skillVersionInstructions")
+                    .withIndex("byUserId", (q) => q.eq("userId", userId))
+                    .take(ACCOUNT_DELETION_BATCH_SIZE)
+            )
+        )
+        if (skillVersionInstructions) return skillVersionInstructions
+
         const skillVersions = await deleteUserBatch(
             "purging_skill_versions",
             deleteBatch(

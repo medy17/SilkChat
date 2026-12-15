@@ -213,6 +213,13 @@ export const syncOpenRouterModelMetadata = internalAction({
         }
 
         await ctx.runMutation(
+            internal.model_provider_metadata.syncSharedOpenRouterMetadataSnapshotInternal,
+            {
+                updatedAt: fetchedAt
+            }
+        )
+
+        await ctx.runMutation(
             internal.model_provider_metadata.markRemovedOpenRouterModelsInternal,
             {
                 presentModelIds: [...models.keys()],

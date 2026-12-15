@@ -49,9 +49,3 @@ export const get = internalQuery({
         return { blocked: false as const, registry, plan, context, newThreadSkills }
     }
 })
-
-// Keep a fresh snapshot after the message mutation: edits/retries change history.
-export const getThreadContext = internalQuery({
-    args: { userId: v.string(), threadId: v.id("threads") },
-    handler: (ctx, { userId, threadId }) => readThreadContext(ctx, userId, threadId)
-})

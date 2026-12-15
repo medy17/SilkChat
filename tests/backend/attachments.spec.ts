@@ -38,13 +38,7 @@ vi.mock("../../convex/lib/identity", () => ({
     getUserIdentity: getUserIdentityMock
 }))
 
-import {
-    deleteFile,
-    getUploadPolicy,
-    listGeneratedFiles,
-    r2,
-    uploadFile
-} from "../../convex/attachments"
+import { deleteFile, getUploadPolicy, r2, uploadFile } from "../../convex/attachments"
 import { DEFAULT_UPLOAD_POLICY_VERSION, UPLOAD_POLICY_HEADER } from "../../src/lib/file_constants"
 
 const uploadFileHandler = uploadFile as unknown as (
@@ -59,10 +53,6 @@ const deleteFileHandler = deleteFile as unknown as (
     ctx: Record<string, unknown>,
     args: { key: string }
 ) => Promise<unknown>
-const listGeneratedFilesHandler = listGeneratedFiles as unknown as (
-    ctx: Record<string, unknown>,
-    args: { limit?: number; sortBy?: "size" | "newest" | "oldest" }
-) => Promise<Array<{ key: string }>>
 
 type UploadCtx = {
     auth: Record<string, never>
@@ -309,48 +299,4 @@ describe("attachments", () => {
             }
         }
     )
-
-    it("walks generated-file pages, deduplicates repeated cursors, and sorts by size", async () => {
-        getUserIdentityMock.mockResolvedValueOnce({ id: "user-1" })
-        ;(r2.listMetadata as ReturnType<typeof vi.fn>)
-            .mockResolvedValueOnce({
-                page: [
-                    { key: "a", size: 2, lastModified: "2026-03-30T00:00:00.000Z" },
-                    { key: "b", size: 8, lastModified: "2026-03-29T00:00:00.000Z" }
-                ],
-                isDone: false,
-                continueCursor: "cursor-1"
-            })
-            .mockResolvedValueOnce({
-                page: [{ key: "c", size: 5, lastModified: "2026-03-31T00:00:00.000Z" }],
-                isDone: false,
-                continueCursor: "cursor-1"
-            })
-
-        const result = await listGeneratedFilesHandler(createQueryCtx(), {
-            limit: 10,
-            sortBy: "size"
-        })
-
-        expect(r2.listMetadata).toHaveBeenNthCalledWith(
-            1,
-            expect.anything(),
-            "user-1",
-            200,
-            null,
-            "generations/user-1/"
-        )
-        expect(r2.listMetadata).toHaveBeenNthCalledWith(
-            2,
-            expect.anything(),
-            "user-1",
-            200,
-            "cursor-1",
-            "generations/user-1/"
-        )
-        expect(console.warn).toHaveBeenCalledWith(
-            "[attachments.listGeneratedFiles] Repeated pagination cursor detected"
-        )
-        expect(result.map((file: { key: string }) => file.key)).toEqual(["b", "c", "a"])
-    })
 })

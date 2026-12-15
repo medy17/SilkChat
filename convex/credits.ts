@@ -446,11 +446,15 @@ export const getHostedUsageState = async (
             .collect(),
         ctx.db
             .query("prototypeCreditReservations")
-            .withIndex("byUserPeriod", (q) => q.eq("userId", userId).eq("periodKey", periodKey))
+            .withIndex("byUserPeriodActive", (q) =>
+                q.eq("userId", userId).eq("periodKey", periodKey).eq("active", true)
+            )
             .collect(),
         ctx.db
             .query("prototypeToolCallReservations")
-            .withIndex("byUserPeriod", (q) => q.eq("userId", userId).eq("periodKey", periodKey))
+            .withIndex("byUserPeriodActive", (q) =>
+                q.eq("userId", userId).eq("periodKey", periodKey).eq("active", true)
+            )
             .collect()
     ])
     const limits = getConfiguredHostedUsageLimits(plan)
@@ -504,6 +508,13 @@ export const getHostedUsageState = async (
         fiveHourBoundaryAt
     )
 
+    let internalRequestCount = 0
+    let byokRequestCount = 0
+    for (const event of monthlyEvents) {
+        if (event.counted) internalRequestCount += 1
+        else byokRequestCount += 1
+    }
+
     return {
         limits,
         monthlyUsedMicrousd,
@@ -513,7 +524,12 @@ export const getHostedUsageState = async (
             limits.fiveHourMicrousd - activeFiveHourWindow.usedMicrousd
         ),
         monthlyRemainingMicrousd: Math.max(0, limits.monthlyMicrousd - monthlyUsedMicrousd),
-        recoversAt: activeFiveHourWindow.recoversAt
+        recoversAt: activeFiveHourWindow.recoversAt,
+        requestCounts: {
+            internal: internalRequestCount,
+            byok: byokRequestCount,
+            total: monthlyEvents.length
+        }
     }
 }
 
@@ -685,12 +701,6 @@ export const getMyCreditUsageSummary = query({
 
         const account = await getCreditAccount(ctx, user.id)
         const period = await getUserCreditPeriod(ctx, user.id, account)
-        const usage = await ctx.db
-            .query("prototypeCreditEvents")
-            .withIndex("byUserPeriod", (q) =>
-                q.eq("userId", user.id).eq("periodKey", period.periodKey)
-            )
-            .collect()
         const resolvedAccount = getResolvedCreditAccount(account)
         const metering = await getHostedUsageState(ctx, {
             userId: user.id,
@@ -723,11 +733,7 @@ export const getMyCreditUsageSummary = query({
                     remainingUsd: microusdToUsd(metering.monthlyRemainingMicrousd)
                 }
             },
-            requestCounts: {
-                internal: usage.filter((event) => event.counted).length,
-                byok: usage.filter((event) => !event.counted).length,
-                total: usage.length
-            }
+            requestCounts: metering.requestCounts
         }
     }
 })

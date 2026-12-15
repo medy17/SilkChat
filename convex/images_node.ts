@@ -1,6 +1,5 @@
 "use node"
 
-import { buildGeneratedImageSearchText } from "@/lib/generated-image-search"
 import { parseImageSizeInput } from "@/lib/image-aspect-ratios"
 import { getLibraryPrivateBlurWidths, getPrivateBlurStorageKey } from "@/lib/private-blur-variants"
 import { fal } from "@fal-ai/client"
@@ -919,64 +918,3 @@ export const deleteGeneratedImage = action({
         await ctx.runMutation(internal.images.removeGeneratedImageInternal, { id: args.id })
     }
 })
-
-export const migrateUserImages = action({
-    args: {},
-    handler: async (ctx) => {
-        const user = await getUserIdentity(ctx.auth, { allowAnons: false })
-        if ("error" in user) return
-        await assertAccountNotDeletingForAction(ctx, user.id)
-
-        const { r2 } = await import("./attachments")
-        const keyPrefix = `generations/${user.id}/`
-        const pageSize = 200
-        const files: { key: string; lastModified: string | number }[] = []
-        for await (const page of iterateMetadataPages(
-            (cursor) => r2.listMetadata(ctx, user.id, pageSize, cursor, keyPrefix),
-            () => console.warn("[images.sync] Repeated pagination cursor detected")
-        )) {
-            files.push(...page)
-        }
-
-        // Get existing entries from DB
-        const existingImages = await ctx.runQuery(internal.images.listGeneratedImagesInternal, {
-            userId: user.id
-        })
-        const existingKeys = new Set(
-            existingImages.map((img: { storageKey: string }) => img.storageKey)
-        )
-
-        const newFiles = files.filter((f) => !existingKeys.has(f.key))
-
-        for (const file of newFiles) {
-            await ctx.runMutation(internal.images.insertGeneratedImage, {
-                userId: user.id,
-                storageKey: file.key,
-                createdAt: new Date(file.lastModified).getTime()
-            })
-        }
-
-        for (const image of existingImages) {
-            const searchText = buildGeneratedImageSearchText({
-                prompt: image.prompt,
-                modelId: image.modelId,
-                aspectRatio: image.aspectRatio,
-                resolution: image.resolution
-            })
-
-            if (image.searchText === searchText) {
-                continue
-            }
-
-            await ctx.runMutation(internal.images.updateGeneratedImageSearchTextInternal, {
-                id: image._id,
-                searchText
-            })
-        }
-
-        await ctx.runMutation(internal.images.rebuildGeneratedImageFacetsInternal, {
-            userId: user.id
-        })
-    }
-})
-import { iterateMetadataPages } from "./lib/r2_pagination"

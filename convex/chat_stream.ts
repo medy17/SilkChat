@@ -279,18 +279,12 @@ export async function executeTurnStream(ctx: ActionCtx, job: TurnStreamJob) {
             return
         }
 
-        const [readiness, committedContext] = await Promise.all([
-            ctx.runQuery(internal.chat_readiness.get, {
-                userId: job.userId,
-                threadId: job.threadId
-            }),
-            ctx.runQuery(internal.chat_readiness.getThreadContext, {
-                userId: job.userId,
-                threadId: job.threadId
-            })
-        ])
+        const readiness = await ctx.runQuery(internal.chat_readiness.get, {
+            userId: job.userId,
+            threadId: job.threadId
+        })
 
-        if (readiness.blocked || !readiness.registry) {
+        if (readiness.blocked || !readiness.registry || !readiness.context) {
             throw new ChatError("forbidden:chat", "Account is unavailable for generation.")
         }
 
@@ -371,16 +365,14 @@ export async function executeTurnStream(ctx: ActionCtx, job: TurnStreamJob) {
               })
             : {}
 
-        const chatSkills: ChatSkill[] = modelSupportsFunctionCalling
-            ? (readiness.context?.skills ?? [])
-            : []
+        const chatSkills: ChatSkill[] = modelSupportsFunctionCalling ? readiness.context.skills : []
         const customSkillIndex = { skills: chatSkills, loadedSlugs: new Set<string>() }
         const readSkillFile = createSkillFileReader(chatSkills)
         const resolveGeneratedImageContext = createGeneratedImageContextResolver(ctx, job.userId)
         const validatePdfs = createPdfValidator(ctx)
 
-        const persistedPersonaSnapshot = committedContext.personaSnapshot
-        const dbMessages = committedContext.messages
+        const persistedPersonaSnapshot = readiness.context.personaSnapshot
+        const dbMessages = readiness.context.messages
         const normalizedDbMessages = Array.isArray(dbMessages) ? dbMessages : []
         const imageReferences = buildPreparedImageReferences(normalizedDbMessages, job.userId)
         const storedMessages = await dbMessagesToCore(normalizedDbMessages, modelData.abilities, {

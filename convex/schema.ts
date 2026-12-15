@@ -21,7 +21,10 @@ import { GeneratedImageFacets } from "./schema/generated_image_facets"
 import { ImageGenerationJob } from "./schema/image_generation_job"
 import { ImportJob, ImportJobSource, ImportJobThread } from "./schema/import_job"
 import { Message } from "./schema/message"
-import { ModelProviderMetadata } from "./schema/model_provider_metadata"
+import {
+    ModelProviderMetadata,
+    SharedModelMetadataSnapshot
+} from "./schema/model_provider_metadata"
 import {
     ModerationAppeal,
     ModerationCase,
@@ -33,7 +36,7 @@ import { Computer } from "./schema/computer"
 import { ComputerKey } from "./schema/computer_key"
 import { ThreadPersonaSnapshot, UserPersona } from "./schema/persona"
 import { UserSettings } from "./schema/settings"
-import { Skill, SkillVersion, ThreadSkill } from "./schema/skill"
+import { Skill, SkillVersion, SkillVersionInstructions, ThreadSkill } from "./schema/skill"
 import { ResumableStream, StreamDelta } from "./schema/streams"
 import { SharedThread, Thread } from "./schema/thread"
 import { UsageEvent } from "./schema/usage"
@@ -212,12 +215,18 @@ export default defineSchema({
         "provider",
         "providerModelId"
     ]),
+    sharedModelMetadataSnapshots: defineTable(SharedModelMetadataSnapshot).index("byProvider", [
+        "provider"
+    ]),
     userPersonas: defineTable(UserPersona)
         .index("byAuthor", ["authorId"])
         .index("byAuthorUpdatedAt", ["authorId", "updatedAt"]),
     threadPersonaSnapshots: defineTable(ThreadPersonaSnapshot).index("byThreadId", ["threadId"]),
     skills: defineTable(Skill).index("byUserSlug", ["userId", "slug"]),
     skillVersions: defineTable(SkillVersion).index("byUserSlugHash", ["userId", "slug", "hash"]),
+    skillVersionInstructions: defineTable(SkillVersionInstructions)
+        .index("byVersionId", ["versionId"])
+        .index("byUserId", ["userId"]),
     threadSkills: defineTable(ThreadSkill)
         .index("byThread", ["threadId"])
         .index("byVersion", ["versionId"])
@@ -257,6 +266,7 @@ export default defineSchema({
     prototypeCreditAccounts: defineTable(PrototypeCreditAccount).index("byUser", ["userId"]),
     prototypeCreditReservations: defineTable(PrototypeCreditReservation)
         .index("byUserPeriod", ["userId", "periodKey"])
+        .index("byUserPeriodActive", ["userId", "periodKey", "active"])
         .index("byUserMessageKey", ["userId", "messageKey"])
         .index("byUserCreatedAt", ["userId", "createdAt"]),
     prototypeCreditEvents: defineTable(PrototypeCreditEvent)
@@ -265,6 +275,7 @@ export default defineSchema({
         .index("byUserCreatedAt", ["userId", "createdAt"]),
     prototypeToolCallReservations: defineTable(PrototypeToolCallReservation)
         .index("byUserPeriod", ["userId", "periodKey"])
+        .index("byUserPeriodActive", ["userId", "periodKey", "active"])
         .index("byUserMessageKey", ["userId", "messageKey"])
         .index("byUserCreatedAt", ["userId", "createdAt"]),
     usageResetGrants: defineTable(UsageResetGrant)

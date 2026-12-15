@@ -19,6 +19,7 @@ const collectChunks = async (
     chunks: unknown[],
     options?: {
         userId?: string
+        actionCtx?: ActionCtx
         allowReasoning?: boolean
         onToolCall?: (toolCall: { toolCallId: string; toolName: string }) => void
         onToolResult?: (toolResult: {
@@ -48,7 +49,7 @@ const collectChunks = async (
         totalTokenUsage,
         uploadPromises,
         options?.userId ?? "user-1",
-        {} as ActionCtx,
+        options?.actionCtx ?? ({} as ActionCtx),
         streamMetrics,
         {
             allowReasoning: options?.allowReasoning,
@@ -294,6 +295,36 @@ describe("manualStreamTransform", () => {
             }
         ])
         expect(result.uploadPromises).toHaveLength(1)
+    })
+
+    it("indexes inline generated images in generatedImages and ignores indexing failures", async () => {
+        const consoleErrorSpy = vi.spyOn(console, "error").mockImplementation(() => {})
+        const runMutation = vi.fn().mockRejectedValueOnce(new Error("db busy"))
+        try {
+            const result = await collectChunks(
+                [
+                    {
+                        type: "file",
+                        file: {
+                            mediaType: "image/png",
+                            uint8Array: new Uint8Array([1, 2, 3]),
+                            base64: "AQID"
+                        }
+                    }
+                ],
+                { actionCtx: { runMutation } as unknown as ActionCtx }
+            )
+
+            expect(runMutation).toHaveBeenCalledWith(expect.anything(), {
+                userId: "user-1",
+                storageKey: "stored/key.png"
+            })
+            expect(result.parts).toEqual([
+                { type: "file", mimeType: "image/png", data: "stored/key.png" }
+            ])
+        } finally {
+            consoleErrorSpy.mockRestore()
+        }
     })
 
     it("persists tool calls/results and forwards tool and error output", async () => {

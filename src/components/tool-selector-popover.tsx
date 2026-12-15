@@ -461,7 +461,12 @@ export const ToolSelectorPopover = memo(
         const session = useSession()
         const isMobile = useIsMobile()
         const [internalOpen, setInternalOpen] = useState(false)
-        const skillPicker = useChatSkillPicker(threadId)
+        const open = controlledOpen ?? internalOpen
+        const setOpen = (nextOpen: boolean) => {
+            if (controlledOpen === undefined) setInternalOpen(nextOpen)
+            onOpenChange?.(nextOpen)
+        }
+        const skillPicker = useChatSkillPicker(threadId, { enabled: open })
         const magic = useChatMagic(threadId)
         // The skill picker takes the flyout over, in place of the tool list.
         const [pickingSkills, setPickingSkills] = useState(false)
@@ -470,11 +475,6 @@ export const ToolSelectorPopover = memo(
         const setAutoSelectTools = useModelStore((state) => state.setAutoSelectTools)
         const sessionToolLimit = useModelStore((state) => state.toolCallLimitPerTurn)
         const setSessionToolLimit = useModelStore((state) => state.setToolCallLimitPerTurn)
-        const open = controlledOpen ?? internalOpen
-        const setOpen = (nextOpen: boolean) => {
-            if (controlledOpen === undefined) setInternalOpen(nextOpen)
-            onOpenChange?.(nextOpen)
-        }
         const userSettings = useConvexQuery(
             api.settings.getUserSettings,
             session.user?.id ? {} : "skip"

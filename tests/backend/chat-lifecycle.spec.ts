@@ -241,11 +241,14 @@ describe("chat turn lifecycle", () => {
             { openingToolSelection: selection, openingVerbosity: verbosity }
         )
         expect(
-            await t.query(internal.chat_readiness.getThreadContext, {
+            await t.query(internal.chat_readiness.get, {
                 threadId: created.threadId,
                 userId: "user"
             })
-        ).toMatchObject({ openingToolSelection: selection, openingVerbosity: verbosity })
+        ).toMatchObject({
+            blocked: false,
+            context: { openingToolSelection: selection, openingVerbosity: verbosity }
+        })
         await expect(
             t.mutation(internal.threads.completeOpeningDecisions, {
                 threadId: created.threadId,
@@ -395,7 +398,7 @@ describe("chat turn lifecycle", () => {
     it("rejects admission after deletion starts and rejects another user's thread", async () => {
         const { t, threadId, messageId, register } = await setup()
         await expect(
-            t.query(internal.chat_readiness.getThreadContext, { userId: "other", threadId })
+            t.query(internal.chat_readiness.get, { userId: "other", threadId })
         ).rejects.toThrow("Thread unavailable")
         await expect(
             t.mutation(internal.streams.appendStreamId, {
@@ -443,12 +446,15 @@ describe("chat turn lifecycle", () => {
             userMessage: { role: "user", parts: [{ type: "text", text: "After" }] }
         })
         await expect(register()).rejects.toThrow("Turn is no longer available")
-        const context = await t.query(internal.chat_readiness.getThreadContext, {
+        const postCommit = await t.query(internal.chat_readiness.get, {
             userId: "user",
             threadId
         })
-        expect(context.messages).toHaveLength(2)
-        expect(context.messages[0]._id).not.toBe(messageId)
-        expect(context.messages[1].parts).toEqual([{ type: "text", text: "After" }])
+        if (postCommit.blocked || !postCommit.context) {
+            throw new Error("Unexpected blocked readiness")
+        }
+        expect(postCommit.context.messages).toHaveLength(2)
+        expect(postCommit.context.messages[0]._id).not.toBe(messageId)
+        expect(postCommit.context.messages[1].parts).toEqual([{ type: "text", text: "After" }])
     })
 })

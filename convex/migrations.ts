@@ -52,3 +52,26 @@ export const backfillGeneratedImageFilterFieldsMigration = migrations.define({
 export const runGeneratedImageFilterFieldsBackfill = migrations.runner([
     internal.migrations.backfillGeneratedImageFilterFieldsMigration
 ])
+
+export const extractSkillVersionInstructionsMigration = migrations.define({
+    table: "skillVersions",
+    migrateOne: async (ctx, doc) => {
+        if (doc.instructions === undefined) return
+        const existing = await ctx.db
+            .query("skillVersionInstructions")
+            .withIndex("byVersionId", (q) => q.eq("versionId", doc._id))
+            .first()
+        if (!existing) {
+            await ctx.db.insert("skillVersionInstructions", {
+                versionId: doc._id,
+                userId: doc.userId,
+                instructions: doc.instructions
+            })
+        }
+        return { instructions: undefined }
+    }
+})
+
+export const runSkillVersionInstructionsMigration = migrations.runner([
+    internal.migrations.extractSkillVersionInstructionsMigration
+])

@@ -8,6 +8,13 @@ import {
     fetchOllamaModels,
     isOllamaRequestError
 } from "./lib/ollama"
+import {
+    areModelProviderMetadataRowsEqual,
+    areSharedModelMetadataMapsEqual,
+    type SharedModelMetadataOverlay,
+    toSharedModelMetadataOverlayEntry
+} from "./lib/model_provider_metadata_diff"
+import { MODELS_SHARED, getOpenRouterProviderModelId } from "./lib/models"
 import { compactRoutingMetadata } from "./lib/model_routing_metadata"
 import { toOpenRouterCatalogEntries } from "./lib/openrouter_catalog"
 import { ModelProviderMetadata } from "./schema/model_provider_metadata"
@@ -43,6 +50,7 @@ export const upsertOpenRouterModelMetadataInternal = internalMutation({
         models: v.array(ModelProviderMetadata)
     },
     handler: async (ctx, args) => {
+        let upserted = 0
         for (const model of args.models) {
             const compactModel = {
                 ...model,
@@ -60,7 +68,7 @@ export const upsertOpenRouterModelMetadataInternal = internalMutation({
                     existing.routing || compactModel.routing
                         ? compactRoutingMetadata({ ...existing.routing, ...compactModel.routing })
                         : undefined
-                await ctx.db.replace(existing._id, {
+                const nextRow = {
                     ...compactModel,
                     ...(routing ? { routing } : {}),
                     // A count that couldn't be fetched this time keeps the last known one.
@@ -69,15 +77,79 @@ export const upsertOpenRouterModelMetadataInternal = internalMutation({
                     ...(compactModel.benchmarks || existing.benchmarks
                         ? { benchmarks: compactModel.benchmarks ?? existing.benchmarks }
                         : {})
-                })
+                }
+                if (areModelProviderMetadataRowsEqual(existing, nextRow)) {
+                    continue
+                }
+                await ctx.db.replace(existing._id, nextRow)
+                upserted += 1
             } else {
                 await ctx.db.insert("modelProviderMetadata", compactModel)
+                upserted += 1
             }
         }
 
         return {
-            upserted: args.models.length
+            upserted
         }
+    }
+})
+
+// Builds the single-document overlay snapshot for built-in shared models once per sync,
+// skipping writes when no overlay fields changed so open clients aren't re-invalidated.
+export const syncSharedOpenRouterMetadataSnapshotInternal = internalMutation({
+    args: {
+        updatedAt: v.number()
+    },
+    handler: async (ctx, args) => {
+        const providerModelIds = Array.from(
+            new Set(
+                MODELS_SHARED.map(getOpenRouterProviderModelId).filter((id): id is string =>
+                    Boolean(id)
+                )
+            )
+        )
+        const rows = await Promise.all(
+            providerModelIds.map(async (providerModelId) => {
+                const row = await ctx.db
+                    .query("modelProviderMetadata")
+                    .withIndex("byProviderModel", (q) =>
+                        q.eq("provider", "openrouter").eq("providerModelId", providerModelId)
+                    )
+                    .first()
+                return row
+                    ? ([providerModelId, toSharedModelMetadataOverlayEntry(row)] as const)
+                    : null
+            })
+        )
+
+        const nextModels: Record<string, SharedModelMetadataOverlay> = {}
+        for (const entry of rows) {
+            if (!entry) continue
+            nextModels[entry[0]] = entry[1]
+        }
+
+        const existing = await ctx.db
+            .query("sharedModelMetadataSnapshots")
+            .withIndex("byProvider", (q) => q.eq("provider", "openrouter"))
+            .first()
+
+        if (existing && areSharedModelMetadataMapsEqual(existing.models, nextModels)) {
+            return { updated: false, count: Object.keys(nextModels).length }
+        }
+
+        const nextSnapshot = {
+            provider: "openrouter" as const,
+            models: nextModels,
+            updatedAt: args.updatedAt
+        }
+        if (existing) {
+            await ctx.db.replace(existing._id, nextSnapshot)
+        } else {
+            await ctx.db.insert("sharedModelMetadataSnapshots", nextSnapshot)
+        }
+
+        return { updated: true, count: Object.keys(nextModels).length }
     }
 })
 
