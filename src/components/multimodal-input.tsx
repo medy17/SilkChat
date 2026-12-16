@@ -18,7 +18,6 @@ import {
     useComposerToolbarState,
     type ComposerOverlay
 } from "./composer/toolbar"
-import { ComputerComposerControl } from "./computer-composer-control"
 import { DraftAttachmentTile } from "./composer/draft-attachment-tile"
 import { UploadingAttachmentTile } from "./composer/uploading-attachment-tile"
 import { ModelNudgeBanner } from "./composer/model-nudge-banner"
@@ -104,7 +103,7 @@ import { usePublishComposerContextDiagnostics } from "@/lib/dev-thread-diagnosti
 import { useMessageFooterStore } from "@/lib/message-footer-store"
 import type { useChat } from "@ai-sdk/react"
 import type { UIMessage } from "ai"
-import { useConvexAuth, usePaginatedQuery } from "convex/react"
+import { usePaginatedQuery } from "convex/react"
 import { ArrowUp, Loader2, Maximize2, Mic, Minimize2, Paperclip, Square } from "lucide-react"
 import { AnimatePresence, type Variants, motion } from "motion/react"
 import {
@@ -209,7 +208,6 @@ export const MultimodalInput = forwardRef<
     ref
 ) {
     const session = useSession()
-    const auth = useConvexAuth()
     const isTouchDevice = useIsTouchDevice()
     const isMobile = useIsMobile()
     const composerToolbar = useComposerToolbarState()
@@ -1329,10 +1327,6 @@ export const MultimodalInput = forwardRef<
                                             onOpenChange={(open) =>
                                                 handleComposerOverlayOpenChange("mobile-menu", open)
                                             }
-                                        />
-
-                                        <ComputerComposerControl
-                                            enabled={Boolean(session.user?.id && !auth.isLoading)}
                                         />
 
                                         {/* The send button's place; it is pinned below. */}
