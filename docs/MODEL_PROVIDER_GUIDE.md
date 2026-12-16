@@ -283,12 +283,15 @@ Built-in image models are defined under `convex/lib/models/fal` and use `fal:*` 
 ### OpenRouter decision models
 
 Decision models use `mode: "decision"` and stay out of chat, retry, and persona model pickers.
-`convex/lib/models/typesafe.ts` registers Jev as `DECISION_MODEL` with per-task calibration.
+`convex/lib/models/google.ts` registers Gemini Decision 2 as `DECISION_MODEL` with per-task
+calibration. Default routing prefers AI Studio for latency and allows fallbacks.
+`convex/lib/models/typesafe.ts` keeps Jev 1.13 as `JEV_DECISION_MODEL`
+with its own calibration, so rolling back means importing it as the decision model again.
 `convex/lib/decisions.ts` is the typed client: question definitions (`noul`, `choice`,
 `score`) determine answer types, answers that do not match their question are dropped, and
 optional answer fields (`probabilities`, `confidence`, `legend`, `usage`) stay optional as in
 OpenRouter's contract. It calls `/api/alpha/decisions` with the hosted `OPENROUTER_API_KEY`,
-app attribution, the user's routing policy, and the thread as `session_id`. No TypeSafe key or
+app attribution, the user's routing policy, and the thread as `session_id`. No provider key or
 chat-completion adapter is needed.
 
 Opening decisions are split into an engine and callers under `convex/chat_http/decisions/`.
@@ -301,7 +304,7 @@ The route only decides which callers are active and runs them in one request.
 
 Auto verbosity is the unset `responseStyle.verbosity` setting; Less, Default, and More are
 stored explicitly and skip the classifier. It asks one `choice` question with a "usual"
-no-change option, and only moves off the usual length when Jev's probability meets
+no-change option, and only moves off the usual length when the classifier's probability meets
 `verbositySelection.thresholds`. Greetings and bare openers stay usual because one decision
 covers the conversation. Results from both callers are saved in one `completeOpeningDecisions` write. The verbosity result is saved once on `threads.openingVerbosity`, reused by
 replays, retries and later turns, and copied to branches. It applies to every model through a
@@ -316,15 +319,14 @@ Creation is never inferred from message count or an absent request thread ID alo
 edits, replayed requests, or subsequent turns. One batched request has a 2.5-second timeout.
 Batched decisions measured about 450–800 ms including fresh connections, so the window covers
 connection setup while failing over quickly on upstream errors.
-Opening-skill calibration lives in each decision model's `skillSelection` registry field: per-skill `thresholds` and `prohibitionThresholds` for browsing and execution. A classifier used for opening selection must supply its own complete calibration; there is no fallback to Jev values. Tool-need criteria and the maximum-of-independent-needs rule remain application logic. Jev executable skills currently require Noul scores of at least 0.85. Presentation-only diagrams, recipes, and roleplay instructions use 0.75 to accommodate implicit output requests. Canvas uses 0.65: its question asks whether the user would be better served by operating something than by reading an answer, and in live evals those requests scored 0.72–0.95 while questions a text answer serves scored at most 0.55. These scores are classifier outputs, not calibrated guarantees.
+Calibrate each decision model's `skillSelection` from its own live evaluations. Set per-skill `thresholds`, `computerWorkThreshold`, and `prohibitionThresholds` for browsing and execution. Keep the computer threshold sensitive to read-only lookups because `load_skill` cannot enable Code Execution after a miss.
 Selection receives the current UTC date, the chat model's known cutoff, and each skill's availability category.
 Selection considers all tools allowed by deployment credentials, identity policy, and model capabilities, including tools that are off by default. It enables confident selections while preserving manually enabled tools. The stream returns added abilities to the composer so later turns and retries retain them without reclassifying. Explicit requests not to use a tool still prevent its automatic selection.
-Each skill has explicit classifier criteria describing the work it supports and exclusions; chat-model skill summaries are not used as classifier instructions. Web search uses separate judgments for explicit requests, current facts, facts after the cutoff, external records needed for analysis, and instructions not to browse. Code execution separately evaluates general runtime needs and dataset computation, including data that must first be retrieved, with an explicit prohibition check. Math Kit separately evaluates requested plots and networks so simple plots are not rejected for lacking complex mathematics. Any positive need must meet the search threshold, and a
-prohibition probability of 0.5 or higher prevents automatic preloading.
+The classifier uses its own criteria for each skill. Any qualifying signal can select a skill unless a prohibition reaches its threshold. Apply the same exclusions to every Web Search signal, including video discovery. Use the computer for repository and private account data. A request to check a PR against current public documentation needs both tools. Math Kit separately evaluates plots and networks so simple plots qualify without complex calculations.
 These are initial thresholds, not measured accuracy guarantees. Missing classifier credentials or classifier failures make eligible non-Memory tools available for on-demand skill loading without preloading any skill. Memory stays inactive unless it was already enabled or a successful classification selects it. This fallback is saved on the thread and still respects deployment credentials and identity policy. Failed selections defer tool-budget reservation until an executable tool is called, so a direct answer does not reserve tool usage. A rejected tool budget rolls back an untouched opening created by that request. Preloaded instructions must fit the existing context limits.
 The classifier is hosted orchestration overhead, like title generation, and is not a user tool call.
 
-Run `bun scripts/evals/opening-skills.ts` for an opt-in live Jev evaluation across all eight skills. It uses the hosted key, makes no chat-model calls, and reports scores plus required and forbidden selections. Ambiguous requests are marked exploratory rather than assigned an exact expected tool set. Use `--filter=polar --repeat=7` to repeat one case; `--output` selects the JSON report path.
+Run `bun scripts/evals/opening-skills.ts` for an opt-in live evaluation of `DECISION_MODEL` across all skills. It uses the hosted key, makes no chat-model calls, and reports scores plus required and forbidden selections. Ambiguous requests are marked exploratory rather than assigned an exact expected tool set. Use `--filter=polar --repeat=7` to repeat one case. `--output` selects the JSON report path.
 
 ### OpenRouter speech-to-text
 

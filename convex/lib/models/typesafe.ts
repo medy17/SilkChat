@@ -1,6 +1,8 @@
 import type { SharedModel } from "./types"
 
-export const DECISION_MODEL = {
+// Superseded by Gemini Decision 2 (DECISION_MODEL in ./google) on 2026-12-16. Kept with its
+// calibration for rollback.
+export const JEV_DECISION_MODEL = {
     id: "jev-1.13",
     name: "Jev 1.13",
     shortName: "Jev 1.13",
@@ -54,4 +56,4 @@ export const DECISION_MODEL = {
         "TypeSafe's structured decision model returns probabilities for typed questions. SilkChat uses it to select opening-turn skills and reply length."
 } satisfies SharedModel
 
-export const TYPESAFE_MODELS: SharedModel[] = [DECISION_MODEL]
+export const TYPESAFE_MODELS: SharedModel[] = [JEV_DECISION_MODEL]

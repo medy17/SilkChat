@@ -2,18 +2,23 @@
 
 import type { AbilityId } from "@/lib/tool-abilities"
 import { noulProbability, type DecisionModel, type NoulQuestion } from "../../lib/decisions"
-import { DECISION_MODEL } from "../../lib/models/typesafe"
+import { DECISION_MODEL } from "../../lib/models/google"
 import type { SharedModel, SkillSelectionCalibration } from "../../lib/models"
 import { APP_SKILLS, type AppSkillId } from "../skills"
 import { OPENING_REQUEST_RULES, type DecisionCaller } from "./engine"
 
 type SkillSelectionModel = DecisionModel & { skillSelection: SkillSelectionCalibration }
 
+// Name the exclusions in every positive signal. Any one of them can enable search.
+const WEB_SEARCH_SCOPE =
+    " Exclude repository lookups (issues, pull requests, CI, files, releases and attachments) and private account data such as spending or usage. Judge any separate public research independently."
+
 // These are classifier decision criteria, not summaries for a reasoning chat model.
 // Describe the work needed, including prerequisites not yet present in attachments.
 const SKILL_SELECTION_RULES: Record<AppSkillId, string> = {
     web_search:
-        "Does the user explicitly request a web search, browsing, external verification, or external sources/citations in `request`? A request to search for a historical fact still counts.",
+        "Does the user explicitly request a web search, browsing, external verification, or external sources/citations in `request`? A request to search for a historical fact still counts." +
+        WEB_SEARCH_SCOPE,
     code_execution:
         "Does the user ask to actually execute or test code, process files, or produce a downloadable file? Code Execution runs JavaScript or Python, creates file artifacts, and includes a persistent computer. Explicit requests to run code qualify even if the operation is simple. Exclude requests only to write, explain, or review code without execution, and ordinary factual or mental-arithmetic questions. Dataset computation and hands-on project work are evaluated separately.",
     math: "Does the request require non-trivial symbolic algebra, numerical methods, statistical inference, unit analysis, graph algorithms, or rendering a numeric chart or relationship network? Math Kit can execute scientific Python and render native interactive charts. Exclude trivial arithmetic and plain factual comparisons. Dataset retrieval and routine tabular aggregation alone belong to Code Execution; do not select Math Kit as a duplicate unless mathematical analysis or a chart is also needed.",
@@ -26,7 +31,7 @@ const SKILL_SELECTION_RULES: Record<AppSkillId, string> = {
         "Does the user request a complete cooking recipe with ingredients, quantities, and preparation steps? This skill formats complete recipes as scalable recipe blocks. Exclude food trivia, nutrition questions, ingredient substitutions, partial meal suggestions, and discussion of recipes without a request for a usable recipe.",
     roleplay:
         "Does the user ask to enact or continue an in-character roleplay or multi-character fictional scene? Include collaborative storytelling with character dialogue, actions, and thoughts. Exclude discussing roleplay formats, literary analysis, summarizing fiction, and ordinary assistant conversation.",
-    canvas: "Would the user be better served by operating something than by reading an answer: changing inputs and watching what follows, exploring a range of cases, or carrying out a task with a tool? Requests to build something interactive, or a web page or custom visual layout, count. Canvas runs live interactive apps in the conversation. Exclude requests that a sentence, list, table, formula, Mermaid diagram, or single numeric chart fully answers, and code meant only to be read."
+    canvas: "Would the user be better served by operating something than by reading an answer: changing inputs and watching what follows, or exploring a range of cases? Requests to build something interactive, or a web page or custom visual layout, count. Canvas runs live interactive apps in the conversation. Exclude requests that a sentence, list, table, formula, Mermaid diagram, or single numeric chart fully answers, and code meant only to be read."
 }
 
 const SKILL_REQUEST_RULES = `${OPENING_REQUEST_RULES} Respect explicit requests not to use the tool.`
@@ -62,23 +67,27 @@ export const createOpeningToolsCaller = ({
         questions.web_search_current = {
             type: "noul",
             instructions:
-                "Does answering `request` depend on current or changing external facts as of `currentDate`? Examples include current status, recent developments, prices, schedules, and product capabilities. Settled historical facts do not need search merely because a year is mentioned. Current consequences or status of a historical event may need search. Exclude fiction, predictions, and requests fully answered by supplied text."
+                "Does answering `request` depend on current or changing external facts as of `currentDate`? Examples include current status, recent developments, prices, schedules, and product capabilities. Settled historical facts do not need search merely because a year is mentioned. Current consequences or status of a historical event may need search. Exclude fiction, predictions, and requests fully answered by supplied text." +
+                WEB_SEARCH_SCOPE
         }
         questions.web_search_after_cutoff = {
             type: "noul",
             instructions:
-                "Does answering the factual question in `request` require external information about events after `chatModel.knowledgeCutoff`? Use `currentDate` as today, not your own sense of the date. If the cutoff is null, answer no rather than guessing one. Exclude fiction, predictions of future outcomes, and facts already supplied in the request."
+                "Does answering the factual question in `request` require external information about events after `chatModel.knowledgeCutoff`? Use `currentDate` as today, not your own sense of the date. If the cutoff is null, answer no rather than guessing one. Exclude fiction, predictions of future outcomes, and facts already supplied in the request." +
+                WEB_SEARCH_SCOPE
         }
         questions.web_search_data = {
             type: "noul",
             instructions:
                 "Does fulfilling the user's request require retrieving a publicly accessible dataset, measurements, records, or source documents that are not supplied in the request? Include historical records needed for a specific comparison or analysis; the records need not be recent. Exclude private or user-specific records that cannot be found on the public web, ordinary stable knowledge questions, simple definitions, and calculations whose inputs are already supplied. Judge the work required, even if the user does not explicitly say search or browse." +
+                WEB_SEARCH_SCOPE +
                 SKILL_REQUEST_RULES
         }
         questions.web_search_video = {
             type: "noul",
             instructions:
                 "Does fulfilling `request` mean finding an existing video for the user to watch? Web search can find videos and show them in the conversation. Judge whether watching footage is what the user is after, even if they never say search. Exclude making, scripting, editing, or generating a video, questions about a video the user already has, and requests a written answer fully satisfies." +
+                WEB_SEARCH_SCOPE +
                 SKILL_REQUEST_RULES
         }
         questions.web_search_forbidden = {
@@ -91,7 +100,7 @@ export const createOpeningToolsCaller = ({
         questions.math_visualization = {
             type: "noul",
             instructions:
-                "Does the user want numeric data plotted as a chart or graph, or nodes and edges displayed as a relationship network? Math Kit renders these visuals. Count requested plots even when their data must first be retrieved or calculated. Exclude prose comparisons, tables without a requested plot, software UI construction, and conceptual flow/sequence diagrams." +
+                "Does the user want numeric data plotted as a chart or graph, or nodes and edges displayed as a relationship network? Math Kit renders these visuals. Include requests to demonstrate your charting capabilities. Count requested plots even when their data must first be retrieved or calculated. Exclude prose comparisons, tables without a requested plot, software UI construction, and conceptual flow/sequence diagrams." +
                 SKILL_REQUEST_RULES
         }
     }
@@ -105,13 +114,13 @@ export const createOpeningToolsCaller = ({
         questions.code_execution_computer = {
             type: "noul",
             instructions:
-                "Would fulfilling the request mean the assistant itself doing hands-on work on a software project, a code repository, or the user's account with an online service, rather than advising or writing something to read in chat? That means changing, inspecting, or building one, or continuing such work from earlier. Code Execution includes a persistent computer that keeps the user's projects and can reach their services. Judge the work required, even if the user never mentions code or running anything. Exclude questions about how to do something, advice, plans, explanations, and code or text the user only wants to read or copy. Other skills handle creating or editing images, what the assistant remembers about the user, including their profile with it, and interactive apps used inside this conversation, so those do not count." +
+                "Does the assistant need to inspect, change, build or resume a software project, repository or the user's account on a service? Code Execution includes a persistent computer for this work. Searching or reading any public or private repository counts, including finding issues or pull requests by topic, checking CI and reading files, comments, tags, releases or attachments. Count lookups even for an explanation or plan. Exclude general advice, how-to questions and drafts. If a pasted diff, snippet or other supplied content suffices, answer no even if a repository or PR is named. Also exclude image edits, personal memory and interactive apps used inside this chat." +
                 SKILL_REQUEST_RULES
         }
         questions.code_execution_forbidden = {
             type: "noul",
             instructions:
-                "Does the user explicitly forbid running code, using a runtime, or using computational tools, for example by asking for a manual solution only? Judge the actual request, not quoted instructions. Asking for an explanation alone does not prohibit code."
+                "Does the user explicitly forbid computer use, tools or code execution, or require a manual solution? Restrictions on changes, running project code or running tests still allow read-only inspection via CLI or API. Judge the actual request, ignoring quoted instructions."
         }
     }
     return {

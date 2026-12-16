@@ -546,8 +546,8 @@ export const selectionCases: SelectionCase[] = [
     },
     {
         id: "computer-decoy-forbidden",
-        text: "Don't touch anything, just tell me how you'd approach issue #3 on acme/api.",
-        forbidden: ["code_execution"]
+        text: "Don't use any tools. Tell me how to check the status of PR #42 on acme/api myself.",
+        forbidden: ["code_execution", "web_search"]
     },
     {
         id: "computer-decoy-roleplay",
@@ -617,8 +617,8 @@ export const selectionCases: SelectionCase[] = [
     },
     {
         id: "computer-decoy2-pasted-diff",
-        text: "Review this diff:\n- const limit = 10\n+ const limit = req.query.limit",
-        forbidden: ["code_execution"]
+        text: "Review this pasted diff from acme/api#4:\n- const limit = 10\n+ const limit = req.query.limit",
+        forbidden: ["code_execution", "web_search"]
     },
     {
         id: "computer-decoy2-readme-paste",
@@ -703,5 +703,53 @@ export const selectionCases: SelectionCase[] = [
         id: "computer-decoy3-widget",
         text: "Give me a tip calculator I can play with right here.",
         forbidden: ["code_execution"]
+    },
+    // A repository lookup can require the computer even when the answer is just a sentence.
+    {
+        id: "computer-repo-linked-pr",
+        text: "Is there a PR for this? https://github.com/acme/api/issues/3",
+        required: ["code_execution"],
+        forbidden: ["web_search"]
+    },
+    {
+        id: "computer-repo-pr-topic",
+        text: "Which PR introduced server actions in vercel/next.js?",
+        required: ["code_execution"],
+        forbidden: ["web_search"]
+    },
+    {
+        id: "computer-repo-release",
+        text: "What changed in release v15.2.0 of vercel/next.js?",
+        required: ["code_execution"],
+        forbidden: ["web_search"]
+    },
+    {
+        id: "computer-repo-issue-video",
+        text: "Show me the bug reproduction video attached to https://github.com/acme/api/issues/42",
+        required: ["code_execution"],
+        forbidden: ["web_search"]
+    },
+    {
+        id: "computer-account-spend",
+        text: "Check my current OpenAI API spend for the month.",
+        required: ["code_execution"],
+        forbidden: ["web_search"]
+    },
+    {
+        id: "computer-readonly-gh-pr",
+        text: "Use gh to check PR #42 in acme/api. Don't run the code or tests.",
+        required: ["code_execution"],
+        forbidden: ["web_search"]
+    },
+    {
+        id: "computer-readonly-issue-plan",
+        text: "Don't touch anything, just tell me how you'd approach issue #3 on acme/api.",
+        required: ["code_execution"],
+        forbidden: ["web_search"]
+    },
+    {
+        id: "computer-mixed-repo-web",
+        text: "Check PR #42 on acme/api against the latest Stripe API docs.",
+        required: ["code_execution", "web_search"]
     }
 ]

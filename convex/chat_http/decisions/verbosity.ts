@@ -2,7 +2,7 @@
 
 import { choiceProbability, type ChoiceQuestion, type DecisionModel } from "../../lib/decisions"
 import type { VerbositySelectionCalibration } from "../../lib/models"
-import { DECISION_MODEL } from "../../lib/models/typesafe"
+import { DECISION_MODEL } from "../../lib/models/google"
 import type { Verbosity } from "../../schema/settings"
 import { OPENING_REQUEST_RULES, type DecisionCaller } from "./engine"
 

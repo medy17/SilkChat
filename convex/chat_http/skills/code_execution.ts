@@ -5,7 +5,7 @@ export const codeExecutionSkill: AppSkillDefinition = {
     id: "code_execution",
     label: "Code Execution",
     summary:
-        "Two separate places to run code. One-off execution: JavaScript or Python in a throwaway sandbox for computation, dataset comparisons, testing, and file artifacts, with nothing kept afterwards. Your own computer: a persistent Linux machine whose files stay between chats, for repositories, code changes, and data or projects that will be returned to.",
+        "Run JavaScript or Python in a temporary sandbox for calculations, data analysis, tests and file artifacts. Use the persistent computer for repository lookups, account checks, code changes and work that needs to survive between chats.",
     ability: "code_execution",
     toolNames: ["execute_code", "request_computer", "computer_run"],
     buildInstructions: () => dedent`
@@ -14,7 +14,9 @@ You have two separate places to run code. They are different things, so choose o
 - One-off execution (execute_code) runs in a throwaway sandbox. Nothing survives the call.
 - Your computer (computer_run) is a persistent machine of your own. Everything you leave in the workspace is still there later, including in other chats.
 
-Choose by whether the work should last. Use your computer whenever the work will take several steps, build on itself, or be returned to. That includes datasets, workbooks, documents, projects, or any other materials the user will keep working with, as well as repositories and code changes. Use execute_code only for a self-contained answer that nothing later depends on.
+Use computer_run for repositories and connected accounts, even for a single read-only lookup. Use \`gh\`, \`git\` or the service's API. Respect limits on changes, running project code and testing.
+
+Choose by whether the work should last when either tool can do the job. Use your computer for multi-step work and materials the user will return to, such as datasets, documents and projects. Reserve execute_code for self-contained work that needs no credentials or saved state.
 
 ## One-off execution
 execute_code runs JavaScript (Node.js 24) or Python 3.14 in an isolated Linux sandbox with public internet access.

@@ -1,5 +1,5 @@
-// Opt-in live Jev evaluation, never chat-model inference. Uses the app's hosted key.
-// bun scripts/evals/opening-skills.ts [--filter=polar] [--repeat=7] [--output=/tmp/jev-eval.json]
+// Opt-in live evaluation of DECISION_MODEL, never chat-model inference. Uses the app's hosted key.
+// bun scripts/evals/opening-skills.ts [--filter=polar] [--repeat=7] [--output=/tmp/decision-eval.json]
 import { writeFile } from "node:fs/promises"
 import { config } from "dotenv"
 import { decisionResponseSchema } from "../../convex/lib/decisions"
@@ -72,7 +72,10 @@ for (const c of cases)
             })
         )
     }
-await writeFile(arg("output") ?? "/tmp/silkchat-jev-eval.json", JSON.stringify(results, null, 2))
+await writeFile(
+    arg("output") ?? "/tmp/silkchat-decision-eval.json",
+    JSON.stringify(results, null, 2)
+)
 const failures = results.filter(
     (r) => r.classifierFailed || (!r.exploratory && (r.missing.length || r.unwanted.length))
 ).length

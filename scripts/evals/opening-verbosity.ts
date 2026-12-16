@@ -1,5 +1,5 @@
-// Opt-in live Jev evaluation for Auto verbosity, never chat-model inference. Uses the app's hosted key.
-// bun scripts/evals/opening-verbosity.ts [--filter=trip] [--with-tools] [--output=/tmp/jev-verbosity.json]
+// Opt-in live DECISION_MODEL evaluation for Auto verbosity, never chat-model inference. Uses the app's hosted key.
+// bun scripts/evals/opening-verbosity.ts [--filter=trip] [--with-tools] [--output=/tmp/decision-verbosity.json]
 // --with-tools batches the question with the tool questions, as in production with Magic on.
 import { writeFile } from "node:fs/promises"
 import { config } from "dotenv"
@@ -126,7 +126,7 @@ for (const c of selected) {
     )
 }
 await writeFile(
-    arg("output") ?? "/tmp/silkchat-jev-verbosity.json",
+    arg("output") ?? "/tmp/silkchat-decision-verbosity.json",
     JSON.stringify(results, null, 2)
 )
 console.log(

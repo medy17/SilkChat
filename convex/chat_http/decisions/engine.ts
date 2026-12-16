@@ -6,7 +6,7 @@ import {
     type DecisionModel,
     type DecisionQuestions
 } from "../../lib/decisions"
-import { DECISION_MODEL } from "../../lib/models/typesafe"
+import { DECISION_MODEL } from "../../lib/models/google"
 import type { ModelRoutingMode } from "../../schema/model_routing"
 
 // Allow connection setup on the opening request, not just warm inference latency.

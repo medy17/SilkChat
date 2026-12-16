@@ -1,4 +1,4 @@
-import { DECISION_MODEL } from "../../convex/lib/models/typesafe"
+import { DECISION_MODEL } from "../../convex/lib/models/google"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import {
     OPENING_DECISION_TIMEOUT_MS,
@@ -19,7 +19,7 @@ const options = () => ({
     chatModel: { id: "test-chat", knowledgeCutoff: "2024-01-01" },
     signal: new AbortController().signal
 })
-const answer = (answers: unknown) => Response.json({ model: "typesafe/jev-1.13", answers })
+const answer = (answers: unknown) => Response.json({ model: "google/gemini-decision-2", answers })
 const selectOpeningSkills = async ({
     classifierModel,
     availableSkillIds,
@@ -121,7 +121,7 @@ describe("opening tool decisions", () => {
         const [url, init] = fetchMock.mock.calls[0]
         expect(url).toBe("https://openrouter.ai/api/alpha/decisions")
         const request = JSON.parse(init!.body as string)
-        expect(request.model).toBe("typesafe/jev-1.13")
+        expect(request.model).toBe("google/gemini-decision-2")
         expect(Object.keys(request.questions)).toEqual([
             "web_search",
             "diagrams",
@@ -200,9 +200,10 @@ describe("opening tool decisions", () => {
         }
     )
 
+    const { computerWorkThreshold } = DECISION_MODEL.skillSelection
     it.each([
-        [0.45, ["code_execution"]],
-        [0.3, []]
+        [computerWorkThreshold, ["code_execution"]],
+        [computerWorkThreshold - 0.01, []]
     ])("treats hands-on project work at %s on its own threshold", async (score, expected) => {
         fetchMock.mockResolvedValue(
             answer({

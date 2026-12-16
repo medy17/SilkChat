@@ -5,7 +5,7 @@ export const webSearchSkill: AppSkillDefinition = {
     id: "web_search",
     label: "Web Search",
     summary:
-        "Use only for explicit web requests, time-sensitive facts, external datasets or records needed for analysis, requested citations, professional people lookups, or finding a video to show the user. Never load for a stable factual question merely because it is niche, technical, or worth verifying.",
+        "Use only for explicit web requests, time-sensitive public facts, external records for analysis, requested citations, professional people lookups or finding videos. Exclude repository lookups and private account data. Never load for a stable factual question merely because it is niche, technical, or worth verifying.",
     ability: "web_search",
     toolNames: ["web_search"],
     buildInstructions: () => dedent`
@@ -25,6 +25,7 @@ Do not search for:
 - Stable general knowledge, definitions, well-established historical facts, or static lists that do not require retrieving records for a requested analysis.
 - A factual question merely because it is niche, technical, taxonomic, medical-sounding, unfamiliar, or would benefit from authoritative sources. Uncertainty and a desire to verify are not sufficient reasons to search when the user did not ask for current information, sources, citations, browsing, or verification. Answer from knowledge and state material uncertainty when needed.
 - Information already supplied in the conversation when no current verification is needed.
+- Repository content (including issues, pull requests, CI, releases and attachments) or private account data. Use computer_run with \`gh\`, \`git\` or the service's API when available. Search only for separate public information the request needs.
 - Anything the user explicitly asks you not to search for.
 
 Search procedure:

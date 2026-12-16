@@ -31,6 +31,60 @@ const VERTEX_ROUTING = {
 
 const GOOGLE_MINIMAL_REASONING_EFFORTS = ["minimal", "low", "medium", "high"] as const
 
+// The classifier behind opening decisions: Magic tool selection and Auto reply length.
+// Calibrated with scripts/evals/opening-skills.ts and opening-verbosity.ts.
+export const DECISION_MODEL = {
+    id: "gemini-decision-2",
+    name: "Gemini Decision 2",
+    shortName: "Decision 2",
+    developer: "Google",
+    addedOn: "2026-12-16",
+    adapters: ["openrouter:google/gemini-decision-2"],
+    // AI Studio answered in ~170 ms. The other Google endpoint took ~470 ms and once stalled past
+    // the opening timeout.
+    ...AI_STUDIO_ROUTING,
+    abilities: [],
+    mode: "decision",
+    skillSelection: {
+        thresholds: {
+            // Product comparisons scored 0.87–0.91 in calibration and would be lost at 0.92.
+            web_search: 0.85,
+            // Requests to run code or process data score 0.73+, decoys at most 0.15.
+            code_execution: 0.5,
+            // Memory, image, diagram, recipe and roleplay requests score 0.96+, decoys at most 0.13.
+            memory: 0.85,
+            // Math and chart requests scored above 0.9 in calibration.
+            math: 0.5,
+            image_generation: 0.85,
+            diagrams: 0.75,
+            recipes: 0.75,
+            roleplay: 0.75,
+            // Requests for something to use in the chat score 0.85+. The closest decoy, finishing a
+            // feature in the user's own app, scores 0.73-0.79.
+            canvas: 0.8
+        },
+        // Favor recall on terse repo lookups. Once Code Execution is off, load_skill can't enable it.
+        computerWorkThreshold: 0.3,
+        // Permitted requests score about 0.01 and refusals 0.95+.
+        prohibitionThresholds: {
+            web_search: 0.5,
+            code_execution: 0.5
+        }
+    },
+    // Clear "shorter" and "longer" requests score 0.93+, everything else at most 0.23.
+    verbositySelection: {
+        thresholds: {
+            less: 0.85,
+            more: 0.85
+        }
+    },
+    contextLength: 256_000,
+    inputUsdPer1MTokens: 0.1,
+    outputUsdPer1MTokens: 0,
+    description:
+        "Google's structured decision model returns probabilities for typed questions. SilkChat uses it to select opening-turn skills and reply length."
+} satisfies SharedModel
+
 export const GOOGLE_MODELS: SharedModel[] = [
     {
         id: "gemini-4-neon",
@@ -419,5 +473,6 @@ export const GOOGLE_MODELS: SharedModel[] = [
         legacy: true,
         sunsetOn: "2026-03-09",
         replacementId: "gemini-3.1-pro-preview"
-    }
+    },
+    DECISION_MODEL
 ]
