@@ -129,6 +129,12 @@ export function HeroSection({ containerRef }: { containerRef: RefObject<HTMLDivE
     const inView = useInView(orbit)
     const reduced = useReducedMotion() === true
     const compact = useMediaQuery("(max-height: 33rem)")
+    const stacked = useMediaQuery("(max-width: 39rem), (max-aspect-ratio: 1 / 1)", {
+        initializeWithValue: false
+    })
+    const shortPhone = useMediaQuery("(max-width: 39rem) and (max-height: 46rem)", {
+        initializeWithValue: false
+    })
     const pinned = !reduced && !compact
     const { scrollYProgress } = useScroll({
         container: containerRef,
@@ -154,6 +160,8 @@ export function HeroSection({ containerRef }: { containerRef: RefObject<HTMLDivE
         <section id="hero" ref={track} className={pinned ? "marble-track" : undefined}>
             <motion.div
                 className="hero-head"
+                data-stacked={stacked ? "true" : undefined}
+                data-short-phone={shortPhone ? "true" : undefined}
                 style={
                     pinned
                         ? ({

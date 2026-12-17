@@ -20,11 +20,9 @@ import {
 import { Loader2, Maximize2, Minus, Plus, ScanSearch, X } from "lucide-react"
 import { memo, useEffect, useState } from "react"
 import { TransformComponent, TransformWrapper } from "react-zoom-pan-pinch"
-import { Streamdown } from "streamdown"
 import type { ArtifactLanguage } from "./artifact-preview-shared"
 import { SpotlightHeader } from "./renderers/spotlight-frame"
 import { prepareMermaidSvg } from "./mermaid-export"
-import { streamdownComponents, streamdownPlugins } from "./streamdown-config"
 
 interface ArtifactPreviewProps {
     code: string
@@ -453,34 +451,6 @@ SandpackPreviewContainer.displayName = "SandpackPreviewContainer"
 
 ReactRenderer.displayName = "ReactRenderer"
 
-const MarkdownRenderer = memo(({ code }: { code: string }) => {
-    return (
-        <TransformWrapper
-            initialScale={1}
-            minScale={0.5}
-            maxScale={2}
-            doubleClick={{ disabled: false, mode: "reset" }}
-            wheel={{ step: 0.1 }}
-            panning={{ velocityDisabled: true }}
-            limitToBounds={false}
-        >
-            <TransformComponent wrapperClass="prose prose-sm dark:prose-invert max-w-none p-4 overflow-hidden">
-                <Streamdown
-                    components={streamdownComponents}
-                    controls={false}
-                    linkSafety={{ enabled: false }}
-                    mode="static"
-                    plugins={streamdownPlugins}
-                >
-                    {code}
-                </Streamdown>
-            </TransformComponent>
-        </TransformWrapper>
-    )
-})
-
-MarkdownRenderer.displayName = "MarkdownRenderer"
-
 export const ArtifactPreview = memo(
     ({ code, language, className, onMermaidSvgChange }: ArtifactPreviewProps) => {
         const renderPreview = () => {
@@ -493,9 +463,6 @@ export const ArtifactPreview = memo(
                 case "jsx":
                 case "tsx":
                     return <ReactRenderer code={code} />
-                case "markdown":
-                case "md":
-                    return <MarkdownRenderer code={code} />
                 default:
                     return (
                         <div className="p-4 text-center text-muted-foreground">

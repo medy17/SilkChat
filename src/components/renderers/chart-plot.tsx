@@ -2,7 +2,17 @@ import { type ChartConfig, ChartContainer } from "@/components/ui/chart"
 import { getBoundedNumericDomain } from "@/lib/chart-domain"
 import type { NativeChart } from "@/lib/native-chart"
 import { cn } from "@/lib/utils"
-import { type ReactElement, type ReactNode, useId, useLayoutEffect, useMemo, useState } from "react"
+import {
+    type ReactElement,
+    type ReactNode,
+    useCallback,
+    useEffect,
+    useId,
+    useLayoutEffect,
+    useMemo,
+    useRef,
+    useState
+} from "react"
 import {
     Area,
     Bar,
@@ -308,6 +318,9 @@ type ChartPlotProps = {
 }
 
 const RIGHT_AXIS_ID = "right"
+// Wait past the 200ms sidebar slide before re-rendering Recharts on resize,
+// and skip replaying entrance animations once a chart only changes width.
+const CHART_RESIZE_DEBOUNCE_MS = 250
 
 const tickStyle = (mono?: boolean) => ({
     fontSize: 11,
@@ -329,6 +342,24 @@ export function ChartPlot({
     referenceLines
 }: ChartPlotProps) {
     const gradientPrefix = useId().replace(/:/g, "")
+    const containerRef = useRef<HTMLDivElement>(null)
+    const measuredWidthRef = useRef(0)
+    const [hasResized, setHasResized] = useState(false)
+
+    useEffect(() => {
+        const width = Math.round(containerRef.current?.getBoundingClientRect().width ?? 0)
+        if (width > 0) measuredWidthRef.current = width
+    }, [])
+
+    const handleContainerResize = useCallback((width: number) => {
+        const roundedWidth = Math.round(width)
+        if (roundedWidth <= 0) return
+        if (measuredWidthRef.current > 0 && roundedWidth !== measuredWidthRef.current) {
+            setHasResized(true)
+        }
+        measuredWidthRef.current = roundedWidth
+    }, [])
+
     const surface = plotStyle.surface ?? "var(--card)"
     const config = useMemo(() => buildChartConfig(chart), [chart])
     const rows = useMemo(() => getPlotRows(chart), [chart])
@@ -345,7 +376,7 @@ export function ChartPlot({
     const showEndLabels = plotStyle.endLabels && canUseEndLabels(chart, visibleKeys)
     const longestLabel = Math.max(...visibleSeries.map((series) => series.label.length), 0)
     const animation = {
-        isAnimationActive: Boolean(plotStyle.animate),
+        isAnimationActive: Boolean(plotStyle.animate) && !hasResized,
         animationDuration: 650,
         animationEasing: "ease-out" as const
     }
@@ -852,10 +883,17 @@ export function ChartPlot({
 
     return (
         <ChartContainer
+            ref={containerRef}
             config={config}
             className={cn("aspect-auto h-full w-full", className)}
             style={height ? { height } : undefined}
-            responsiveContainerProps={{ width: "100%", height: "100%", minWidth: 0 }}
+            responsiveContainerProps={{
+                width: "100%",
+                height: "100%",
+                minWidth: 0,
+                debounce: CHART_RESIZE_DEBOUNCE_MS,
+                onResize: handleContainerResize
+            }}
         >
             {plot}
         </ChartContainer>

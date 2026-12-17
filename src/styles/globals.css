@@ -7,8 +7,59 @@
 @source "../../node_modules/streamdown/dist/*.js";
 @source "../../node_modules/@streamdown/code/dist/*.js";
 @source "../../node_modules/@streamdown/math/dist/*.js";
+/* Tests quote class names as fixtures (the viewport-height guard lists banned variants);
+   scanning them would generate the very rules they ban. */
+@source not "../../tests";
 
 @custom-variant dark (&:is(.dark *));
+
+/* Animate the space beside the chat, keeping the messages and composer at
+   their destination width. Otherwise each frame rewraps and remeasures them. */
+@media (width >= 48rem) {
+    .chat-layout {
+        /* SidebarInset leaves half a rem on each side when collapsed. */
+        --inset-width: calc(100vw - 1rem);
+        --artifacts-space: 0px;
+    }
+
+    .chat-layout:has(> [data-variant="inset"][data-state="expanded"]) {
+        --inset-width: calc(100vw - var(--sidebar-width) - 0.5rem);
+    }
+
+    .chat-layout[data-artifacts-open="true"] {
+        --artifacts-space: var(--artifacts-width);
+    }
+
+    .chat-viewport {
+        --chat-width: var(--drag-chat-width, calc(var(--inset-width) - var(--artifacts-space)));
+        width: var(--chat-width);
+        left: 50%;
+        right: auto;
+        margin-left: calc(var(--chat-width) / -2);
+    }
+
+    /* Span the animating inset card while .chat-viewport sits at its destination width. */
+    .chat-viewport .glass-fade {
+        width: 100vw;
+        left: 50%;
+        right: auto;
+        margin-left: -50vw;
+    }
+}
+
+/* Keep composer height updates local to the message padding wrapper instead of
+   invalidating inherited styles across every message and KaTeX node. */
+@property --chat-composer-height {
+    syntax: "<length>";
+    inherits: false;
+    initial-value: 0px;
+}
+
+@property --chat-keep-pill-space {
+    syntax: "<length>";
+    inherits: false;
+    initial-value: 0px;
+}
 
 :root {
     --app-root-font-size: 16px;

@@ -4,6 +4,7 @@ import {
     contentOutTransition
 } from "@/components/composer/morph"
 import type { Doc } from "@/convex/_generated/dataModel"
+import { useMediaQuery } from "@/hooks/use-media-query"
 import type { UploadedFile } from "@/lib/chat-store"
 import {
     type ComposerIntentId,
@@ -228,13 +229,25 @@ function GuideHeader({
     )
 }
 
-function UploadCard({ label, onClick }: { label: string; onClick: () => void }) {
+const getIntentTileSizeClassName = (compact: boolean) =>
+    compact ? "h-24 w-24" : "h-32 w-28 sm:h-36 sm:w-32"
+
+function UploadCard({
+    label,
+    compact,
+    onClick
+}: {
+    label: string
+    compact: boolean
+    onClick: () => void
+}) {
     return (
         <button
             type="button"
             onClick={onClick}
             className={cn(
-                "group flex h-32 w-28 shrink-0 snap-start flex-col items-center justify-center gap-3 border border-border bg-secondary/45 p-3 text-center transition-colors hover:bg-secondary sm:h-36 sm:w-32 [@media(max-height:760px)]:h-24 [@media(max-height:760px)]:w-24",
+                "group flex shrink-0 snap-start flex-col items-center justify-center gap-3 border border-border bg-secondary/45 p-3 text-center transition-colors hover:bg-secondary",
+                getIntentTileSizeClassName(compact),
                 focusClassName
             )}
             style={{ borderRadius: "var(--radius-lg)" }}
@@ -250,10 +263,12 @@ function UploadCard({ label, onClick }: { label: string; onClick: () => void }) 
 function ImageRecipeCard({
     label,
     image,
+    compact,
     onClick
 }: {
     label: string
     image: string
+    compact: boolean
     onClick: () => void
 }) {
     return (
@@ -261,7 +276,8 @@ function ImageRecipeCard({
             type="button"
             onClick={onClick}
             className={cn(
-                "group relative h-32 w-28 shrink-0 snap-start overflow-hidden border border-border bg-secondary text-left shadow-sm sm:h-36 sm:w-32 [@media(max-height:760px)]:h-24 [@media(max-height:760px)]:w-24",
+                "group relative shrink-0 snap-start overflow-hidden border border-border bg-secondary text-left shadow-sm",
+                getIntentTileSizeClassName(compact),
                 focusClassName
             )}
             style={{ borderRadius: "var(--radius-lg)" }}
@@ -281,10 +297,12 @@ function ImageRecipeCard({
 function RecentImageCard({
     image,
     loading,
+    compact,
     onClick
 }: {
     image: RecentImage
     loading: boolean
+    compact: boolean
     onClick: () => void
 }) {
     const src = getOptimizedGeneratedImageUrl({
@@ -300,7 +318,8 @@ function RecentImageCard({
             onClick={onClick}
             disabled={loading}
             className={cn(
-                "group relative h-32 w-28 shrink-0 snap-start overflow-hidden border border-border bg-secondary text-left shadow-sm disabled:cursor-wait sm:h-36 sm:w-32 [@media(max-height:760px)]:h-24 [@media(max-height:760px)]:w-24",
+                "group relative shrink-0 snap-start overflow-hidden border border-border bg-secondary text-left shadow-sm disabled:cursor-wait",
+                getIntentTileSizeClassName(compact),
                 focusClassName
             )}
             style={{ borderRadius: "var(--radius-lg)" }}
@@ -319,6 +338,60 @@ function RecentImageCard({
                 </span>
             )}
         </button>
+    )
+}
+
+function ImageExploreTiles({
+    onUpload,
+    onChoosePrompt
+}: {
+    onUpload: () => void
+    onChoosePrompt: (prompt: string) => void
+}) {
+    const isCompactViewport = useMediaQuery("(max-height: 760px)", { initializeWithValue: false })
+
+    return (
+        <div className="mt-2 flex snap-x snap-mandatory gap-2.5 overflow-x-auto px-1 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <UploadCard label="Upload a Reference" compact={isCompactViewport} onClick={onUpload} />
+            {IMAGE_IDEA_RECIPES.map((recipe) => (
+                <ImageRecipeCard
+                    key={recipe.id}
+                    label={recipe.label}
+                    image={recipe.image}
+                    compact={isCompactViewport}
+                    onClick={() => onChoosePrompt(recipe.prompt)}
+                />
+            ))}
+        </div>
+    )
+}
+
+function ImageReferenceTiles({
+    recentImages,
+    attachingImageKey,
+    onUpload,
+    onChooseRecentImage
+}: {
+    recentImages: RecentImage[]
+    attachingImageKey?: string
+    onUpload: () => void
+    onChooseRecentImage: (image: RecentImage) => void
+}) {
+    const isCompactViewport = useMediaQuery("(max-height: 760px)", { initializeWithValue: false })
+
+    return (
+        <div className="mt-2 flex snap-x snap-mandatory gap-2.5 overflow-x-auto px-1 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <UploadCard label="Upload a Photo" compact={isCompactViewport} onClick={onUpload} />
+            {recentImages.map((image) => (
+                <RecentImageCard
+                    key={image._id}
+                    image={image}
+                    loading={attachingImageKey === image.storageKey}
+                    compact={isCompactViewport}
+                    onClick={() => onChooseRecentImage(image)}
+                />
+            ))}
+        </div>
     )
 }
 
@@ -498,20 +571,10 @@ export function IntentGuide({
                                             onBack={onClearIntent}
                                             onClose={onClearIntent}
                                         />
-                                        <div className="mt-2 flex snap-x snap-mandatory gap-2.5 overflow-x-auto px-1 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-                                            <UploadCard
-                                                label="Upload a Reference"
-                                                onClick={onUpload}
-                                            />
-                                            {IMAGE_IDEA_RECIPES.map((recipe) => (
-                                                <ImageRecipeCard
-                                                    key={recipe.id}
-                                                    label={recipe.label}
-                                                    image={recipe.image}
-                                                    onClick={() => onChoosePrompt(recipe.prompt)}
-                                                />
-                                            ))}
-                                        </div>
+                                        <ImageExploreTiles
+                                            onUpload={onUpload}
+                                            onChoosePrompt={onChoosePrompt}
+                                        />
                                     </>
                                 )}
 
@@ -522,17 +585,12 @@ export function IntentGuide({
                                             onBack={onClearIntent}
                                             onClose={onClearIntent}
                                         />
-                                        <div className="mt-2 flex snap-x snap-mandatory gap-2.5 overflow-x-auto px-1 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-                                            <UploadCard label="Upload a Photo" onClick={onUpload} />
-                                            {recentImages.map((image) => (
-                                                <RecentImageCard
-                                                    key={image._id}
-                                                    image={image}
-                                                    loading={attachingImageKey === image.storageKey}
-                                                    onClick={() => onChooseRecentImage(image)}
-                                                />
-                                            ))}
-                                        </div>
+                                        <ImageReferenceTiles
+                                            recentImages={recentImages}
+                                            attachingImageKey={attachingImageKey}
+                                            onUpload={onUpload}
+                                            onChooseRecentImage={onChooseRecentImage}
+                                        />
                                     </>
                                 )}
 

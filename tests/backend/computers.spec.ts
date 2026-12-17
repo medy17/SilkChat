@@ -122,6 +122,37 @@ describe("computer execution lock", () => {
         expect(follower).toMatchObject({ ok: true, mode: "join" })
     })
 
+    it("refuses to wake a sleeping computer when allowWake is false, and joins when awake", async () => {
+        const t = setup()
+        const id = await insertComputer(t, { sessionState: "stopped", lastUsedAt: 1_000 })
+
+        const whileAsleep = await t.mutation(internal.computers.beginComputerExecution, {
+            userId: USER,
+            executionId: "browse-1",
+            allowWake: false
+        })
+        expect(whileAsleep).toEqual({ ok: false, reason: "asleep" })
+
+        const untouched = await readComputer(t, id)
+        expect(untouched?.lastUsedAt).toBe(1_000)
+        expect(untouched?.executionInProgress).toBeUndefined()
+
+        await t.run(async (ctx) => {
+            await ctx.db.patch(id, {
+                sessionState: "running",
+                billingMessageKey: "window",
+                billingStartedAt: Date.now()
+            })
+        })
+
+        const whileAwake = await t.mutation(internal.computers.beginComputerExecution, {
+            userId: USER,
+            executionId: "browse-2",
+            allowWake: false
+        })
+        expect(whileAwake).toMatchObject({ ok: true, mode: "join" })
+    })
+
     it("drains active commands before rolling over an expired billing window", async () => {
         const t = setup()
         const id = await insertComputer(t, {

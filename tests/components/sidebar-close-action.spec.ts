@@ -95,10 +95,12 @@ describe("mobile sidebar close actions", () => {
         finishSlide()
 
         expect(getPanel().hasAttribute("inert")).toBe(true)
+        expect(getPanel().style.contentVisibility).toBe("hidden")
         expect(content.isConnected).toBe(true)
 
         fireEvent.click(open)
         expect(getPanel().hasAttribute("inert")).toBe(false)
+        expect(getPanel().style.contentVisibility).toBe("visible")
         expect(screen.getByRole("button", { name: "Choose destination" })).toBe(content)
     })
 

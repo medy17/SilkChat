@@ -269,6 +269,15 @@ describe("MemoizedMarkdown", () => {
         expect(queryByRole("tab", { name: "Preview" })).toBeNull()
     })
 
+    it("shows a markdown block as code only, without a Preview tab", () => {
+        const { queryByRole, getByText } = render(
+            React.createElement(MemoizedMarkdown, { content: "```markdown\n# Heading\n```" })
+        )
+
+        expect(getByText(/# Heading/)).toBeTruthy()
+        expect(queryByRole("tab", { name: "Preview" })).toBeNull()
+    })
+
     it("doesn't run an app the reply stopped writing", () => {
         const { container, getByText } = render(
             React.createElement(MemoizedMarkdown, {

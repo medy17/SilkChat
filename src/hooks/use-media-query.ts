@@ -5,35 +5,38 @@ const useIsomorphicLayoutEffect = typeof window !== "undefined" ? useLayoutEffec
 type UseMediaQueryOptions = {
     defaultValue?: boolean
     initializeWithValue?: boolean
+    enabled?: boolean
 }
 
 const IS_SERVER = typeof window === "undefined"
 
 export function useMediaQuery(
     query: string,
-    { defaultValue = false, initializeWithValue = true }: UseMediaQueryOptions = {}
+    { defaultValue = false, initializeWithValue = true, enabled = true }: UseMediaQueryOptions = {}
 ): boolean {
-    const getMatches = (query: string): boolean => {
+    const getMatches = (mediaQuery: string): boolean => {
         if (IS_SERVER) {
             return defaultValue
         }
-        return window.matchMedia(query).matches
+        return window.matchMedia(mediaQuery).matches
     }
 
     const [matches, setMatches] = useState<boolean>(() => {
-        if (initializeWithValue) {
+        if (enabled && initializeWithValue) {
             return getMatches(query)
         }
         return defaultValue
     })
 
-    // Handles the change event of the media query.
-    function handleChange() {
-        setMatches(getMatches(query))
-    }
-
     useIsomorphicLayoutEffect(() => {
+        if (!enabled) {
+            return
+        }
+
         const matchMedia = window.matchMedia(query)
+        const handleChange = () => {
+            setMatches(matchMedia.matches)
+        }
 
         // Triggered at the first client-side load and if query changes
         handleChange()
@@ -52,7 +55,7 @@ export function useMediaQuery(
                 matchMedia.removeEventListener("change", handleChange)
             }
         }
-    }, [query])
+    }, [enabled, query])
 
     return matches
 }

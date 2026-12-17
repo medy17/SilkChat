@@ -2,9 +2,9 @@
 
 import { NativeChartRenderer } from "@/components/renderers/native-chart-tool"
 import { nativeChartSchema } from "@/lib/native-chart"
-import { fireEvent, render, screen } from "@testing-library/react"
-import React from "react"
-import { describe, expect, it } from "vitest"
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
+import React, { Profiler } from "react"
+import { describe, expect, it, vi } from "vitest"
 
 class ResizeObserverStub {
     observe() {}
@@ -123,5 +123,98 @@ describe("NativeChartRenderer", () => {
         expect(screen.getByRole("button", { name: "Close expanded chart" })).toBeTruthy()
         expect(dialog.querySelector("[data-chart]")).toBeTruthy()
         expect(document.querySelectorAll("svg.recharts-surface")).toHaveLength(2)
+    })
+
+    it("debounces chart resizes past the sidebar slide and skips replaying entrance animations", () => {
+        vi.useFakeTimers()
+        const observers: Array<{ callback: ResizeObserverCallback; targets: Element[] }> = []
+        class RecordingResizeObserver {
+            callback: ResizeObserverCallback
+            targets: Element[] = []
+            constructor(callback: ResizeObserverCallback) {
+                this.callback = callback
+                observers.push(this)
+            }
+            observe(target: Element) {
+                this.targets.push(target)
+            }
+            unobserve() {}
+            disconnect() {}
+        }
+        vi.stubGlobal("ResizeObserver", RecordingResizeObserver)
+        const pendingRafs: FrameRequestCallback[] = []
+        vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => {
+            pendingRafs.push(callback)
+            return pendingRafs.length
+        })
+
+        try {
+            const chart = nativeChartSchema.parse({
+                title: "Deaths by year",
+                type: "line",
+                xKey: "year",
+                series: [
+                    { key: "a", label: "A" },
+                    { key: "b", label: "B" }
+                ],
+                data: [
+                    { year: 2020, a: 10, b: 20 },
+                    { year: 2021, a: 30, b: 25 },
+                    { year: 2022, a: 45, b: 15 }
+                ]
+            })
+
+            let updates = 0
+            render(
+                React.createElement(
+                    Profiler,
+                    {
+                        id: "chart",
+                        onRender: (_id, phase) => {
+                            if (phase === "update") updates += 1
+                        }
+                    },
+                    React.createElement(NativeChartRenderer, { chart })
+                )
+            )
+
+            updates = 0
+            pendingRafs.length = 0
+
+            const fireResize = (width: number) => {
+                for (const observer of observers) {
+                    for (const target of observer.targets) {
+                        observer.callback(
+                            [
+                                {
+                                    target,
+                                    contentRect: { width, height: 280 } as DOMRectReadOnly
+                                } as ResizeObserverEntry
+                            ],
+                            observer as unknown as ResizeObserver
+                        )
+                    }
+                }
+            }
+
+            act(() => fireResize(573))
+            // Nothing re-renders during the 200ms sidebar slide.
+            act(() => vi.advanceTimersByTime(200))
+            expect(updates).toBe(0)
+            expect(pendingRafs).toHaveLength(0)
+
+            // Once the slide finishes, the chart resizes once without restarting JS animations.
+            act(() => vi.advanceTimersByTime(60))
+            expect(updates).toBeGreaterThan(0)
+            const initialRafs = pendingRafs.splice(0)
+            act(() => {
+                for (const callback of initialRafs) callback(260)
+            })
+            expect(pendingRafs).toHaveLength(0)
+        } finally {
+            cleanup()
+            vi.unstubAllGlobals()
+            vi.useRealTimers()
+        }
     })
 })

@@ -3,9 +3,7 @@ export const ARTIFACT_SUPPORTED_LANGUAGES = [
     "html",
     "react",
     "jsx",
-    "tsx",
-    "markdown",
-    "md"
+    "tsx"
 ] as const
 
 export type ArtifactLanguage = (typeof ARTIFACT_SUPPORTED_LANGUAGES)[number]

@@ -1,4 +1,5 @@
-import { Messages } from "@/components/messages"
+import { ArtifactsPanel } from "@/components/artifacts/artifacts-panel"
+import { Messages, type MessagesHandle } from "@/components/messages"
 import { RoleplayPortraitsProvider } from "@/components/roleplay-persona-context"
 import { Button } from "@/components/ui/button"
 import { api } from "@/convex/_generated/api"
@@ -10,17 +11,23 @@ import { cn } from "@/lib/utils"
 import { useRouter } from "@tanstack/react-router"
 import { useMutation } from "convex/react"
 import { ArrowRight, GitFork } from "lucide-react"
+import { useCallback, useRef } from "react"
 import { Skeleton } from "./ui/skeleton"
 
 interface SharedChatProps {
     sharedThreadId: string
+    isActiveRoute?: boolean
 }
 
-export function SharedChat({ sharedThreadId }: SharedChatProps) {
+export function SharedChat({ sharedThreadId, isActiveRoute = true }: SharedChatProps) {
     const { chatWidthState } = useChatWidthStore()
     const router = useRouter()
     const { data: session } = useSession()
     const forkThread = useMutation(api.threads.forkSharedThread)
+    const messagesRef = useRef<MessagesHandle>(null)
+    const handleJumpToMessage = useCallback((messageId: string) => {
+        messagesRef.current?.scrollToMessage(messageId)
+    }, [])
 
     const { messages, thread } = useChatIntegration({
         sharedThreadId,
@@ -59,6 +66,7 @@ export function SharedChat({ sharedThreadId }: SharedChatProps) {
         <div className="relative flex h-screen flex-col">
             <RoleplayPortraitsProvider value={{ portraits: thread?.roleplayPortraits ?? [] }}>
                 <Messages
+                    ref={messagesRef}
                     messages={messages}
                     status="ready"
                     threadKey={sharedThreadId}
@@ -66,6 +74,14 @@ export function SharedChat({ sharedThreadId }: SharedChatProps) {
                     copyOnlyActions
                 />
             </RoleplayPortraitsProvider>
+            <ArtifactsPanel
+                messages={messages}
+                threadKey={`shared:${sharedThreadId}`}
+                isActiveRoute={isActiveRoute}
+                allowComputer={false}
+                includeAttachments={thread?.includeAttachments === true}
+                onJumpToMessage={handleJumpToMessage}
+            />
             <div className="absolute right-0 bottom-2 left-0">
                 {/* Fork prompt instead of input */}
                 <div className="border-t bg-background p-4">

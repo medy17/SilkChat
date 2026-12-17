@@ -487,6 +487,9 @@ function onceKeyboardCloses(keyboardFreeHeight: number, onClosed: () => void) {
 
 const MESSAGE_VIRTUALIZER_BUFFER = 700
 const MESSAGE_VIRTUALIZER_ITEM_SIZE = 208
+// Keep the bottom tail of direct-rendered messages immediately laid out so initial
+// scroll-to-bottom, send glides, and streaming measurements always see true heights.
+const DEFERRED_TAIL_ROW_COUNT = 4
 const BOTTOM_SCROLL_THRESHOLD_PX = 4
 // A trip to the bottom glides at most this many screens; anything further jumps first.
 const BOTTOM_TRIP_GLIDE_SCREENS = 2
@@ -539,6 +542,8 @@ type MessageRowProps = {
     folderId?: string
     sharedThreadId?: string
     copyOnlyActions?: boolean
+    containContent?: boolean
+    deferOffscreenContent?: boolean
 }
 
 const MessageRowComponent = ({
@@ -561,7 +566,9 @@ const MessageRowComponent = ({
     threadId,
     folderId,
     sharedThreadId,
-    copyOnlyActions
+    copyOnlyActions,
+    containContent = false,
+    deferOffscreenContent = false
 }: MessageRowProps) => {
     const hapticStreamActiveRef = useRef(false)
     const responseStartHapticPlayedRef = useRef(false)
@@ -1011,7 +1018,14 @@ const MessageRowComponent = ({
                                     />
                                 }
                             >
-                                <div className="max-w-full overflow-hidden">
+                                <div
+                                    className={cn(
+                                        "max-w-full overflow-hidden",
+                                        deferOffscreenContent
+                                            ? "chat-message-content-deferred"
+                                            : containContent && "chat-message-content"
+                                    )}
+                                >
                                     {reasoning && (
                                         <Reasoning
                                             className="mb-6"
@@ -1209,7 +1223,9 @@ const areMessageRowPropsEqual = (previousProps: MessageRowProps, nextProps: Mess
     previousProps.sharedThreadId === nextProps.sharedThreadId &&
     previousProps.threadId === nextProps.threadId &&
     previousProps.folderId === nextProps.folderId &&
-    previousProps.copyOnlyActions === nextProps.copyOnlyActions
+    previousProps.copyOnlyActions === nextProps.copyOnlyActions &&
+    previousProps.containContent === nextProps.containContent &&
+    previousProps.deferOffscreenContent === nextProps.deferOffscreenContent
 
 const MessageRow = memo(MessageRowComponent, areMessageRowPropsEqual)
 MessageRow.displayName = "MessageRow"
@@ -1217,6 +1233,7 @@ MessageRow.displayName = "MessageRow"
 export type MessagesHandle = {
     scrollToBottom: (behavior?: ScrollBehavior) => void
     prepareSendScroll: () => void
+    scrollToMessage: (messageId: string) => void
 }
 
 export type MessageScrollDirection = "up" | "down" | "idle"
@@ -1237,7 +1254,7 @@ type ReservedResponseSpace = {
     heightPx: number
 }
 
-export const Messages = forwardRef<
+const MessagesInner = forwardRef<
     MessagesHandle,
     {
         messages: UIMessage[]
@@ -2352,13 +2369,45 @@ export const Messages = forwardRef<
             ]
         )
 
+        const scrollToMessage = useCallback(
+            (messageId: string) => {
+                const scroller = scrollerRef.current
+                if (!scroller) return
+
+                const element = scroller.querySelector<HTMLElement>(
+                    `[data-message-id="${CSS.escape(messageId)}"]`
+                )
+                if (element) {
+                    const headerHeight = readRootLengthPx("--app-header-height")
+                    const scrollerRect = scroller.getBoundingClientRect()
+                    const elementRect = element.getBoundingClientRect()
+                    const targetTop = Math.max(
+                        0,
+                        scroller.scrollTop + elementRect.top - scrollerRect.top - headerHeight - 12
+                    )
+                    scroller.scrollTo({ top: targetTop, behavior: "smooth" })
+                    return
+                }
+
+                const messageIndex = messages.findIndex((message) => message.id === messageId)
+                if (messageIndex >= 0) {
+                    virtualizerRef.current?.scrollToIndex(messageIndex, {
+                        align: "start",
+                        smooth: true
+                    })
+                }
+            },
+            [messages]
+        )
+
         useImperativeHandle(
             ref,
             () => ({
                 scrollToBottom,
-                prepareSendScroll
+                prepareSendScroll,
+                scrollToMessage
             }),
-            [prepareSendScroll, scrollToBottom]
+            [prepareSendScroll, scrollToBottom, scrollToMessage]
         )
 
         const lastUserMessage = useMemo(
@@ -2478,9 +2527,15 @@ export const Messages = forwardRef<
             ) : null
         const rendersTrailingResponseSlot =
             lastMessage?.role !== "assistant" && (showTypingLoader || activeReservedSpacePx > 0)
-        const renderedMessageRows = messageRows.map((row) => {
+        const renderedMessageRows = messageRows.map((row, index) => {
             const isLastAssistantRow =
                 row.message.role === "assistant" && row.message.id === lastMessage?.id
+            const isDirectRow = index >= virtualizedMessageCount
+            const deferOffscreenContent =
+                isDirectRow &&
+                index < messageRows.length - DEFERRED_TAIL_ROW_COUNT &&
+                !row.isEditing &&
+                !row.isStreamingMessage
             return (
                 <div
                     key={row.message.id}
@@ -2523,6 +2578,8 @@ export const Messages = forwardRef<
                             threadId={threadId}
                             sharedThreadId={sharedThreadId}
                             copyOnlyActions={copyOnlyActions}
+                            containContent={isDirectRow}
+                            deferOffscreenContent={deferOffscreenContent}
                         />
                     )}
                 </div>
@@ -2692,7 +2749,26 @@ export const Messages = forwardRef<
             }
 
             let frameId: number | null = null
-            const observer = new ResizeObserver(() => {
+            let previousWidth = 0
+            const observer = new ResizeObserver((entries) => {
+                // Narrowing the chat adds wrapped lines above the bottom. Preserve a
+                // reader's bottom position without taking over an active response.
+                const width = entries.find((entry) => entry.target === target)?.contentRect.width
+                if (width) {
+                    const changed = previousWidth > 0 && previousWidth !== width
+                    previousWidth = width
+                    const scroller = scrollerRef.current
+                    if (
+                        changed &&
+                        scroller &&
+                        isAtBottomRef.current &&
+                        !isStreamingOrSubmittedRef.current &&
+                        !hasPendingSendScroll() &&
+                        !sendScrollAnimationRef.current
+                    ) {
+                        scroller.scrollTop = scroller.scrollHeight
+                    }
+                }
                 const mode = responseAutoScrollRef.current.getMode()
                 if (
                     !isStreamingOrSubmittedRef.current ||
@@ -2812,7 +2888,10 @@ export const Messages = forwardRef<
         return (
             <KnownVideosContext.Provider value={knownVideos}>
                 <div
-                    className="min-h-[calc(100dvh-var(--app-header-height)+var(--chat-composer-overlap))] overflow-y-auto p-4 pt-6 [overflow-anchor:none] md:[scrollbar-gutter:stable_both-edges]"
+                    className={cn(
+                        "h-[calc(100dvh-var(--app-header-height)+var(--chat-composer-overlap))] w-full shrink-0 overflow-y-auto p-4 pt-6 [contain:strict] md:[scrollbar-gutter:stable_both-edges]",
+                        (shouldVirtualize || isStreamingOrSubmitted) && "[overflow-anchor:none]"
+                    )}
                     ref={scrollerRef}
                     onScroll={
                         shouldVirtualize
@@ -2822,6 +2901,7 @@ export const Messages = forwardRef<
                 >
                     <div
                         ref={paddedWrapperRef}
+                        data-chat-messages-padding
                         className={cn(
                             // Room for the docked composer, plus the temporary chat's Keep pill
                             // when it floats above it.
@@ -2945,5 +3025,7 @@ export const Messages = forwardRef<
         )
     }
 )
+
+export const Messages = memo(MessagesInner)
 
 Messages.displayName = "Messages"

@@ -4,7 +4,7 @@ import {
     getTabularDelimiter,
     parseDelimitedTextPreview
 } from "@/lib/tabular-file-preview"
-import { useEffect, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { Loader } from "./ui/loader"
 
 type PreviewState =
@@ -23,31 +23,37 @@ export const TabularFilePreview = ({
     filename: string
     mediaType?: string
 }) => {
-    const [state, setState] = useState<PreviewState>({ status: "loading" })
+    const inlineState = useMemo<PreviewState | null>(() => {
+        if (content === undefined) return null
+        return {
+            status: "ready",
+            ...parseDelimitedTextPreview(content, getTabularDelimiter(filename, mediaType))
+        }
+    }, [content, filename, mediaType])
+
+    const [remoteState, setRemoteState] = useState<PreviewState>({ status: "loading" })
 
     useEffect(() => {
+        if (content !== undefined) return
         const controller = new AbortController()
-        setState({ status: "loading" })
+        setRemoteState({ status: "loading" })
 
         void (async () => {
             try {
-                let source = content
-                if (source === undefined) {
-                    if (!url) throw new Error("Preview source is unavailable")
-                    const response = await fetch(url, { signal: controller.signal })
-                    if (!response.ok) {
-                        throw new Error(`Preview request failed (${response.status})`)
-                    }
-                    source = await response.text()
+                if (!url) throw new Error("Preview source is unavailable")
+                const response = await fetch(url, { signal: controller.signal })
+                if (!response.ok) {
+                    throw new Error(`Preview request failed (${response.status})`)
                 }
+                const source = await response.text()
                 const parsed = parseDelimitedTextPreview(
                     source,
                     getTabularDelimiter(filename, mediaType)
                 )
-                setState({ status: "ready", ...parsed })
+                setRemoteState({ status: "ready", ...parsed })
             } catch (error) {
                 if (controller.signal.aborted) return
-                setState({
+                setRemoteState({
                     status: "error",
                     message: error instanceof Error ? error.message : "Unable to preview this file"
                 })
@@ -56,6 +62,8 @@ export const TabularFilePreview = ({
 
         return () => controller.abort()
     }, [content, filename, mediaType, url])
+
+    const state = inlineState ?? remoteState
 
     if (state.status === "loading") {
         return (

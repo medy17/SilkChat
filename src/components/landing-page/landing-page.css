@@ -459,44 +459,44 @@
     }
 }
 
-@media (max-width: 39rem), (max-aspect-ratio: 1 / 1) {
-    .hero-head {
-        --orbit-width: min(77vw, 39svh, 26rem);
-    }
+/* Driven by HeroSection's matchMedia attributes instead of height/aspect media queries,
+   which force Chrome to rebuild stylesheets and reload web fonts while the mobile keyboard
+   animates. :where() preserves the original selector specificity against the width-only rules below. */
+.hero-head:where([data-stacked="true"]) {
+    --orbit-width: min(77vw, 39svh, 26rem);
+}
 
-    .hero-portrait {
-        transform: translateY(calc(32% * var(--lift-crown)))
-            scale(calc(1 + 0.1 * var(--lift-crown)));
-    }
+:where(.hero-head[data-stacked="true"]) .hero-portrait {
+    transform: translateY(calc(32% * var(--lift-crown))) scale(calc(1 + 0.1 * var(--lift-crown)));
+}
 
-    .hero-head .hero-content {
-        gap: 1.25rem;
-        padding-block: 1rem 2rem;
-    }
+.hero-head:where([data-stacked="true"]) .hero-content {
+    gap: 1.25rem;
+    padding-block: 1rem 2rem;
+}
 
-    .hero-head h1 {
-        grid-template-columns: 1fr;
-        grid-template-rows: 1fr calc(var(--orbit-width) * 1.25) 1fr;
-        font-size: min(9.5vw, 5.5svh, 4.5rem);
-    }
+.hero-head:where([data-stacked="true"]) h1 {
+    grid-template-columns: 1fr;
+    grid-template-rows: 1fr calc(var(--orbit-width) * 1.25) 1fr;
+    font-size: min(9.5vw, 5.5svh, 4.5rem);
+}
 
-    .hero-phrase:first-child,
-    .hero-phrase:last-child {
-        grid-column: 1;
-        justify-self: center;
-        flex-direction: row;
-        gap: 0.36em;
-        translate: none;
-    }
+:where(.hero-head[data-stacked="true"]) .hero-phrase:first-child,
+:where(.hero-head[data-stacked="true"]) .hero-phrase:last-child {
+    grid-column: 1;
+    justify-self: center;
+    flex-direction: row;
+    gap: 0.36em;
+    translate: none;
+}
 
-    .hero-phrase:last-child {
-        grid-row: 3;
-        font-size: 1.2em;
-    }
+:where(.hero-head[data-stacked="true"]) .hero-phrase:last-child {
+    grid-row: 3;
+    font-size: 1.2em;
+}
 
-    .hero-head p {
-        max-width: 21em;
-    }
+.hero-head:where([data-stacked="true"]) p {
+    max-width: 21em;
 }
 
 /* On phones, leave air around the bust and keep the text in one block below it. */
@@ -551,23 +551,21 @@
     }
 }
 
-@media (max-width: 39rem) and (max-height: 46rem) {
-    .hero-head {
-        --orbit-width: clamp(9rem, 68svh - 14rem, 32svh);
-        padding-top: 3.75rem;
-    }
+.hero-head:where([data-short-phone="true"]) {
+    --orbit-width: clamp(9rem, 68svh - 14rem, 32svh);
+    padding-top: 3.75rem;
+}
 
-    .hero-head .hero-content {
-        padding-block: 0.5rem 1rem;
-        gap: 0.875rem;
-    }
+.hero-head:where([data-short-phone="true"]) .hero-content {
+    padding-block: 0.5rem 1rem;
+    gap: 0.875rem;
+}
 
-    .hero-head h1 {
-        font-size: min(8.4vw, 5.2svh);
-    }
+.hero-head:where([data-short-phone="true"]) h1 {
+    font-size: min(8.4vw, 5.2svh);
+}
 
-    .hero-head p {
-        font-size: 1rem;
-        margin-bottom: 1em;
-    }
+.hero-head:where([data-short-phone="true"]) p {
+    font-size: 1rem;
+    margin-bottom: 1em;
 }

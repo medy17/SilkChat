@@ -1,3 +1,4 @@
+import { ArtifactsPanel } from "@/components/artifacts/artifacts-panel"
 import { getThreadDraftKey } from "@/lib/thread-drafts"
 import { Messages, type MessagesHandle } from "@/components/messages"
 import { PersonaAvatar } from "@/components/persona-avatar"
@@ -46,6 +47,7 @@ import { cn } from "@/lib/utils"
 import { useQuery as useConvexQuery } from "convex-helpers/react/cache"
 import { AnimatePresence, LayoutGroup, motion } from "motion/react"
 import {
+    type ReactNode,
     useCallback,
     useDeferredValue,
     useEffect,
@@ -72,6 +74,93 @@ interface ChatProps {
     isActiveRoute?: boolean
 }
 
+// Keep viewport-height media queries inside small empty-chat components so keyboard
+// height changes on active threads never re-render ChatContent or Messages.
+function EmptyChatPandaMascot({
+    isCurious,
+    isIncognito,
+    isPhotographing,
+    isListening,
+    cheerCount
+}: {
+    isCurious: boolean
+    isIncognito: boolean
+    isPhotographing: boolean
+    isListening: boolean
+    cheerCount: number
+}) {
+    // Short screens, such as a phone with its keyboard up, show only the panda's head.
+    const isShortViewport = useMediaQuery("(max-height: 620px)", { initializeWithValue: false })
+    const isTallViewport = useMediaQuery("(min-height: 820px)", { initializeWithValue: false })
+
+    return (
+        <PandaMascot
+            variant={isShortViewport ? "face" : "full"}
+            isCurious={isCurious}
+            isIncognito={isIncognito}
+            isPhotographing={isPhotographing}
+            isListening={isListening}
+            cheerCount={cheerCount}
+            className={
+                isShortViewport
+                    ? "mb-1 h-14 w-20"
+                    : isTallViewport
+                      ? "mb-3 size-32 sm:mb-5"
+                      : "mb-3 size-24 sm:mb-5 sm:size-28"
+            }
+        />
+    )
+}
+
+function EmptyChatGreeting({ children }: { children: ReactNode }) {
+    const isVeryShortViewport = useMediaQuery("(max-height: 480px)", {
+        initializeWithValue: false
+    })
+
+    return (
+        <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.2 }}
+            className={cn("text-center", isVeryShortViewport && "hidden")}
+        >
+            {children}
+        </motion.div>
+    )
+}
+
+function ChatComposerOverlay({ isEmpty, children }: { isEmpty: boolean; children: ReactNode }) {
+    const isTallViewport = useMediaQuery("(min-height: 820px)", {
+        enabled: isEmpty,
+        initializeWithValue: false
+    })
+
+    return (
+        <motion.div
+            initial={false}
+            className={
+                isEmpty
+                    ? cn(
+                          "scrollbar-hide absolute inset-x-0 top-0 z-[10] flex flex-col items-center overflow-y-auto overscroll-contain px-4 pt-3 before:min-h-[calc(var(--app-header-height)-0.75rem)] before:flex-1 after:flex-1",
+                          isTallViewport ? "gap-8" : "gap-4 sm:gap-6"
+                      )
+                    : "pointer-events-none absolute inset-x-0 z-[10] flex flex-col items-center justify-center pb-6 md:-bottom-10"
+            }
+            // Both layouts reach past the column to the bottom of the screen. The empty one pads
+            // that stretch back out, so it centers in the column but is never cut off at its
+            // edge when a keyboard leaves little room. Its spacers split the free space to
+            // center it, but the top one never gets shorter than the floating header, so a
+            // hero too tall for the screen starts below the header's buttons, not under them.
+            style={{
+                bottom: "calc(-1 * var(--chat-composer-overlap))",
+                paddingBottom: isEmpty ? "calc(0.75rem + var(--chat-composer-overlap))" : undefined
+            }}
+        >
+            {children}
+        </motion.div>
+    )
+}
+
 const ChatContent = ({ threadId: routeThreadId, folderId, isActiveRoute = true }: ChatProps) => {
     const { selectedModel, setSelectedModel, reasoningEffort, setReasoningEffort } = useModelStore()
     const { threadId } = useThreadSync({ routeThreadId })
@@ -94,8 +183,6 @@ const ChatContent = ({ threadId: routeThreadId, folderId, isActiveRoute = true }
     const [filesAddedCount, setFilesAddedCount] = useState(0)
     const handleFilesAdded = useCallback(() => setFilesAddedCount((count) => count + 1), [])
     const [isComposerExpanded, setIsComposerExpanded] = useState(false)
-    // Short screens, such as a phone with its keyboard up, show only the panda's head.
-    const isShortViewport = useMediaQuery("(max-height: 620px)")
 
     useDynamicTitle({ threadId, enabled: isActiveRoute })
 
@@ -240,7 +327,17 @@ const ChatContent = ({ threadId: routeThreadId, folderId, isActiveRoute = true }
     const awaitingFirstReply =
         Boolean(pendingPersonaOpening) && !threadId && messages.length === 0 && status === "ready"
 
-    const handleInputSubmitWithScroll = (inputValue?: string, fileValues?: UploadedFile[]) => {
+    const handleInputSubmitWithScrollImplRef =
+        useRef<
+            (
+                inputValue?: string,
+                fileValues?: UploadedFile[]
+            ) => ReturnType<typeof handleInputSubmit>
+        >(handleInputSubmit)
+    handleInputSubmitWithScrollImplRef.current = (
+        inputValue?: string,
+        fileValues?: UploadedFile[]
+    ) => {
         // The synthetic opening disappears once the send creates the thread. Seed it
         // into the local history so it stays in place until the persisted copy (same
         // id, same position) replaces it. Only the last message is sent to the server.
@@ -264,6 +361,11 @@ const ChatContent = ({ threadId: routeThreadId, folderId, isActiveRoute = true }
         }
         return handleInputSubmit(inputValue, fileValues)
     }
+    const handleInputSubmitWithScroll = useCallback(
+        (inputValue?: string, fileValues?: UploadedFile[]) =>
+            handleInputSubmitWithScrollImplRef.current(inputValue, fileValues),
+        []
+    )
     const suggestedReplies = awaitingFirstReply
         ? (pendingPersonaOpening?.suggestedReplies ?? [])
         : []
@@ -274,6 +376,10 @@ const ChatContent = ({ threadId: routeThreadId, folderId, isActiveRoute = true }
 
     const handleQuoteSelection = useCallback((selection: string) => {
         multimodalInputRef.current?.insertQuote(selection)
+    }, [])
+
+    const handleJumpToMessage = useCallback((messageId: string) => {
+        messagesRef.current?.scrollToMessage(messageId)
     }, [])
 
     const isEmpty = displayMessages.length === 0 && !threadId
@@ -298,14 +404,15 @@ const ChatContent = ({ threadId: routeThreadId, folderId, isActiveRoute = true }
     useLayoutEffect(() => {
         const column = chatColumnRef.current
         if (!column || !reservesKeepPillSpace) return
-        column.style.setProperty("--chat-keep-pill-space", KEEP_PILL_SPACE)
+        const target = column.querySelector<HTMLElement>("[data-chat-messages-padding]") ?? column
+        target.style.setProperty("--chat-keep-pill-space", KEEP_PILL_SPACE)
         // Growing the room doesn't scroll, so an idle reader at the bottom is carried down to it.
         // Skip during an active send/stream so we never hijack the send glide or response auto-scroll.
         if (isAtBottomRef.current && !isLiveMessageStreamRef.current) {
             messagesRef.current?.scrollToBottom("smooth")
         }
         return () => {
-            column.style.removeProperty("--chat-keep-pill-space")
+            target.style.removeProperty("--chat-keep-pill-space")
         }
     }, [reservesKeepPillSpace])
     const personaOptions = useDiskCachedQuery(
@@ -557,25 +664,7 @@ const ChatContent = ({ threadId: routeThreadId, folderId, isActiveRoute = true }
                 </RoleplayUserImageProvider>
             </RoleplayPersonaProvider>
 
-            <motion.div
-                initial={false}
-                className={
-                    isEmpty
-                        ? "scrollbar-hide absolute inset-x-0 top-0 z-[10] flex flex-col items-center gap-4 overflow-y-auto overscroll-contain px-4 pt-3 before:min-h-[calc(var(--app-header-height)-0.75rem)] before:flex-1 after:flex-1 sm:gap-6 [@media(min-height:820px)]:gap-8"
-                        : "pointer-events-none absolute inset-x-0 z-[10] flex flex-col items-center justify-center pb-6 md:-bottom-10"
-                }
-                // Both layouts reach past the column to the bottom of the screen. The empty one pads
-                // that stretch back out, so it centers in the column but is never cut off at its
-                // edge when a keyboard leaves little room. Its spacers split the free space to
-                // center it, but the top one never gets shorter than the floating header, so a
-                // hero too tall for the screen starts below the header's buttons, not under them.
-                style={{
-                    bottom: "calc(-1 * var(--chat-composer-overlap))",
-                    paddingBottom: isEmpty
-                        ? "calc(0.75rem + var(--chat-composer-overlap))"
-                        : undefined
-                }}
-            >
+            <ChatComposerOverlay isEmpty={isEmpty}>
                 <AnimatePresence initial={false} mode="sync">
                     {isEmpty ? (
                         // An expanded composer takes the whole column, so the hero steps aside.
@@ -597,22 +686,15 @@ const ChatContent = ({ threadId: routeThreadId, folderId, isActiveRoute = true }
                                         rounded="full"
                                     />
                                 ) : (
-                                    <PandaMascot
-                                        variant={isShortViewport ? "face" : "full"}
+                                    <EmptyChatPandaMascot
                                         isCurious={isComposerActive}
                                         isIncognito={isTemporaryDraft}
                                         isPhotographing={composerIntent === "image"}
                                         isListening={isRecordingVoice}
                                         cheerCount={filesAddedCount}
-                                        className="mb-3 size-24 sm:mb-5 sm:size-28 [@media(max-height:620px)]:mb-1 [@media(max-height:620px)]:h-14 [@media(max-height:620px)]:w-20 [@media(min-height:820px)]:size-32"
                                     />
                                 )}
-                                <motion.div
-                                    initial={{ opacity: 0, y: 10 }}
-                                    animate={{ opacity: 1, y: 0 }}
-                                    transition={{ duration: 0.2 }}
-                                    className="text-center [@media(max-height:480px)]:hidden"
-                                >
+                                <EmptyChatGreeting>
                                     {!selectedPersonaOption && (
                                         <div className="space-y-2 px-4">
                                             {/* Until the name's source is known the line
@@ -674,7 +756,7 @@ const ChatContent = ({ threadId: routeThreadId, folderId, isActiveRoute = true }
                                             )}
                                         </div>
                                     )}
-                                </motion.div>
+                                </EmptyChatGreeting>
                             </motion.div>
                         )
                     ) : (
@@ -739,11 +821,11 @@ const ChatContent = ({ threadId: routeThreadId, folderId, isActiveRoute = true }
                         threadHasPdfAttachments={threadHasPdfAttachments}
                         messages={deferredMessages}
                         isThreadHydrated={isHydrationSettled}
-                        onInputActivityChange={setIsComposerActive}
-                        onIntentChange={setComposerIntent}
-                        onFilesAdded={handleFilesAdded}
-                        onRecordingChange={setIsRecordingVoice}
-                        onExpandedChange={setIsComposerExpanded}
+                        onInputActivityChange={isEmpty ? setIsComposerActive : undefined}
+                        onIntentChange={isEmpty ? setComposerIntent : undefined}
+                        onFilesAdded={isEmpty ? handleFilesAdded : undefined}
+                        onRecordingChange={isEmpty ? setIsRecordingVoice : undefined}
+                        onExpandedChange={isEmpty ? setIsComposerExpanded : undefined}
                     />
                 </div>
                 {!isEmpty && (
@@ -752,7 +834,15 @@ const ChatContent = ({ threadId: routeThreadId, folderId, isActiveRoute = true }
                         className="glass-fade pointer-events-none absolute inset-x-0 top-1/2 bottom-0 z-0"
                     />
                 )}
-            </motion.div>
+            </ChatComposerOverlay>
+
+            <ArtifactsPanel
+                messages={deferredMessages}
+                threadKey={threadId ?? routeThreadId ?? folderId?.toString() ?? "chat"}
+                isActiveRoute={isActiveRoute}
+                allowComputer={Boolean(session?.user?.id)}
+                onJumpToMessage={handleJumpToMessage}
+            />
         </motion.div>
     )
 }

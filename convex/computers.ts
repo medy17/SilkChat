@@ -396,8 +396,12 @@ export const markComputerKeysApplied = internalMutation({
 })
 
 export const beginComputerExecution = internalMutation({
-    args: { userId: v.string(), executionId: v.string() },
-    handler: async (ctx, { userId, executionId }) => {
+    args: {
+        userId: v.string(),
+        executionId: v.string(),
+        allowWake: v.optional(v.boolean())
+    },
+    handler: async (ctx, { userId, executionId, allowWake }) => {
         const computer = await getComputer(ctx, userId)
         if (!computer) return { ok: false as const, reason: "missing" as const }
         if (computer.status === "provisioning" || computer.status === "deleting") {
@@ -447,12 +451,20 @@ export const beginComputerExecution = internalMutation({
             return { ok: true as const, mode: "join" as const, record: computer }
         }
 
+        if (allowWake === false && computer.sessionState === "stuck") {
+            return { ok: false as const, reason: "unavailable" as const }
+        }
+
         const needsPrep =
             computer.status === "archived" ||
             computer.sessionState !== "running" ||
             !computer.billingMessageKey ||
             rolloverDue ||
             hasPendingComputerKeyChange(computer)
+
+        if (allowWake === false && needsPrep) {
+            return { ok: false as const, reason: "asleep" as const }
+        }
 
         await ctx.db.patch(computer._id, {
             activeExecutions: [{ id: executionId, startedAt: now }],

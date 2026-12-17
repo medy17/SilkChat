@@ -1,5 +1,6 @@
 "use node"
 
+import { posix } from "node:path"
 import { Drive, Sandbox } from "@vercel/sandbox"
 import type { BetterAuthOptions } from "better-auth"
 import { ConvexError, v } from "convex/values"
@@ -26,6 +27,19 @@ import {
     resolveComputerCommandTimeout,
     resolveComputerWorkingDirectory
 } from "./lib/computer_policy"
+import {
+    COMPUTER_BINARY_PREVIEW_MAX_BYTES,
+    COMPUTER_DOWNLOAD_MAX_BYTES,
+    COMPUTER_TEXT_PREVIEW_MAX_BYTES,
+    type ComputerWorkspaceEntry,
+    decodeUtf8WorkspaceText,
+    detectBinaryPreviewMediaType,
+    inferWorkspaceTextMediaType,
+    isBinaryPreviewExtension,
+    isRealPathWithinWorkspace,
+    resolveComputerWorkspacePath,
+    sortAndCapWorkspaceEntries
+} from "./lib/computer_workspace"
 import { decryptKey } from "./lib/encryption"
 import { getUserIdentity } from "./lib/identity"
 import {
@@ -236,6 +250,7 @@ const scheduleIdleSleep = (ctx: ActionCtx, record: ComputerRecord, activityLease
 
 const UNAVAILABLE_MESSAGES = {
     missing: "Your computer isn't set up yet. Call request_computer once to set it up.",
+    asleep: "Your computer is asleep.",
     busy: "Your computer is busy right now. Retry shortly.",
     stopping: "Your computer is going to sleep. Retry shortly.",
     preparing: "Your computer is still starting up. Retry shortly.",
@@ -681,6 +696,452 @@ export const deleteMyComputer = action({
         } catch (error) {
             throw new ConvexError(getErrorMessage(error))
         }
+    }
+})
+
+type ComputerReadSessionResult<T> =
+    | { ok: true; value: T }
+    | { ok: false; status: "missing" | "asleep" | "unavailable"; message?: string }
+
+const withComputerReadSession = async <T>(
+    ctx: ActionCtx,
+    userId: string,
+    wake: boolean,
+    run: (sandbox: Sandbox) => Promise<T>
+): Promise<ComputerReadSessionResult<T>> => {
+    if (wake) {
+        try {
+            const value = await withComputerSession(ctx, userId, async () => undefined, run)
+            return { ok: true, value }
+        } catch (error) {
+            return {
+                ok: false,
+                status: "unavailable",
+                message: getErrorMessage(error, "Could not wake Silky's computer")
+            }
+        }
+    }
+
+    const executionId = crypto.randomUUID()
+    const begun = await ctx.runMutation(internal.computers.beginComputerExecution, {
+        userId,
+        executionId,
+        allowWake: false
+    })
+    if (!begun.ok) {
+        if (begun.reason === "missing") return { ok: false, status: "missing" }
+        if (begun.reason === "asleep") return { ok: false, status: "asleep" }
+        return {
+            ok: false,
+            status: "unavailable",
+            message: UNAVAILABLE_MESSAGES[begun.reason]
+        }
+    }
+
+    const record = begun.record
+    let sessionReady = false
+    try {
+        if (record.scheduledIdleStopId) {
+            await ctx.scheduler.cancel(record.scheduledIdleStopId).catch(() => undefined)
+        }
+        const sandbox = await getComputerSandbox(record)
+        if (sandbox?.status !== "running") {
+            return { ok: false, status: "asleep" }
+        }
+        sessionReady = true
+        return { ok: true, value: await run(sandbox) }
+    } catch (error) {
+        return {
+            ok: false,
+            status: "unavailable",
+            message: getErrorMessage(error, "Could not read from Silky's computer")
+        }
+    } finally {
+        await ctx.runMutation(internal.computers.finishComputerExecution, {
+            computerId: record._id,
+            executionId,
+            sessionReady
+        })
+    }
+}
+
+const readSandboxFileSlice = async (
+    sandbox: Sandbox,
+    path: string,
+    { maxBytes, allowTruncate }: { maxBytes: number; allowTruncate: boolean }
+): Promise<{ bytes: Buffer; truncated: boolean }> => {
+    const stream = await sandbox.readFile({ path })
+    if (!stream) throw new Error("File not found")
+
+    const chunks: Buffer[] = []
+    let size = 0
+    let truncated = false
+    try {
+        for await (const rawChunk of stream as NodeJS.ReadableStream & AsyncIterable<unknown>) {
+            const chunk = Buffer.isBuffer(rawChunk)
+                ? rawChunk
+                : typeof rawChunk === "string"
+                  ? Buffer.from(rawChunk)
+                  : Buffer.from(rawChunk as Uint8Array)
+            if (size + chunk.byteLength > maxBytes) {
+                if (!allowTruncate) {
+                    throw new Error("File exceeds the maximum size limit")
+                }
+                const remaining = maxBytes - size
+                if (remaining > 0) {
+                    chunks.push(chunk.subarray(0, remaining))
+                    size += remaining
+                }
+                truncated = true
+                if ("destroy" in stream && typeof stream.destroy === "function") stream.destroy()
+                break
+            }
+            chunks.push(chunk)
+            size += chunk.byteLength
+        }
+    } catch (error) {
+        if ("destroy" in stream && typeof stream.destroy === "function") stream.destroy()
+        throw error
+    }
+
+    return { bytes: Buffer.concat(chunks, size), truncated }
+}
+
+const hasUnsafeEntryName = (name: string) =>
+    !name || name === "." || name === ".." || name.includes("/") || name.includes("\0")
+
+export type ListComputerDirectoryResult =
+    | {
+          status: "ready"
+          path: string
+          entries: ComputerWorkspaceEntry[]
+          truncated: boolean
+      }
+    | { status: "missing" }
+    | { status: "asleep" }
+    | { status: "unavailable"; message: string }
+    | { status: "error"; message: string }
+
+export const listComputerDirectory = action({
+    args: {
+        path: v.optional(v.string()),
+        wake: v.optional(v.boolean())
+    },
+    handler: async (ctx, { path, wake }): Promise<ListComputerDirectoryResult> => {
+        const user = await getUserIdentity(ctx.auth, { allowAnons: false })
+        if ("error" in user) throw new ConvexError("Unauthorized")
+        await assertAccountNotDeletingForAction(ctx, user.id)
+
+        const resolved = resolveComputerWorkspacePath(path)
+        if (!resolved) {
+            return { status: "error", message: "Path must be inside the workspace" }
+        }
+
+        const session = await withComputerReadSession(
+            ctx,
+            user.id,
+            wake === true,
+            async (sandbox): Promise<ListComputerDirectoryResult> => {
+                try {
+                    const stats = await sandbox.fs.lstat(resolved.absolutePath)
+                    if (!resolved.isRoot && stats.isSymbolicLink()) {
+                        return { status: "error", message: "Symbolic links cannot be browsed" }
+                    }
+                    if (!stats.isDirectory()) {
+                        return { status: "error", message: "Path is not a directory" }
+                    }
+
+                    const [realRoot, realTarget] = await Promise.all([
+                        sandbox.fs.realpath(COMPUTER_WORKSPACE_PATH),
+                        sandbox.fs.realpath(resolved.absolutePath)
+                    ])
+                    if (!isRealPathWithinWorkspace(realTarget, realRoot, { allowRoot: true })) {
+                        return {
+                            status: "error",
+                            message: "Path resolves outside the workspace"
+                        }
+                    }
+
+                    const rawEntries = await sandbox.fs.readdir(resolved.absolutePath, {
+                        withFileTypes: true
+                    })
+                    const visibleEntries: ComputerWorkspaceEntry[] = []
+                    for (const entry of rawEntries) {
+                        if (hasUnsafeEntryName(entry.name)) continue
+                        if (entry.isSymbolicLink()) continue
+                        if (!entry.isDirectory() && !entry.isFile()) continue
+                        visibleEntries.push({
+                            name: entry.name,
+                            path: resolved.relativePath
+                                ? posix.join(resolved.relativePath, entry.name)
+                                : entry.name,
+                            kind: entry.isDirectory() ? "directory" : "file"
+                        })
+                    }
+
+                    const { entries, truncated } = sortAndCapWorkspaceEntries(visibleEntries)
+                    return {
+                        status: "ready",
+                        path: resolved.relativePath,
+                        entries,
+                        truncated
+                    }
+                } catch (error) {
+                    return {
+                        status: "error",
+                        message: getErrorMessage(error, "Could not list directory")
+                    }
+                }
+            }
+        )
+
+        if (!session.ok) {
+            if (session.status === "missing" || session.status === "asleep") {
+                return { status: session.status }
+            }
+            return {
+                status: "unavailable",
+                message: session.message ?? "Silky's computer isn't available right now"
+            }
+        }
+        return session.value
+    }
+})
+
+export type ReadComputerFileResult =
+    | {
+          status: "ready"
+          path: string
+          filename: string
+          mediaType: string
+          size: number
+          encoding: "utf8" | "base64" | "none"
+          content?: string
+          truncated: boolean
+          previewable: boolean
+          downloadable: boolean
+      }
+    | {
+          status: "too_large"
+          path: string
+          filename: string
+          size: number
+          maxBytes: number
+          message: string
+      }
+    | { status: "missing" }
+    | { status: "asleep" }
+    | { status: "unavailable"; message: string }
+    | { status: "error"; message: string }
+
+export const readComputerFile = action({
+    args: {
+        path: v.string(),
+        mode: v.optional(v.union(v.literal("preview"), v.literal("download"))),
+        wake: v.optional(v.boolean())
+    },
+    handler: async (ctx, { path, mode, wake }): Promise<ReadComputerFileResult> => {
+        const user = await getUserIdentity(ctx.auth, { allowAnons: false })
+        if ("error" in user) throw new ConvexError("Unauthorized")
+        await assertAccountNotDeletingForAction(ctx, user.id)
+
+        const resolved = resolveComputerWorkspacePath(path)
+        if (!resolved || resolved.isRoot) {
+            return { status: "error", message: "Path must point to a file inside the workspace" }
+        }
+
+        const readMode = mode ?? "preview"
+        const filename = posix.basename(resolved.relativePath)
+
+        const session = await withComputerReadSession(
+            ctx,
+            user.id,
+            wake === true,
+            async (sandbox): Promise<ReadComputerFileResult> => {
+                try {
+                    const stats = await sandbox.fs.lstat(resolved.absolutePath)
+                    if (stats.isSymbolicLink()) {
+                        return { status: "error", message: "Symbolic links cannot be read" }
+                    }
+                    if (!stats.isFile()) {
+                        return { status: "error", message: "Only regular files can be read" }
+                    }
+
+                    const [realRoot, realTarget] = await Promise.all([
+                        sandbox.fs.realpath(COMPUTER_WORKSPACE_PATH),
+                        sandbox.fs.realpath(resolved.absolutePath)
+                    ])
+                    if (!isRealPathWithinWorkspace(realTarget, realRoot, { allowRoot: false })) {
+                        return {
+                            status: "error",
+                            message: "File resolves outside the workspace"
+                        }
+                    }
+
+                    const downloadable = stats.size <= COMPUTER_DOWNLOAD_MAX_BYTES
+
+                    if (readMode === "download") {
+                        if (!downloadable) {
+                            return {
+                                status: "too_large",
+                                path: resolved.relativePath,
+                                filename,
+                                size: stats.size,
+                                maxBytes: COMPUTER_DOWNLOAD_MAX_BYTES,
+                                message: "Files over 8 MB cannot be downloaded here"
+                            }
+                        }
+                        const { bytes } = await readSandboxFileSlice(
+                            sandbox,
+                            resolved.absolutePath,
+                            {
+                                maxBytes: COMPUTER_DOWNLOAD_MAX_BYTES,
+                                allowTruncate: false
+                            }
+                        )
+                        const binaryType = detectBinaryPreviewMediaType(bytes)
+                        const textCheck = binaryType ? null : decodeUtf8WorkspaceText(bytes)
+                        const mediaType =
+                            binaryType ??
+                            (textCheck !== null
+                                ? inferWorkspaceTextMediaType(filename)
+                                : "application/octet-stream")
+                        return {
+                            status: "ready",
+                            path: resolved.relativePath,
+                            filename,
+                            mediaType,
+                            size: bytes.byteLength,
+                            encoding: "base64",
+                            content: bytes.toString("base64"),
+                            truncated: false,
+                            previewable: false,
+                            downloadable: true
+                        }
+                    }
+
+                    if (isBinaryPreviewExtension(filename)) {
+                        if (stats.size > COMPUTER_BINARY_PREVIEW_MAX_BYTES) {
+                            return {
+                                status: "ready",
+                                path: resolved.relativePath,
+                                filename,
+                                mediaType: "application/octet-stream",
+                                size: stats.size,
+                                encoding: "none",
+                                truncated: false,
+                                previewable: false,
+                                downloadable
+                            }
+                        }
+                        const { bytes } = await readSandboxFileSlice(
+                            sandbox,
+                            resolved.absolutePath,
+                            {
+                                maxBytes: COMPUTER_BINARY_PREVIEW_MAX_BYTES,
+                                allowTruncate: false
+                            }
+                        )
+                        const binaryType = detectBinaryPreviewMediaType(bytes)
+                        if (binaryType) {
+                            return {
+                                status: "ready",
+                                path: resolved.relativePath,
+                                filename,
+                                mediaType: binaryType,
+                                size: bytes.byteLength,
+                                encoding: "base64",
+                                content: bytes.toString("base64"),
+                                truncated: false,
+                                previewable: true,
+                                downloadable
+                            }
+                        }
+                        return {
+                            status: "ready",
+                            path: resolved.relativePath,
+                            filename,
+                            mediaType: "application/octet-stream",
+                            size: bytes.byteLength,
+                            encoding: "none",
+                            truncated: false,
+                            previewable: false,
+                            downloadable
+                        }
+                    }
+
+                    const { bytes, truncated } = await readSandboxFileSlice(
+                        sandbox,
+                        resolved.absolutePath,
+                        {
+                            maxBytes: COMPUTER_TEXT_PREVIEW_MAX_BYTES,
+                            allowTruncate: true
+                        }
+                    )
+                    if (!truncated) {
+                        const binaryType = detectBinaryPreviewMediaType(bytes)
+                        if (binaryType) {
+                            return {
+                                status: "ready",
+                                path: resolved.relativePath,
+                                filename,
+                                mediaType: binaryType,
+                                size: bytes.byteLength,
+                                encoding: "base64",
+                                content: bytes.toString("base64"),
+                                truncated: false,
+                                previewable: true,
+                                downloadable
+                            }
+                        }
+                    }
+
+                    const text = decodeUtf8WorkspaceText(bytes, { truncated })
+                    if (text !== null) {
+                        return {
+                            status: "ready",
+                            path: resolved.relativePath,
+                            filename,
+                            mediaType: inferWorkspaceTextMediaType(filename),
+                            size: stats.size,
+                            encoding: "utf8",
+                            content: text,
+                            truncated: truncated || stats.size > bytes.byteLength,
+                            previewable: true,
+                            downloadable
+                        }
+                    }
+
+                    return {
+                        status: "ready",
+                        path: resolved.relativePath,
+                        filename,
+                        mediaType: "application/octet-stream",
+                        size: stats.size,
+                        encoding: "none",
+                        truncated: false,
+                        previewable: false,
+                        downloadable
+                    }
+                } catch (error) {
+                    return {
+                        status: "error",
+                        message: getErrorMessage(error, "Could not read file")
+                    }
+                }
+            }
+        )
+
+        if (!session.ok) {
+            if (session.status === "missing" || session.status === "asleep") {
+                return { status: session.status }
+            }
+            return {
+                status: "unavailable",
+                message: session.message ?? "Silky's computer isn't available right now"
+            }
+        }
+        return session.value
     }
 })
 

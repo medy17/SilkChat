@@ -211,6 +211,24 @@ const MermaidActions = ({ code, svg }: { code: string; svg: string | null }) => 
     )
 }
 
+// Strips Streamdown's own code-block chrome so the highlighted lines sit in our surface.
+const codeRendererClasses = ({ expanded, wrapped }: { expanded: boolean; wrapped: boolean }) =>
+    cn(
+        "[&_[data-streamdown=code-block]]:my-0 [&_[data-streamdown=code-block]]:gap-0 [&_[data-streamdown=code-block]]:rounded-none [&_[data-streamdown=code-block]]:border-0 [&_[data-streamdown=code-block]]:bg-transparent [&_[data-streamdown=code-block]]:p-0",
+        "[&_[data-streamdown=code-block-header]]:hidden",
+        "[&_[data-streamdown=code-block-body]]:rounded-none [&_[data-streamdown=code-block-body]]:border-0 [&_[data-streamdown=code-block-body]]:bg-transparent [&_[data-streamdown=code-block-body]]:p-3",
+        "[&_[data-streamdown=code-block-body]_pre]:bg-transparent",
+        "[&_[data-streamdown=code-block-body]_code>span]:block [&_[data-streamdown=code-block-body]_code>span]:before:hidden",
+        "[&_[data-streamdown=code-block-body]]:overflow-auto",
+        !expanded && "[&_[data-streamdown=code-block-body]]:max-h-72",
+        // A streaming block renders as two stacked parts; join them without a seam.
+        "[&_[data-streamdown=code-block]:has(+[data-streamdown=code-block])_[data-streamdown=code-block-body]]:pb-0",
+        "[&_[data-streamdown=code-block]+[data-streamdown=code-block]_[data-streamdown=code-block-body]]:pt-0",
+        wrapped
+            ? "[&_[data-streamdown=code-block-body]_code]:whitespace-pre-wrap [&_[data-streamdown=code-block-body]_code]:break-words"
+            : "[&_[data-streamdown=code-block-body]_code]:whitespace-pre [&_[data-streamdown=code-block-body]_code]:break-keep"
+    )
+
 // The source of an app fence that stayed in Markdown (one inside a list item, say).
 const SilkAppSource = ({ code }: SilkAppSourceProps) => (
     <CodePreviewContext value={false}>
@@ -219,6 +237,44 @@ const SilkAppSource = ({ code }: SilkAppSourceProps) => (
         </Codeblock>
     </CodePreviewContext>
 )
+
+// Highlighted source with no card, header or collapse, for surfaces that bring their own
+// chrome (the Artifacts file viewer). It shows every line; the surface scrolls.
+export const BareCodeblock = memo(
+    ({
+        className,
+        children,
+        wrap = false
+    }: {
+        className?: string
+        children?: React.ReactNode
+        wrap?: boolean
+    }) => {
+        const match = /language-(\w[\w-]*)/.exec(className || "")
+        const code = [...(Array.isArray(children) ? children : [children])]
+            .filter(isStringChild)
+            .join("")
+        if (!code) return null
+
+        return (
+            <div
+                data-bare-code-block
+                className={cn(
+                    codeRendererClasses({ expanded: true, wrapped: wrap }),
+                    "text-foreground [&_[data-streamdown=code-block-body]]:p-0"
+                )}
+            >
+                <StreamdownCodeBlock
+                    code={code}
+                    language={match ? match[1] : "plaintext"}
+                    lineNumbers={true}
+                />
+            </div>
+        )
+    }
+)
+
+BareCodeblock.displayName = "BareCodeblock"
 
 export const Codeblock = memo(
     ({
@@ -288,21 +344,7 @@ export const Codeblock = memo(
             return previewAllowed && isArtifactSupported(language)
         }, [language, previewAllowed])
         const isBlockCode = dataBlock !== undefined || (!inline && (Boolean(match) || isMultiLine))
-        const codeRendererClassName = cn(
-            "[&_[data-streamdown=code-block]]:my-0 [&_[data-streamdown=code-block]]:gap-0 [&_[data-streamdown=code-block]]:rounded-none [&_[data-streamdown=code-block]]:border-0 [&_[data-streamdown=code-block]]:bg-transparent [&_[data-streamdown=code-block]]:p-0",
-            "[&_[data-streamdown=code-block-header]]:hidden",
-            "[&_[data-streamdown=code-block-body]]:rounded-none [&_[data-streamdown=code-block-body]]:border-0 [&_[data-streamdown=code-block-body]]:bg-transparent [&_[data-streamdown=code-block-body]]:p-3",
-            "[&_[data-streamdown=code-block-body]_pre]:bg-transparent",
-            "[&_[data-streamdown=code-block-body]_code>span]:block [&_[data-streamdown=code-block-body]_code>span]:before:hidden",
-            "[&_[data-streamdown=code-block-body]]:overflow-auto",
-            !expanded && "[&_[data-streamdown=code-block-body]]:max-h-72",
-            // A streaming block renders as two stacked parts; join them without a seam.
-            "[&_[data-streamdown=code-block]:has(+[data-streamdown=code-block])_[data-streamdown=code-block-body]]:pb-0",
-            "[&_[data-streamdown=code-block]+[data-streamdown=code-block]_[data-streamdown=code-block-body]]:pt-0",
-            wrapped
-                ? "[&_[data-streamdown=code-block-body]_code]:whitespace-pre-wrap [&_[data-streamdown=code-block-body]_code]:break-words"
-                : "[&_[data-streamdown=code-block-body]_code]:whitespace-pre [&_[data-streamdown=code-block-body]_code]:break-keep"
-        )
+        const codeRendererClassName = codeRendererClasses({ expanded, wrapped })
 
         if (!children) return null
 

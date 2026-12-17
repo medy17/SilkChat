@@ -84,10 +84,22 @@
     overflow-x: auto;
     overflow-y: hidden;
     padding-block: 0.25rem;
+    contain: content;
 }
 
 .markdown-content .katex-display > .katex {
     white-space: nowrap;
+}
+
+/* Isolate message content subtrees so viewport-height resizes (e.g. mobile keyboard)
+   do not re-style, re-layout, or repaint off-screen math-heavy replies. */
+.chat-message-content {
+    contain: layout style;
+}
+
+.chat-message-content-deferred {
+    content-visibility: auto;
+    contain-intrinsic-block-size: auto 208px;
 }
 
 @page {

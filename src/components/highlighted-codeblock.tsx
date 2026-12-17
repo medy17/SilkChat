@@ -1,11 +1,25 @@
 import { code } from "@streamdown/code"
 import { memo } from "react"
 import { type Components, Streamdown } from "streamdown"
-import { Codeblock } from "./codeblock"
+import { BareCodeblock, Codeblock } from "./codeblock"
 
 const highlightedCodeComponents: Components = {
     code: Codeblock as Components["code"],
     inlineCode: Codeblock as Components["inlineCode"]
+}
+
+const bareCodeComponents: Components = {
+    code: BareCodeblock as Components["code"],
+    inlineCode: BareCodeblock as Components["inlineCode"]
+}
+
+const WrappedBareCodeblock = (props: Parameters<typeof BareCodeblock>[0]) => (
+    <BareCodeblock {...props} wrap />
+)
+
+const wrappedBareCodeComponents: Components = {
+    code: WrappedBareCodeblock as Components["code"],
+    inlineCode: WrappedBareCodeblock as Components["inlineCode"]
 }
 
 export const createCodeFence = (source: string, language: string) => {
@@ -20,10 +34,28 @@ export const createCodeFence = (source: string, language: string) => {
 }
 
 export const HighlightedCodeblock = memo(
-    ({ source, language }: { source: string; language: string }) => (
+    ({
+        source,
+        language,
+        bare = false,
+        wrap = false
+    }: {
+        source: string
+        language: string
+        /** Drops the chat code block card, header and collapse for surfaces with their own chrome. */
+        bare?: boolean
+        /** Wraps long lines; only applies with `bare`. */
+        wrap?: boolean
+    }) => (
         <Streamdown
             className="not-prose"
-            components={highlightedCodeComponents}
+            components={
+                bare
+                    ? wrap
+                        ? wrappedBareCodeComponents
+                        : bareCodeComponents
+                    : highlightedCodeComponents
+            }
             controls={false}
             mode="static"
             plugins={{ code }}
