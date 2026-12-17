@@ -18,7 +18,7 @@ inline in a sandboxed frame, styled to the user's theme.
 | Frame Tailwind theme | `src/silk-app-runtime/frame.css` |
 | Lazy chunks | `src/silk-app-runtime/chunks.ts` |
 | Runtime build | `scripts/build-silk-app-runtime.ts` |
-| Vite wiring: dev rebuilds, runtime version | `scripts/silk-app-runtime-plugin.ts` |
+| Vite wiring: dev rebuilds, runtime version | `vite_plugins/silk-app-runtime-plugin.ts` |
 
 ## How it runs
 

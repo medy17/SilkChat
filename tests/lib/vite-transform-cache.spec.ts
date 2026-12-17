@@ -3,7 +3,7 @@ import os from "node:os"
 import path from "node:path"
 import type { Plugin } from "vite"
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { withTransformCache } from "../../scripts/vite-transform-cache"
+import { withTransformCache } from "../../vite_plugins/vite-transform-cache"
 
 const dirs: string[] = []
 

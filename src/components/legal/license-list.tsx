@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils"
 import { useQuery } from "@tanstack/react-query"
 import { ChevronDown } from "lucide-react"
 import { type ReactNode, useState } from "react"
-import type { ThirdPartyLicense } from "../../../scripts/third-party-licenses-plugin.ts"
+import type { ThirdPartyLicense } from "../../../vite_plugins/third-party-licenses-plugin.ts"
 
 const REPOSITORY_URL = "https://github.com/medy17/silkchat"
 const PLACEHOLDER_ROWS = 24

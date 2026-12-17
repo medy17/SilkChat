@@ -1,7 +1,7 @@
 import { LOCAL_THEME_FONTS } from "@/lib/theme-font-config"
 import { SILK_APP_THEME_COLORS, type SilkAppFont, type SilkAppTheme } from "./protocol"
 
-// Set by scripts/silk-app-runtime-plugin.ts; absent under Vitest.
+// Set by vite_plugins/silk-app-runtime-plugin.ts; absent under Vitest.
 declare const __SILK_APP_RUNTIME_VERSION__: string | undefined
 
 /** Runtime assets, built by scripts/build-silk-app-runtime.ts into public/. */

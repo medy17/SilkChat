@@ -3,7 +3,7 @@ import {
     type ThirdPartyPackage,
     getLicenseParagraphs,
     groupThirdPartyPackages
-} from "../../scripts/third-party-licenses-plugin.ts"
+} from "../../vite_plugins/third-party-licenses-plugin.ts"
 
 const pkg = (name: string, overrides: Partial<ThirdPartyPackage> = {}): ThirdPartyPackage => ({
     name,

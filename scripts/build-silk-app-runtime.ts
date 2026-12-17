@@ -5,7 +5,7 @@
 //
 // The version is a content hash, so deployed files can be cached forever and an open tab
 // never pairs its host with a newer runtime. With --dev it is "dev", so rebuilds land at
-// the same URLs; Vite reads it from the directory name (scripts/silk-app-runtime-plugin.ts).
+// the same URLs; Vite reads it from the directory name (vite_plugins/silk-app-runtime-plugin.ts).
 
 import { createHash } from "node:crypto"
 import { rm } from "node:fs/promises"
@@ -140,7 +140,7 @@ const inputs = resolveInputs(runtime.metafile)
     .filter((input) => !isPackageFile(input))
     .concat(frameCssFiles.slice(0, 1))
 
-// Package files in the output, for the license list (scripts/third-party-licenses-plugin.ts).
+// Package files in the output, for the license list (vite_plugins/third-party-licenses-plugin.ts).
 const packageFiles = [
     ...resolveInputs(runtime.metafile),
     ...resolveInputs(chunks.metafile),

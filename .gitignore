@@ -60,7 +60,7 @@ test-*.tsx
 # Generated SilkChat app runtime (scripts/build-silk-app-runtime.ts)
 public/silk-app/
 
-# Generated license list (scripts/third-party-licenses-plugin.ts)
+# Generated license list (vite_plugins/third-party-licenses-plugin.ts)
 third-party-licenses.json
 
 # Vitest output (attachments, reports)
