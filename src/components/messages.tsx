@@ -1237,7 +1237,7 @@ type ReservedResponseSpace = {
     heightPx: number
 }
 
-export const Messages = forwardRef<
+const MessagesInner = forwardRef<
     MessagesHandle,
     {
         messages: UIMessage[]
@@ -2692,7 +2692,26 @@ export const Messages = forwardRef<
             }
 
             let frameId: number | null = null
-            const observer = new ResizeObserver(() => {
+            let previousWidth = 0
+            const observer = new ResizeObserver((entries) => {
+                // Narrowing the chat adds wrapped lines above the bottom. Preserve a
+                // reader's bottom position without taking over an active response.
+                const width = entries.find((entry) => entry.target === target)?.contentRect.width
+                if (width) {
+                    const changed = previousWidth > 0 && previousWidth !== width
+                    previousWidth = width
+                    const scroller = scrollerRef.current
+                    if (
+                        changed &&
+                        scroller &&
+                        isAtBottomRef.current &&
+                        !isStreamingOrSubmittedRef.current &&
+                        !hasPendingSendScroll() &&
+                        !sendScrollAnimationRef.current
+                    ) {
+                        scroller.scrollTop = scroller.scrollHeight
+                    }
+                }
                 const mode = responseAutoScrollRef.current.getMode()
                 if (
                     !isStreamingOrSubmittedRef.current ||
@@ -2812,7 +2831,10 @@ export const Messages = forwardRef<
         return (
             <KnownVideosContext.Provider value={knownVideos}>
                 <div
-                    className="min-h-[calc(100dvh-var(--app-header-height)+var(--chat-composer-overlap))] overflow-y-auto p-4 pt-6 [overflow-anchor:none] md:[scrollbar-gutter:stable_both-edges]"
+                    // A definite, strictly contained box: when the keyboard resizes the
+                    // viewport, only this box resizes and the conversation inside it is
+                    // not laid out again.
+                    className="h-[calc(100dvh-var(--app-header-height)+var(--chat-composer-overlap))] w-full shrink-0 overflow-y-auto p-4 pt-6 [contain:strict] [overflow-anchor:none] md:[scrollbar-gutter:stable_both-edges]"
                     ref={scrollerRef}
                     onScroll={
                         shouldVirtualize
@@ -2822,6 +2844,7 @@ export const Messages = forwardRef<
                 >
                     <div
                         ref={paddedWrapperRef}
+                        data-chat-messages-padding
                         className={cn(
                             // Room for the docked composer, plus the temporary chat's Keep pill
                             // when it floats above it.
@@ -2945,5 +2968,7 @@ export const Messages = forwardRef<
         )
     }
 )
+
+export const Messages = memo(MessagesInner)
 
 Messages.displayName = "Messages"

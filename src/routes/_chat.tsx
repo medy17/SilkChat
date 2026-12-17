@@ -25,6 +25,7 @@ import {
 import { markBootSettled } from "@/lib/boot-timing"
 import { useIsPreloadableLoaded } from "@/lib/preloadable-component"
 import { useChatLayoutLocation } from "@/hooks/use-layout-location"
+import { useMediaQuery } from "@/hooks/use-media-query"
 import { useIsMobile } from "@/hooks/use-mobile"
 import { useIsTouchDevice } from "@/hooks/use-touch-device"
 import { useMessageFooterStore } from "@/lib/message-footer-store"
@@ -402,22 +403,38 @@ function ContextRingSkeleton({ className }: { className: string }) {
 function NewChatSkeletonBody() {
     const chatWidth = useChatWidthStore((state) => state.chatWidthState.chatWidth)
     const widthClass = getChatWidthClass(chatWidth)
+    const isTallViewport = useMediaQuery("(min-height: 820px)", { initializeWithValue: false })
+    const isShortViewport = useMediaQuery("(max-height: 620px)", { initializeWithValue: false })
+    const isVeryShortViewport = useMediaQuery("(max-height: 480px)", {
+        initializeWithValue: false
+    })
 
     return (
         <div
             aria-hidden="true"
-            className="@container relative flex h-[calc(100dvh-var(--app-header-height))] flex-col items-center gap-4 overflow-y-auto px-4 py-3 before:min-h-[calc(var(--app-header-height)-0.75rem)] before:flex-1 after:flex-1 sm:gap-6 [@media(min-height:820px)]:gap-8"
+            className={cn(
+                "@container relative flex h-[calc(100dvh-var(--app-header-height))] flex-col items-center overflow-y-auto px-4 py-3 before:min-h-[calc(var(--app-header-height)-0.75rem)] before:flex-1 after:flex-1",
+                isTallViewport ? "gap-8" : "gap-4 sm:gap-6"
+            )}
         >
             <div className="flex flex-col items-center">
-                <div className="relative mb-3 size-24 sm:mb-5 sm:size-28 [@media(max-height:620px)]:hidden [@media(min-height:820px)]:size-32">
-                    <ChatSkeletonBlock className="absolute inset-0 rounded-[var(--radius-xl)]" />
-                    <LogoSymbol className="absolute inset-1/4 size-1/2 text-muted-foreground/25" />
-                </div>
-                <div className="relative mb-1 hidden h-14 w-20 [@media(max-height:620px)]:block">
-                    <ChatSkeletonBlock className="absolute inset-0 rounded-[var(--radius-xl)]" />
-                </div>
+                {isShortViewport ? (
+                    <div className="relative mb-1 h-14 w-20">
+                        <ChatSkeletonBlock className="absolute inset-0 rounded-[var(--radius-xl)]" />
+                    </div>
+                ) : (
+                    <div
+                        className={cn(
+                            "relative mb-3 sm:mb-5",
+                            isTallViewport ? "size-32" : "size-24 sm:size-28"
+                        )}
+                    >
+                        <ChatSkeletonBlock className="absolute inset-0 rounded-[var(--radius-xl)]" />
+                        <LogoSymbol className="absolute inset-1/4 size-1/2 text-muted-foreground/25" />
+                    </div>
+                )}
 
-                <div className="space-y-2 px-4 [@media(max-height:480px)]:hidden">
+                <div className={cn("space-y-2 px-4", isVeryShortViewport && "hidden")}>
                     {/* The h1's text-3xl line box, then the subtitle line it keeps reserved. */}
                     <div className="flex h-9 items-center justify-center">
                         <ChatSkeletonBlock className="h-8 w-64 max-w-[70vw] rounded-[var(--radius-md)]" />

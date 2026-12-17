@@ -30,20 +30,33 @@ export const getExpandedComposerHeight = ({
 // Ref callback for a docked composer. The thread reads this height to keep its scroll room
 // in step with the composer, so a tall draft never covers the end of the conversation.
 // An expanded composer takes over the column, so the thread keeps its last docked height.
+// Writes to the message padding wrapper (with a non-inherited @property) so composer
+// animations never invalidate inherited styles on every message and KaTeX node.
 export const publishComposerHeight = (composer: HTMLElement | null) => {
     const column = composer?.closest<HTMLElement>("[data-chat-column]")
     if (!composer || !column) return
 
+    let lastTarget: HTMLElement | null = null
+    let lastHeight: number | null = null
+
     const observer = new ResizeObserver(([entry]) => {
         if (composer.querySelector("[data-composer-expanded]")) return
+        const target = column.querySelector<HTMLElement>("[data-chat-messages-padding]")
+        if (!target) return
         const height = entry.borderBoxSize[0].blockSize
-        column.style.setProperty("--chat-composer-height", `${height}px`)
+        if (target === lastTarget && height === lastHeight) return
+        if (lastTarget && lastTarget !== target) {
+            lastTarget.style.removeProperty("--chat-composer-height")
+        }
+        lastTarget = target
+        lastHeight = height
+        target.style.setProperty("--chat-composer-height", `${height}px`)
     })
     observer.observe(composer)
 
     return () => {
         observer.disconnect()
-        column.style.removeProperty("--chat-composer-height")
+        lastTarget?.style.removeProperty("--chat-composer-height")
     }
 }
 

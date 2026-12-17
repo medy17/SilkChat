@@ -7,8 +7,25 @@
 @source "../../node_modules/streamdown/dist/*.js";
 @source "../../node_modules/@streamdown/code/dist/*.js";
 @source "../../node_modules/@streamdown/math/dist/*.js";
+/* Tests quote class names as fixtures (the viewport-height guard lists banned variants);
+   scanning them would generate the very rules they ban. */
+@source not "../../tests";
 
 @custom-variant dark (&:is(.dark *));
+
+/* Keep composer height updates local to the message padding wrapper instead of
+   invalidating inherited styles across every message and KaTeX node. */
+@property --chat-composer-height {
+    syntax: "<length>";
+    inherits: false;
+    initial-value: 0px;
+}
+
+@property --chat-keep-pill-space {
+    syntax: "<length>";
+    inherits: false;
+    initial-value: 0px;
+}
 
 :root {
     --app-root-font-size: 16px;

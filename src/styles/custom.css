@@ -84,6 +84,8 @@
     overflow-x: auto;
     overflow-y: hidden;
     padding-block: 0.25rem;
+    /* No style containment: it would scope KaTeX's equation-number counter to each block. */
+    contain: layout paint;
 }
 
 .markdown-content .katex-display > .katex {
