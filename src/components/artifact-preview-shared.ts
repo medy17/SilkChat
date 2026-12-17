@@ -1,12 +1,4 @@
-export const ARTIFACT_SUPPORTED_LANGUAGES = [
-    "mermaid",
-    "html",
-    "react",
-    "jsx",
-    "tsx",
-    "markdown",
-    "md"
-] as const
+export const ARTIFACT_SUPPORTED_LANGUAGES = ["mermaid", "html", "react", "jsx", "tsx"] as const
 
 export type ArtifactLanguage = (typeof ARTIFACT_SUPPORTED_LANGUAGES)[number]
 
