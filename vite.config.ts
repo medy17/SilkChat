@@ -11,6 +11,7 @@ import { silkAppRuntime } from "./vite_plugins/silk-app-runtime-plugin.ts"
 import { thirdPartyLicenses } from "./vite_plugins/third-party-licenses-plugin.ts"
 import { LOCAL_IMAGE_OPTIMIZER_DEFAULT_PORT } from "./src/lib/local-image-optimizer.ts"
 import { anydocWasmDevAsset } from "./vite_plugins/anydoc-wasm-dev-asset.ts"
+import { devTunnelNoStore } from "./vite_plugins/dev-tunnel-no-store.ts"
 import { localImageOptimizerProxy } from "./vite_plugins/local-image-optimizer-proxy.ts"
 import { posthogSourcemaps } from "./vite_plugins/posthog-sourcemaps.ts"
 import { reactCompiler } from "./vite_plugins/react-compiler.ts"
@@ -59,6 +60,7 @@ export default defineConfig(({ command, mode }) => {
             watch: { ignored: watchIgnored }
         },
         plugins: [
+            devTunnelNoStore(),
             silkAppRuntime(),
             licenses.app,
             anydocWasmDevAsset(),
