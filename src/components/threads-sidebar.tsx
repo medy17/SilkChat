@@ -50,7 +50,10 @@ import {
     SidebarDialogsContainer,
     type SidebarDialogsHandle
 } from "./threads/sidebar-dialogs-container"
-import { ThreadsSidebarHeader } from "./threads/sidebar-header"
+import {
+    MOBILE_SIDEBAR_HEADER_ACTIONS_HEIGHT,
+    ThreadsSidebarHeader
+} from "./threads/sidebar-header"
 import { ImportJobsGroup } from "./threads/sidebar-import-jobs"
 import {
     FoldersSection,
@@ -996,78 +999,108 @@ export const ThreadsSidebar = memo(function ThreadsSidebar({
                     onImportClick={handleImportClick}
                     onSearchClick={handleSearchClick}
                     isLibraryMode={isLibraryMode}
+                    isMobile={isMobile}
                 />
                 <div
-                    className="relative flex min-h-0 flex-1 overflow-hidden"
-                    onPointerEnter={() => setIsSidebarHovered(true)}
-                    onPointerLeave={() => setIsSidebarHovered(false)}
+                    className={cn(
+                        "relative flex min-h-0 flex-1 overflow-hidden",
+                        isMobile && "pointer-events-none"
+                    )}
+                    onPointerEnter={isMobile ? undefined : () => setIsSidebarHovered(true)}
+                    onPointerLeave={isMobile ? undefined : () => setIsSidebarHovered(false)}
                 >
-                    <SidebarContent
-                        ref={scrollContainerRef}
-                        aria-hidden={isLibraryMode}
-                        style={
-                            isMobile
-                                ? {
-                                      zIndex: isLibraryMode ? 0 : 1,
-                                      contentVisibility: isLibraryMode ? "hidden" : "visible"
-                                  }
-                                : undefined
-                        }
-                        className={cn(
-                            "scrollbar-hide absolute inset-0 overscroll-contain",
-                            isMobile
-                                ? "transition-none"
-                                : "transition-[opacity,transform] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]",
-                            !isMobile &&
-                                (isLibraryMode
-                                    ? "pointer-events-none -translate-x-4 opacity-0"
-                                    : "translate-x-0 opacity-100")
-                        )}
-                    >
-                        {shouldShowDevTools && (
-                            <DevToolsGroup
-                                onShowOnboarding={handleShowOnboardingClick}
-                                onShowProWelcome={handleShowProWelcomeClick}
-                                onShowRenewalNudge={handleShowRenewalNudgeClick}
-                                onShowWarningNotice={handleShowWarningNoticeClick}
-                                onShowStrikeNotice={handleShowStrikeNoticeClick}
-                                onShowUsageResetNotice={handleShowUsageResetNoticeClick}
-                            />
-                        )}
-                        {renderContent()}
-                    </SidebarContent>
-
                     <div
-                        aria-hidden={!isLibraryMode}
                         style={
                             isMobile
                                 ? {
-                                      zIndex: isLibraryMode ? 1 : 0,
-                                      contentVisibility: isLibraryMode ? "visible" : "hidden"
+                                      transform: isLibraryMode
+                                          ? "translate3d(0, 0, 0)"
+                                          : `translate3d(0, ${MOBILE_SIDEBAR_HEADER_ACTIONS_HEIGHT}, 0)`
                                   }
                                 : undefined
                         }
                         className={cn(
-                            "absolute inset-0 flex flex-col bg-sidebar",
-                            !isMobile &&
-                                (isLibraryMode
-                                    ? "pointer-events-auto visible"
-                                    : "pointer-events-none invisible")
+                            "relative flex min-h-0 flex-1 flex-col",
+                            isMobile &&
+                                "pointer-events-auto bg-sidebar pt-2 transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] will-change-transform"
                         )}
+                        onPointerEnter={isMobile ? () => setIsSidebarHovered(true) : undefined}
+                        onPointerLeave={isMobile ? () => setIsSidebarHovered(false) : undefined}
                     >
-                        <div
-                            className={cn(
-                                "h-full w-full",
-                                isMobile
-                                    ? "transition-none"
-                                    : "transition-[opacity,transform] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]",
-                                !isMobile &&
-                                    (isLibraryMode
-                                        ? "translate-x-0 opacity-100"
-                                        : "translate-x-4 opacity-0")
-                            )}
-                        >
-                            <ImageGenerationSidebar disabled={isLibraryArchiveView} />
+                        <div className="relative flex min-h-0 flex-1">
+                            <SidebarContent
+                                ref={scrollContainerRef}
+                                aria-hidden={isLibraryMode}
+                                style={
+                                    isMobile
+                                        ? {
+                                              zIndex: isLibraryMode ? 0 : 1,
+                                              contentVisibility: isLibraryMode
+                                                  ? "hidden"
+                                                  : "visible",
+                                              paddingBottom: MOBILE_SIDEBAR_HEADER_ACTIONS_HEIGHT
+                                          }
+                                        : undefined
+                                }
+                                className={cn(
+                                    "scrollbar-hide absolute inset-0 overscroll-contain",
+                                    isMobile
+                                        ? "transition-none"
+                                        : "transition-[opacity,transform] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]",
+                                    !isMobile &&
+                                        (isLibraryMode
+                                            ? "pointer-events-none -translate-x-4 opacity-0"
+                                            : "translate-x-0 opacity-100")
+                                )}
+                            >
+                                {shouldShowDevTools && (
+                                    <DevToolsGroup
+                                        onShowOnboarding={handleShowOnboardingClick}
+                                        onShowProWelcome={handleShowProWelcomeClick}
+                                        onShowRenewalNudge={handleShowRenewalNudgeClick}
+                                        onShowWarningNotice={handleShowWarningNoticeClick}
+                                        onShowStrikeNotice={handleShowStrikeNoticeClick}
+                                        onShowUsageResetNotice={handleShowUsageResetNoticeClick}
+                                    />
+                                )}
+                                {renderContent()}
+                            </SidebarContent>
+
+                            <div
+                                aria-hidden={!isLibraryMode}
+                                style={
+                                    isMobile
+                                        ? {
+                                              zIndex: isLibraryMode ? 1 : 0,
+                                              contentVisibility: isLibraryMode
+                                                  ? "visible"
+                                                  : "hidden"
+                                          }
+                                        : undefined
+                                }
+                                className={cn(
+                                    "absolute inset-0 flex flex-col bg-sidebar",
+                                    !isMobile &&
+                                        (isLibraryMode
+                                            ? "pointer-events-auto visible"
+                                            : "pointer-events-none invisible")
+                                )}
+                            >
+                                <div
+                                    className={cn(
+                                        "h-full w-full",
+                                        isMobile
+                                            ? "transition-none"
+                                            : "transition-[opacity,transform] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]",
+                                        !isMobile &&
+                                            (isLibraryMode
+                                                ? "translate-x-0 opacity-100"
+                                                : "translate-x-4 opacity-0")
+                                    )}
+                                >
+                                    <ImageGenerationSidebar disabled={isLibraryArchiveView} />
+                                </div>
+                            </div>
                         </div>
                     </div>
                 </div>
