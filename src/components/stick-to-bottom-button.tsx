@@ -1,5 +1,6 @@
 import { ChevronDown } from "lucide-react"
 import { AnimatePresence, motion } from "motion/react"
+import { memo } from "react"
 import { COMPOSER_EASE } from "./composer/morph"
 import { Button } from "./ui/button"
 
@@ -12,7 +13,7 @@ const riseHidden = { opacity: 0, x: 0, y: 20 }
 // Starts tucked under the companion pill and slides out of its right side.
 const splitHidden = { opacity: 0, x: -80, y: 0 }
 
-export const StickToBottomButton = ({
+export const StickToBottomButton = memo(function StickToBottomButton({
     isVisible,
     scrollToBottom,
     inPillRow = false,
@@ -25,7 +26,7 @@ export const StickToBottomButton = ({
     inPillRow?: boolean
     // A pill beside it is showing, so this one splits off it instead of rising.
     splitsFromCompanion?: boolean
-}) => {
+}) {
     const hidden = splitsFromCompanion ? splitHidden : riseHidden
 
     return (
@@ -61,4 +62,4 @@ export const StickToBottomButton = ({
             )}
         </AnimatePresence>
     )
-}
+})

@@ -2,7 +2,7 @@
 
 import { useRouter } from "@tanstack/react-router"
 import { useQuery as useConvexQuery } from "convex-helpers/react/cache"
-import { useEffect, useMemo, useRef, useState } from "react"
+import { memo, useEffect, useMemo, useRef, useState } from "react"
 
 import { EmptyStateArtwork } from "@/components/empty-state-artwork"
 import {
@@ -55,7 +55,10 @@ interface CommandKProps {
     onOpenChange?: (open: boolean) => void
 }
 
-export function CommandK({ open: controlledOpen, onOpenChange }: CommandKProps = {}) {
+export const CommandK = memo(function CommandK({
+    open: controlledOpen,
+    onOpenChange
+}: CommandKProps = {}) {
     const [internalOpen, setInternalOpen] = useState(false)
     const [query, setQuery] = useState("")
     const [debouncedQuery, setDebouncedQuery] = useState("")
@@ -233,4 +236,4 @@ export function CommandK({ open: controlledOpen, onOpenChange }: CommandKProps =
             </Command>
         </CommandDialog>
     )
-}
+})

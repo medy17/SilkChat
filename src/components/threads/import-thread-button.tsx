@@ -51,7 +51,7 @@ import {
 import { useMutation, useQuery } from "convex/react"
 import { CircleAlert, Clock3, FileText, FileUp, Loader2, Check } from "lucide-react"
 import { nanoid } from "nanoid"
-import { useEffect, useMemo, useRef, useState } from "react"
+import { memo, useEffect, useMemo, useRef, useState } from "react"
 import { toast } from "sonner"
 import {
     ImportConversationRow,
@@ -253,7 +253,7 @@ export function ImportThreadButton({ onClick }: { onClick: () => void }) {
     )
 }
 
-export function ImportThreadDialog({
+export const ImportThreadDialog = memo(function ImportThreadDialog({
     open,
     onOpenChange,
     projects,
@@ -1465,4 +1465,4 @@ export function ImportThreadDialog({
             />
         </>
     )
-}
+})

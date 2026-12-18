@@ -102,7 +102,7 @@ import {
     getLibraryFiltersFromSearch,
     validateLibrarySearch
 } from "@/lib/library-search"
-import { getIsImageHidden } from "@/lib/private-viewing"
+import { type PrivateViewingOverride, getIsImageHidden } from "@/lib/private-viewing"
 import { useSharedModels } from "@/lib/shared-models"
 import { cn } from "@/lib/utils"
 import { createFileRoute, stripSearchParams, useNavigate } from "@tanstack/react-router"
@@ -507,15 +507,17 @@ GalleryImageSkeleton.displayName = "GalleryImageSkeleton"
 
 const PendingImageItem = memo(
     ({
+        retryId,
         aspectRatio,
         status,
         isRetrying = false,
         onRetry
     }: {
+        retryId: string
         aspectRatio: string
         status?: string
         isRetrying?: boolean
-        onRetry?: () => void
+        onRetry?: (jobId: string) => void
     }) => {
         // Convert aspect ratio to CSS aspect-ratio value
         const cssAspectRatio = useMemo(() => {
@@ -550,7 +552,7 @@ const PendingImageItem = memo(
                             size="sm"
                             variant="secondary"
                             disabled={isRetrying || !onRetry}
-                            onClick={onRetry}
+                            onClick={() => onRetry?.(retryId)}
                         >
                             <RotateCcw
                                 className={cn("mr-2 h-3.5 w-3.5", isRetrying && "animate-spin")}
@@ -569,7 +571,7 @@ const GeneratedImageItem = memo(
     ({
         image,
         imageSizes,
-        onClick,
+        onSelect,
         placeholder = "skeleton",
         onImageSettled,
         onDelete,
@@ -591,14 +593,14 @@ const GeneratedImageItem = memo(
     }: {
         image: Doc<"generatedImages">
         imageSizes: string
-        onClick: () => void
+        onSelect: (image: Doc<"generatedImages">) => void
         placeholder?: ImageLoadPlaceholder
-        onImageSettled?: () => void
-        onDelete?: () => void
+        onImageSettled?: (imageId: Doc<"generatedImages">["_id"]) => void
+        onDelete?: (imageId: Id<"generatedImages">) => void
         isSelected?: boolean
         isSelectionMode?: boolean
-        onToggleSelection?: () => void
-        onStartSelection?: () => void
+        onToggleSelection?: (imageId: Id<"generatedImages">) => void
+        onStartSelection?: (imageId: Id<"generatedImages">) => void
         selectedCount?: number
         onBulkDelete?: () => void
         onBulkDownload?: () => void
@@ -606,10 +608,10 @@ const GeneratedImageItem = memo(
         onBulkRestore?: () => void
         onCompareSelected?: () => void
         isImageHidden?: boolean
-        onToggleImageHidden?: () => void
+        onToggleImageHidden?: (imageId: Id<"generatedImages">) => void
         isArchivedView?: boolean
-        onArchive?: () => void
-        onRestore?: () => void
+        onArchive?: (imageId: Id<"generatedImages">) => void
+        onRestore?: (imageId: Id<"generatedImages">) => void
     }) => {
         const [isError, setIsError] = useState(false)
         const [imageRecoveryPhase, setImageRecoveryPhase] = useState<"primary" | "fallback">(
@@ -677,12 +679,12 @@ const GeneratedImageItem = memo(
 
             revealTimeoutRef.current = window.setTimeout(() => {
                 setLoadState("ready")
-                onImageSettled?.()
+                onImageSettled?.(image._id)
                 revealTimeoutRef.current = null
                 // Keep in sync with the reveal transition duration below (duration-500) so the
                 // skeleton only unmounts once it has fully cross-faded out.
             }, 500)
-        }, [onImageSettled])
+        }, [image._id, onImageSettled])
 
         const handleImageError = useCallback(() => {
             const nextPhase = getNextGeneratedImageRecoveryPhase(imageRecoveryPhase)
@@ -690,13 +692,13 @@ const GeneratedImageItem = memo(
             if (nextPhase === "error") {
                 setIsError(true)
                 setLoadState("ready")
-                onImageSettled?.()
+                onImageSettled?.(image._id)
                 return
             }
 
             setImageRecoveryPhase(nextPhase)
             setLoadState("loading")
-        }, [imageRecoveryPhase, onImageSettled])
+        }, [image._id, imageRecoveryPhase, onImageSettled])
 
         useEffect(() => {
             return () => {
@@ -852,27 +854,39 @@ const GeneratedImageItem = memo(
 
         const handleArchiveStateChange = () => {
             if (isArchivedView) {
-                onRestore?.()
+                onRestore?.(image._id)
                 return
             }
 
-            onArchive?.()
+            onArchive?.(image._id)
         }
 
         const handleClick = (e: React.MouseEvent) => {
             if (isSelectionMode) {
                 e.preventDefault()
                 e.stopPropagation()
-                onToggleSelection?.()
+                onToggleSelection?.(image._id)
             } else {
-                onClick()
+                onSelect(image)
             }
         }
 
         const handleToggleImageHidden = (e: React.MouseEvent) => {
             e.preventDefault()
             e.stopPropagation()
-            onToggleImageHidden?.()
+            onToggleImageHidden?.(image._id)
+        }
+
+        const handleStartSelectionClick = () => {
+            onStartSelection?.(image._id)
+        }
+
+        const handleToggleImageHiddenMenu = () => {
+            onToggleImageHidden?.(image._id)
+        }
+
+        const handleDeleteClick = () => {
+            onDelete?.(image._id)
         }
 
         if (isError || hasInvalidStoredImage) {
@@ -953,6 +967,7 @@ const GeneratedImageItem = memo(
                                 onLoad={handleImageLoad}
                                 onError={handleImageError}
                                 loading="lazy"
+                                decoding="async"
                             />
                             {shouldMountBlurVariant && (
                                 <img
@@ -1019,10 +1034,10 @@ const GeneratedImageItem = memo(
                                 variant="ghost"
                                 size="icon"
                                 className={cn(
-                                    "glass-raised absolute top-2 right-2 z-30 h-8 w-8 rounded-[var(--radius-md)] border text-foreground transition-opacity hover:bg-background",
+                                    "glass-raised absolute top-2 right-2 z-30 h-8 w-8 rounded-[var(--radius-md)] border text-foreground transition-[opacity,visibility] hover:bg-background",
                                     isImageHidden
-                                        ? "opacity-100"
-                                        : "pointer-events-none opacity-0 group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100"
+                                        ? "visible opacity-100"
+                                        : "pointer-events-none invisible opacity-0 group-focus-within:pointer-events-auto group-focus-within:visible group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:visible group-hover:opacity-100"
                                 )}
                                 onClick={handleToggleImageHidden}
                             >
@@ -1066,7 +1081,7 @@ const GeneratedImageItem = memo(
                 <ContextMenuContent className="w-48">
                     {onStartSelection && !isSelectionMode && (
                         <>
-                            <ContextMenuItem onClick={onStartSelection}>
+                            <ContextMenuItem onClick={handleStartSelectionClick}>
                                 <CheckSquare2 className="h-4 w-4" />
                                 Select Images
                             </ContextMenuItem>
@@ -1128,7 +1143,7 @@ const GeneratedImageItem = memo(
                                 </ContextMenuItem>
                             )}
                             {onToggleImageHidden && (
-                                <ContextMenuItem onClick={onToggleImageHidden}>
+                                <ContextMenuItem onClick={handleToggleImageHiddenMenu}>
                                     {isImageHidden ? (
                                         <Eye className="h-4 w-4" />
                                     ) : (
@@ -1148,7 +1163,7 @@ const GeneratedImageItem = memo(
                                 </ContextMenuItem>
                             )}
                             {onDelete && (
-                                <ContextMenuItem onClick={onDelete} variant="destructive">
+                                <ContextMenuItem onClick={handleDeleteClick} variant="destructive">
                                     <Trash2 className="h-4 w-4" />
                                     Delete Image
                                 </ContextMenuItem>
@@ -1162,13 +1177,226 @@ const GeneratedImageItem = memo(
 )
 GeneratedImageItem.displayName = "GeneratedImageItem"
 
+type PendingGenerationTile = {
+    id: string
+    jobId?: string
+    aspectRatio: string
+    status?: string
+}
+
+const LibraryMasonryGrid = memo(function LibraryMasonryGrid({
+    libraryPageCacheKey,
+    images,
+    imageStorageKeys,
+    showPendingGenerations,
+    displayedPendingGenerations,
+    masonryContainerRef,
+    getMasonryItemRef,
+    retryingAssetJobIds,
+    onRetryImageAsset,
+    imageSizes,
+    animatedImageIds,
+    selectedImageIds,
+    isSelectionMode,
+    isArchivedView,
+    privateViewingEnabled,
+    imageOverrides,
+    onSelectImage,
+    onImageSettled,
+    onToggleSelection,
+    onStartSelection,
+    onRequestDeleteImage,
+    onArchiveImage,
+    onRestoreImage,
+    onBulkArchive,
+    onBulkRestore,
+    onCompareSelected,
+    onRequestBulkDelete,
+    onToggleImageVisibility
+}: {
+    libraryPageCacheKey: string
+    images: Doc<"generatedImages">[]
+    imageStorageKeys: string[]
+    showPendingGenerations: boolean
+    displayedPendingGenerations: PendingGenerationTile[]
+    masonryContainerRef: (element: HTMLDivElement | null) => void
+    getMasonryItemRef: (id: string) => (element: HTMLElement | null) => void
+    retryingAssetJobIds: Set<string>
+    onRetryImageAsset: (jobId: string) => void
+    imageSizes: string
+    animatedImageIds: string[]
+    selectedImageIds: Set<Id<"generatedImages">>
+    isSelectionMode: boolean
+    isArchivedView: boolean
+    privateViewingEnabled: boolean
+    imageOverrides: Record<string, PrivateViewingOverride>
+    onSelectImage: (image: Doc<"generatedImages">) => void
+    onImageSettled: (imageId: Doc<"generatedImages">["_id"]) => void
+    onToggleSelection: (imageId: Id<"generatedImages">) => void
+    onStartSelection: (imageId: Id<"generatedImages">) => void
+    onRequestDeleteImage: (imageId: Id<"generatedImages">) => void
+    onArchiveImage: (imageId: Id<"generatedImages">) => void
+    onRestoreImage: (imageId: Id<"generatedImages">) => void
+    onBulkArchive: () => void
+    onBulkRestore: () => void
+    onCompareSelected: () => void
+    onRequestBulkDelete: () => void
+    onToggleImageVisibility: (imageId: Id<"generatedImages">) => void
+}) {
+    return (
+        <ImageMetadataProvider key={libraryPageCacheKey} storageKeys={imageStorageKeys}>
+            {/* Masonry positions come from useMasonryLayout; data-reflowing
+                is set while the column count or item list changes. */}
+            <div
+                ref={masonryContainerRef}
+                className="relative gap-3 data-[reflowing=true]:transition-[height] data-[reflowing=true]:duration-500 data-[reflowing=true]:ease-[cubic-bezier(0.16,1,0.3,1)] data-[reflowing=true]:*:transition-[left,top,width] data-[reflowing=true]:*:duration-500 data-[reflowing=true]:*:ease-[cubic-bezier(0.16,1,0.3,1)] sm:gap-4"
+            >
+                <AnimatePresence>
+                    {showPendingGenerations &&
+                        displayedPendingGenerations.map((pending) => {
+                            const retryId = pending.jobId ?? pending.id
+                            return (
+                                <motion.div
+                                    key={pending.id}
+                                    ref={getMasonryItemRef(pending.id)}
+                                    initial={{ opacity: 0, scale: 0.95 }}
+                                    animate={{ opacity: 1, scale: 1 }}
+                                    exit={{
+                                        opacity: 0,
+                                        scale: 0.9,
+                                        filter: "blur(8px)"
+                                    }}
+                                    transition={{
+                                        duration: 0.3,
+                                        ease: [0.16, 1, 0.3, 1]
+                                    }}
+                                    className="absolute top-0 left-0"
+                                >
+                                    <PendingImageItem
+                                        retryId={retryId}
+                                        aspectRatio={pending.aspectRatio}
+                                        status={pending.status}
+                                        isRetrying={retryingAssetJobIds.has(retryId)}
+                                        onRetry={onRetryImageAsset}
+                                    />
+                                </motion.div>
+                            )
+                        })}
+                    {images.map((image) => {
+                        const isImageHidden = getIsImageHidden({
+                            privateViewingEnabled,
+                            override: imageOverrides[image._id]
+                        })
+
+                        return (
+                            <motion.div
+                                key={image._id}
+                                ref={getMasonryItemRef(image._id)}
+                                initial={{ opacity: 0, scale: 0.95 }}
+                                animate={{ opacity: 1, scale: 1 }}
+                                exit={{
+                                    opacity: 0,
+                                    scale: 0.9,
+                                    filter: "blur(8px)"
+                                }}
+                                transition={{
+                                    duration: 0.3,
+                                    ease: [0.16, 1, 0.3, 1]
+                                }}
+                                className="absolute top-0 left-0"
+                            >
+                                <GeneratedImageItem
+                                    image={image}
+                                    imageSizes={imageSizes}
+                                    placeholder={
+                                        animatedImageIds.includes(image._id) ? "tiles" : "skeleton"
+                                    }
+                                    onSelect={onSelectImage}
+                                    onImageSettled={onImageSettled}
+                                    isSelected={selectedImageIds.has(image._id)}
+                                    isSelectionMode={isSelectionMode}
+                                    onToggleSelection={onToggleSelection}
+                                    onStartSelection={onStartSelection}
+                                    onDelete={onRequestDeleteImage}
+                                    isArchivedView={isArchivedView}
+                                    onArchive={onArchiveImage}
+                                    onRestore={onRestoreImage}
+                                    onBulkArchive={onBulkArchive}
+                                    onBulkRestore={onBulkRestore}
+                                    onCompareSelected={onCompareSelected}
+                                    selectedCount={selectedImageIds.size}
+                                    onBulkDelete={onRequestBulkDelete}
+                                    isImageHidden={isImageHidden}
+                                    onToggleImageHidden={onToggleImageVisibility}
+                                />
+                            </motion.div>
+                        )
+                    })}
+                </AnimatePresence>
+            </div>
+        </ImageMetadataProvider>
+    )
+})
+
+// Memoized so LibraryView re-renders (e.g. isActive flips on Chat <-> Library swaps) don't
+// re-render the Tabs layoutId projection indicator while keeping its full indicator animation.
+const LibraryViewTabs = memo(function LibraryViewTabs({
+    view,
+    onViewChange,
+    variant
+}: {
+    view: LibraryViewMode
+    onViewChange: (nextView: LibraryViewMode) => void
+    variant: "mobile" | "desktop"
+}) {
+    const handleValueChange = useCallback(
+        (value: string) => onViewChange(value as LibraryViewMode),
+        [onViewChange]
+    )
+
+    if (variant === "desktop") {
+        return (
+            <Tabs value={view} onValueChange={handleValueChange}>
+                <TabsList className="h-8">
+                    <TabsTrigger value="active" className="@3xl/app-header-bar:px-4 px-2.5 text-xs">
+                        <ImageIcon className="h-3.5 w-3.5" />
+                        <span className="sr-only @3xl/app-header-bar:not-sr-only">Library</span>
+                    </TabsTrigger>
+                    <TabsTrigger
+                        value="archived"
+                        className="@3xl/app-header-bar:px-4 px-2.5 text-xs"
+                    >
+                        <Archive className="h-3.5 w-3.5" />
+                        <span className="sr-only @3xl/app-header-bar:not-sr-only">Archive</span>
+                    </TabsTrigger>
+                </TabsList>
+            </Tabs>
+        )
+    }
+
+    return (
+        <Tabs value={view} onValueChange={handleValueChange}>
+            <TabsList className="h-9">
+                <TabsTrigger value="active" className="text-xs">
+                    <ImageIcon className="mr-2 hidden h-3.5 w-3.5 sm:block" />
+                    Library
+                </TabsTrigger>
+                <TabsTrigger value="archived" className="text-xs">
+                    <Archive className="mr-2 hidden h-3.5 w-3.5 sm:block" />
+                    Archive
+                </TabsTrigger>
+            </TabsList>
+        </Tabs>
+    )
+})
+
 function LibraryRouteComponent() {
     const search = Route.useSearch()
 
     return <LibraryView search={search} />
 }
 
-export function LibraryView({
+export const LibraryView = memo(function LibraryView({
     search,
     deferHeavyContent = false,
     isActive = true
@@ -1226,7 +1454,7 @@ export function LibraryView({
     const sortOptions = useMemo(() => getSortOptions(hasSearchQuery), [hasSearchQuery])
     const pageNumber = search.page
     const pageSize = search.pageSize
-    const filters = getLibraryFiltersFromSearch(search)
+    const filters = useMemo(() => getLibraryFiltersFromSearch(search), [search])
     const cursorScope = JSON.stringify([
         session.user?.id,
         pageSize,
@@ -1493,7 +1721,11 @@ export function LibraryView({
 
     const resolvedFilterOptions = isQueryErrorResult(filterOptions) ? undefined : filterOptions
 
-    const images = (resolvedImagePage?.page ?? []).filter((img) => !hiddenImageIds.has(img._id))
+    const images = useMemo(
+        () => (resolvedImagePage?.page ?? []).filter((img) => !hiddenImageIds.has(img._id)),
+        [hiddenImageIds, resolvedImagePage?.page]
+    )
+    const imageStorageKeys = useMemo(() => images.map((img) => img.storageKey), [images])
     const selectedImageIndex = useMemo(
         () => (selectedImage ? images.findIndex((image) => image._id === selectedImage._id) : -1),
         [images, selectedImage]
@@ -2229,31 +2461,11 @@ export function LibraryView({
                           </PopoverContent>
                       </Popover>
                       <div className="h-4 w-px shrink-0 bg-border" />
-                      <Tabs
-                          value={view}
-                          onValueChange={(value) => handleViewChange(value as LibraryViewMode)}
-                      >
-                          <TabsList className="h-8">
-                              <TabsTrigger
-                                  value="active"
-                                  className="@3xl/app-header-bar:px-4 px-2.5 text-xs"
-                              >
-                                  <ImageIcon className="h-3.5 w-3.5" />
-                                  <span className="sr-only @3xl/app-header-bar:not-sr-only">
-                                      Library
-                                  </span>
-                              </TabsTrigger>
-                              <TabsTrigger
-                                  value="archived"
-                                  className="@3xl/app-header-bar:px-4 px-2.5 text-xs"
-                              >
-                                  <Archive className="h-3.5 w-3.5" />
-                                  <span className="sr-only @3xl/app-header-bar:not-sr-only">
-                                      Archive
-                                  </span>
-                              </TabsTrigger>
-                          </TabsList>
-                      </Tabs>
+                      <LibraryViewTabs
+                          view={view}
+                          onViewChange={handleViewChange}
+                          variant="desktop"
+                      />
                       <Tooltip>
                           <TooltipTrigger asChild>
                               <Button
@@ -2302,589 +2514,482 @@ export function LibraryView({
     }
 
     return (
-        <AnimatePresence mode="wait">
-            <motion.div
-                key="ai-library"
-                initial={false}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
-                className={cn(
-                    "h-dvh w-full overflow-y-auto overflow-x-hidden transition-[filter] duration-300",
-                    selectedImage ? "lg:blur-sm" : ""
-                )}
-                ref={galleryRef}
-                onScroll={(event) => {
-                    const container = event.currentTarget
-                    const top = Math.max(
-                        0,
-                        Math.min(
-                            container.scrollTop,
-                            container.scrollHeight - container.clientHeight
-                        )
-                    )
-                    const delta = top - lastHeaderScrollTopRef.current
-                    if (top <= 80) {
-                        setIsLibraryHeaderHidden(false)
-                        lastHeaderScrollTopRef.current = top
-                        return
-                    }
-                    if (Math.abs(delta) < 8) return
+        <div
+            className={cn(
+                "h-dvh w-full overflow-y-auto overflow-x-hidden transition-[filter] duration-300",
+                selectedImage ? "lg:blur-sm" : ""
+            )}
+            ref={galleryRef}
+            onScroll={(event) => {
+                const container = event.currentTarget
+                const top = Math.max(
+                    0,
+                    Math.min(container.scrollTop, container.scrollHeight - container.clientHeight)
+                )
+                const delta = top - lastHeaderScrollTopRef.current
+                if (top <= 80) {
+                    setIsLibraryHeaderHidden(false)
                     lastHeaderScrollTopRef.current = top
-                    const isHeaderFocused =
-                        libraryHeaderRef.current?.contains(document.activeElement) ||
-                        toolbarSlot?.contains(document.activeElement)
-                    setIsLibraryHeaderHidden(delta > 0 && !isHeaderFocused)
-                }}
-                layoutScroll
-            >
-                <h1 className="sr-only">{libraryTitle}</h1>
-                <SidebarWidthBridge onChange={setSidebarWidth} />
-                {desktopToolbar}
+                    return
+                }
+                if (Math.abs(delta) < 8) return
+                lastHeaderScrollTopRef.current = top
+                const isHeaderFocused =
+                    libraryHeaderRef.current?.contains(document.activeElement) ||
+                    toolbarSlot?.contains(document.activeElement)
+                setIsLibraryHeaderHidden(delta > 0 && !isHeaderFocused)
+            }}
+        >
+            <h1 className="sr-only">{libraryTitle}</h1>
+            <SidebarWidthBridge onChange={setSidebarWidth} />
+            {desktopToolbar}
 
-                {isMobile ? (
-                    <div
-                        ref={libraryHeaderRef}
-                        onFocusCapture={() => setIsLibraryHeaderHidden(false)}
-                        className={cn(
-                            "glass-header sticky top-0 z-40 flex shrink-0 flex-col gap-3 px-3 pt-16 pb-3 transition-[translate] duration-300 ease-out motion-reduce:transition-none",
-                            isLibraryHeaderHidden && !isFiltersDrawerOpen
-                                ? "-translate-y-full"
-                                : "translate-y-0"
-                        )}
-                    >
-                        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-                            <div className="flex items-center gap-2">
-                                <Tabs
-                                    value={view}
-                                    onValueChange={(value) =>
-                                        handleViewChange(value as LibraryViewMode)
-                                    }
-                                >
-                                    <TabsList className="h-9">
-                                        <TabsTrigger value="active" className="text-xs">
-                                            <ImageIcon className="mr-2 hidden h-3.5 w-3.5 sm:block" />
-                                            Library
-                                        </TabsTrigger>
-                                        <TabsTrigger value="archived" className="text-xs">
-                                            <Archive className="mr-2 hidden h-3.5 w-3.5 sm:block" />
-                                            Archive
-                                        </TabsTrigger>
-                                    </TabsList>
-                                </Tabs>
-                                <Button
-                                    type="button"
-                                    variant={privateViewingEnabled ? "secondary" : "outline"}
-                                    className="h-9 gap-2"
-                                    onClick={togglePrivateViewingEnabled}
-                                >
-                                    {privateViewingEnabled ? (
-                                        <EyeOff className="h-4 w-4" />
-                                    ) : (
-                                        <Eye className="h-4 w-4" />
-                                    )}
-                                    <span className="hidden sm:inline">Private Viewing</span>
-                                </Button>
-                            </div>
-                        </div>
-
-                        <div className="flex min-w-0 items-center gap-2">
-                            <div className="relative min-w-0 flex-1">
-                                <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                                <Input
-                                    type="search"
-                                    value={draftQuery}
-                                    onChange={(event) => setDraftQuery(event.target.value)}
-                                    placeholder="Search images"
-                                    className="h-10 rounded-[var(--radius-lg)] border-border/60 bg-muted/35 pr-10 pl-9 shadow-none transition-colors placeholder:text-muted-foreground focus-visible:bg-background"
-                                    aria-label="Search Library"
-                                />
-                                {draftQuery.length > 0 && (
-                                    <Button
-                                        type="button"
-                                        variant="ghost"
-                                        size="icon"
-                                        aria-label="Clear Search"
-                                        className="absolute top-1/2 right-1 h-7 w-7 -translate-y-1/2 text-muted-foreground hover:bg-transparent"
-                                        onClick={() => setDraftQuery("")}
-                                    >
-                                        <X className="h-4 w-4" />
-                                    </Button>
-                                )}
-                            </div>
-
-                            <div className="flex shrink-0 items-center gap-2">
-                                <Button
-                                    type="button"
-                                    variant={
-                                        hasActiveFilters ||
-                                        hasSearchQuery ||
-                                        sortBy !== (hasSearchQuery ? "relevance" : "newest")
-                                            ? "secondary"
-                                            : "outline"
-                                    }
-                                    className="h-11 shrink-0 gap-2 rounded-[var(--radius-lg)] border-border/60 px-3 shadow-none"
-                                    onClick={handleOpenFiltersDrawer}
-                                >
-                                    <Filter className="h-4 w-4" />
-                                    <span>Filters</span>
-                                    {activeFilterCount > 0 && (
-                                        <span className="rounded-[var(--radius-sm)] bg-primary/15 px-1.5 py-0.5 text-primary text-xs leading-none">
-                                            {activeFilterCount}
-                                        </span>
-                                    )}
-                                </Button>
-                            </div>
-                        </div>
-                    </div>
-                ) : (
-                    <div className="px-6 pt-[4.5rem]">
-                        {appliedFilterChips.length > 0 && (
-                            <div className="flex flex-wrap items-center gap-1.5 pb-1">
-                                {appliedFilterChips.map((chip) => (
-                                    <button
-                                        key={`${chip.key}:${chip.value}`}
-                                        type="button"
-                                        onClick={() =>
-                                            handleRemoveAppliedFilter(chip.key, chip.value)
-                                        }
-                                        aria-label={`Remove ${chip.label}`}
-                                        className="inline-flex h-7 items-center gap-1 rounded-[var(--radius-md)] border border-border/70 bg-muted/40 px-2.5 text-xs transition-colors hover:bg-muted"
-                                    >
-                                        {chip.label}
-                                        <X className="h-3 w-3 text-muted-foreground" />
-                                    </button>
-                                ))}
-                                <button
-                                    type="button"
-                                    onClick={handleClearAppliedFilters}
-                                    className="h-7 px-2 text-muted-foreground text-xs transition-colors hover:text-foreground"
-                                >
-                                    Clear
-                                </button>
-                            </div>
-                        )}
-                    </div>
-                )}
-
-                {/* Mobile Filters Drawer */}
-                {isMobile && (
-                    <Drawer open={isFiltersDrawerOpen} onOpenChange={setIsFiltersDrawerOpen}>
-                        <DrawerContent
-                            className="z-[60] flex max-h-[90dvh] flex-col overflow-hidden"
-                            overlayClassName="z-[60]"
-                        >
-                            <DrawerHeader className="shrink-0 text-left">
-                                <DrawerTitle>Filters</DrawerTitle>
-                                <DrawerDescription>
-                                    Narrow the library and choose how results are sorted.
-                                </DrawerDescription>
-                            </DrawerHeader>
-
-                            <div className="flex-1 space-y-6 overflow-y-auto px-4 pb-4">
-                                {mobileFilterControls}
-                            </div>
-
-                            <DrawerFooter className="shrink-0 flex-col border-t pb-[calc(env(safe-area-inset-bottom)+1rem)] *:flex-none">
-                                <div className="flex items-center justify-between gap-3 text-muted-foreground text-sm">
-                                    <Button
-                                        type="button"
-                                        variant="ghost"
-                                        className="px-0"
-                                        onClick={handleResetFilters}
-                                    >
-                                        Reset All
-                                    </Button>
-                                    <span className="text-muted-foreground text-sm">
-                                        {draftActiveFilterCount > 0
-                                            ? `${draftActiveFilterCount} filters selected`
-                                            : `${draftPageSize} per page · ${getSortLabel(draftSortBy)}`}
-                                    </span>
-                                </div>
-                                <div className="flex gap-2">
-                                    <DrawerClose asChild>
-                                        <Button type="button" variant="outline" className="flex-1">
-                                            Cancel
-                                        </Button>
-                                    </DrawerClose>
-                                    <Button
-                                        type="button"
-                                        className="flex-1"
-                                        onClick={handleApplyFilters}
-                                    >
-                                        Apply
-                                    </Button>
-                                </div>
-                            </DrawerFooter>
-                        </DrawerContent>
-                    </Drawer>
-                )}
-
-                {/* Scrollable Gallery Area */}
+            {isMobile ? (
                 <div
+                    ref={libraryHeaderRef}
+                    onFocusCapture={() => setIsLibraryHeaderHidden(false)}
                     className={cn(
-                        "@container px-3 pt-2 pb-5 sm:px-6 sm:pt-3 sm:pb-6",
-                        isSelectionMode && "pb-28 sm:pb-28 lg:pb-28"
+                        "glass-header sticky top-0 z-40 flex shrink-0 flex-col gap-3 px-3 pt-16 pb-3 transition-[translate] duration-300 ease-out motion-reduce:transition-none",
+                        isLibraryHeaderHidden && !isFiltersDrawerOpen
+                            ? "-translate-y-full"
+                            : "translate-y-0"
                     )}
                 >
-                    {deferHeavyContent || !resolvedImagePage ? (
-                        <output
-                            aria-live="polite"
-                            className="flex min-h-[50dvh] items-center justify-center text-muted-foreground"
-                        >
-                            <div className="flex items-center gap-2 text-sm">
-                                <LoaderCircle className="h-4 w-4 animate-spin" />
-                                Loading library…
-                            </div>
-                        </output>
-                    ) : images.length === 0 &&
-                      resolvedImagePage.isDone &&
-                      pageNumber === 1 &&
-                      (!showPendingGenerations || displayedPendingGenerations.length === 0) ? (
-                        <div className="py-12 text-center">
-                            <EmptyStateArtwork
-                                scene={
-                                    hasSearchQuery || hasActiveFilters
-                                        ? "no-matches"
-                                        : isArchivedView
-                                          ? "no-files"
-                                          : "no-images"
-                                }
+                    <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+                        <div className="flex items-center gap-2">
+                            <LibraryViewTabs
+                                view={view}
+                                onViewChange={handleViewChange}
+                                variant="mobile"
                             />
-                            <h3 className="mt-4 mb-2 font-medium text-xl">
-                                {isArchivedView
-                                    ? hasSearchQuery && hasActiveFilters
-                                        ? "No archived images match this search"
-                                        : hasSearchQuery
-                                          ? "No archived images match this search"
-                                          : hasActiveFilters
-                                            ? "No archived images match these filters"
-                                            : "No archived images yet"
-                                    : hasSearchQuery && hasActiveFilters
-                                      ? "No images match this search"
-                                      : hasSearchQuery
-                                        ? "No images match this search"
-                                        : hasActiveFilters
-                                          ? "No images match these filters"
-                                          : "No generated images yet"}
-                            </h3>
-                            <p className="mx-auto max-w-sm text-muted-foreground">
-                                {isArchivedView
-                                    ? "Archived images will appear here until they are restored or deleted."
-                                    : "Generate images using the sidebar to see them appear here."}
-                            </p>
-                        </div>
-                    ) : (
-                        <>
-                            {images.length === 0 && (
-                                <p className="py-12 text-center text-muted-foreground">
-                                    No more matching images. Use Previous to return.
-                                </p>
-                            )}
-                            <ImageMetadataProvider
-                                key={libraryPageCacheKey}
-                                storageKeys={images.map((img) => img.storageKey)}
+                            <Button
+                                type="button"
+                                variant={privateViewingEnabled ? "secondary" : "outline"}
+                                className="h-9 gap-2"
+                                onClick={togglePrivateViewingEnabled}
                             >
-                                {/* Masonry positions come from useMasonryLayout; data-reflowing
-                                    is set while the column count or item list changes. */}
-                                <div
-                                    ref={masonryContainerRef}
-                                    className="relative gap-3 data-[reflowing=true]:transition-[height] data-[reflowing=true]:duration-500 data-[reflowing=true]:ease-[cubic-bezier(0.16,1,0.3,1)] data-[reflowing=true]:*:transition-[left,top,width] data-[reflowing=true]:*:duration-500 data-[reflowing=true]:*:ease-[cubic-bezier(0.16,1,0.3,1)] sm:gap-4"
-                                >
-                                    <AnimatePresence>
-                                        {showPendingGenerations &&
-                                            displayedPendingGenerations.map((pending) => (
-                                                <motion.div
-                                                    key={pending.id}
-                                                    ref={getMasonryItemRef(pending.id)}
-                                                    initial={{ opacity: 0, scale: 0.95 }}
-                                                    animate={{ opacity: 1, scale: 1 }}
-                                                    exit={{
-                                                        opacity: 0,
-                                                        scale: 0.9,
-                                                        filter: "blur(8px)"
-                                                    }}
-                                                    transition={{
-                                                        duration: 0.3,
-                                                        ease: [0.16, 1, 0.3, 1]
-                                                    }}
-                                                    className="absolute top-0 left-0"
-                                                >
-                                                    <PendingImageItem
-                                                        aspectRatio={pending.aspectRatio}
-                                                        status={pending.status}
-                                                        isRetrying={retryingAssetJobIds.has(
-                                                            pending.jobId ?? pending.id
-                                                        )}
-                                                        onRetry={() =>
-                                                            handleRetryImageAsset(
-                                                                pending.jobId ?? pending.id
-                                                            )
-                                                        }
-                                                    />
-                                                </motion.div>
-                                            ))}
-                                        {images.map((image) => {
-                                            const isImageHidden = getIsImageHidden({
-                                                privateViewingEnabled,
-                                                override: imageOverrides[image._id]
-                                            })
+                                {privateViewingEnabled ? (
+                                    <EyeOff className="h-4 w-4" />
+                                ) : (
+                                    <Eye className="h-4 w-4" />
+                                )}
+                                <span className="hidden sm:inline">Private Viewing</span>
+                            </Button>
+                        </div>
+                    </div>
 
-                                            return (
-                                                <motion.div
-                                                    key={image._id}
-                                                    ref={getMasonryItemRef(image._id)}
-                                                    initial={{ opacity: 0, scale: 0.95 }}
-                                                    animate={{ opacity: 1, scale: 1 }}
-                                                    exit={{
-                                                        opacity: 0,
-                                                        scale: 0.9,
-                                                        filter: "blur(8px)"
-                                                    }}
-                                                    transition={{
-                                                        duration: 0.3,
-                                                        ease: [0.16, 1, 0.3, 1]
-                                                    }}
-                                                    className="absolute top-0 left-0"
-                                                >
-                                                    <GeneratedImageItem
-                                                        image={image}
-                                                        imageSizes={imageSizes}
-                                                        placeholder={
-                                                            animatedImageIds.includes(image._id)
-                                                                ? "tiles"
-                                                                : "skeleton"
-                                                        }
-                                                        onClick={() => setSelectedImage(image)}
-                                                        onImageSettled={() =>
-                                                            handleImageSettled(image._id)
-                                                        }
-                                                        isSelected={selectedImageIds.has(image._id)}
-                                                        isSelectionMode={isSelectionMode}
-                                                        onToggleSelection={() =>
-                                                            handleToggleSelection(image._id)
-                                                        }
-                                                        onStartSelection={() =>
-                                                            handleStartSelection(image._id)
-                                                        }
-                                                        onDelete={() =>
-                                                            handleRequestDeleteImage(image._id)
-                                                        }
-                                                        isArchivedView={isArchivedView}
-                                                        onArchive={() =>
-                                                            handleArchiveImage(image._id)
-                                                        }
-                                                        onRestore={() =>
-                                                            handleRestoreImage(image._id)
-                                                        }
-                                                        onBulkArchive={handleBulkArchive}
-                                                        onBulkRestore={handleBulkRestore}
-                                                        onCompareSelected={handleCompareSelected}
-                                                        selectedCount={selectedImageIds.size}
-                                                        onBulkDelete={handleRequestBulkDelete}
-                                                        isImageHidden={isImageHidden}
-                                                        onToggleImageHidden={() =>
-                                                            toggleImageVisibility(image._id)
-                                                        }
-                                                    />
-                                                </motion.div>
-                                            )
-                                        })}
-                                    </AnimatePresence>
-                                </div>
-                            </ImageMetadataProvider>
-
-                            {(canGoPrevious || canGoNext) && (
-                                <nav
-                                    id="library-pagination"
-                                    aria-label="Image Library Pagination"
-                                    className="mt-6 flex items-center justify-center gap-3 border-border/60 border-t pt-4 pb-2"
+                    <div className="flex min-w-0 items-center gap-2">
+                        <div className="relative min-w-0 flex-1">
+                            <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                            <Input
+                                type="search"
+                                value={draftQuery}
+                                onChange={(event) => setDraftQuery(event.target.value)}
+                                placeholder="Search images"
+                                className="h-10 rounded-[var(--radius-lg)] border-border/60 bg-muted/35 pr-10 pl-9 shadow-none transition-colors placeholder:text-muted-foreground focus-visible:bg-background"
+                                aria-label="Search Library"
+                            />
+                            {draftQuery.length > 0 && (
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon"
+                                    aria-label="Clear Search"
+                                    className="absolute top-1/2 right-1 h-7 w-7 -translate-y-1/2 text-muted-foreground hover:bg-transparent"
+                                    onClick={() => setDraftQuery("")}
                                 >
-                                    <Button
-                                        type="button"
-                                        variant="ghost"
-                                        disabled={!canGoPrevious}
-                                        onClick={handlePreviousPage}
-                                        className="h-11 gap-2 rounded-[var(--radius-md)] px-3 text-muted-foreground hover:text-foreground disabled:opacity-30"
-                                    >
-                                        <ArrowLeft className="size-4" />
-                                        Previous
-                                    </Button>
-                                    <Input
-                                        type="text"
-                                        value={pageNumber}
-                                        readOnly
-                                        aria-label="Current Page"
-                                        aria-current="page"
-                                        className="h-10 w-14 rounded-[var(--radius-md)] border-border/60 bg-transparent px-1 text-center font-medium text-foreground tabular-nums shadow-none"
-                                    />
-                                    <Button
-                                        type="button"
-                                        variant="ghost"
-                                        disabled={!canGoNext || isNextPagePending}
-                                        aria-label={
-                                            isNextPagePending ? "Loading next page" : "Next Page"
-                                        }
-                                        aria-busy={isNextPagePending}
-                                        onClick={handleNextPage}
-                                        className="h-11 gap-2 rounded-[var(--radius-md)] px-3 text-muted-foreground hover:text-foreground disabled:opacity-30"
-                                    >
-                                        Next
-                                        {isNextPagePending ? (
-                                            <LoaderCircle className="size-4 animate-spin" />
-                                        ) : (
-                                            <ArrowRight className="size-4" />
-                                        )}
-                                    </Button>
-                                </nav>
+                                    <X className="h-4 w-4" />
+                                </Button>
                             )}
-                        </>
+                        </div>
+
+                        <div className="flex shrink-0 items-center gap-2">
+                            <Button
+                                type="button"
+                                variant={
+                                    hasActiveFilters ||
+                                    hasSearchQuery ||
+                                    sortBy !== (hasSearchQuery ? "relevance" : "newest")
+                                        ? "secondary"
+                                        : "outline"
+                                }
+                                className="h-11 shrink-0 gap-2 rounded-[var(--radius-lg)] border-border/60 px-3 shadow-none"
+                                onClick={handleOpenFiltersDrawer}
+                            >
+                                <Filter className="h-4 w-4" />
+                                <span>Filters</span>
+                                {activeFilterCount > 0 && (
+                                    <span className="rounded-[var(--radius-sm)] bg-primary/15 px-1.5 py-0.5 text-primary text-xs leading-none">
+                                        {activeFilterCount}
+                                    </span>
+                                )}
+                            </Button>
+                        </div>
+                    </div>
+                </div>
+            ) : (
+                <div className="px-6 pt-[4.5rem]">
+                    {appliedFilterChips.length > 0 && (
+                        <div className="flex flex-wrap items-center gap-1.5 pb-1">
+                            {appliedFilterChips.map((chip) => (
+                                <button
+                                    key={`${chip.key}:${chip.value}`}
+                                    type="button"
+                                    onClick={() => handleRemoveAppliedFilter(chip.key, chip.value)}
+                                    aria-label={`Remove ${chip.label}`}
+                                    className="inline-flex h-7 items-center gap-1 rounded-[var(--radius-md)] border border-border/70 bg-muted/40 px-2.5 text-xs transition-colors hover:bg-muted"
+                                >
+                                    {chip.label}
+                                    <X className="h-3 w-3 text-muted-foreground" />
+                                </button>
+                            ))}
+                            <button
+                                type="button"
+                                onClick={handleClearAppliedFilters}
+                                className="h-7 px-2 text-muted-foreground text-xs transition-colors hover:text-foreground"
+                            >
+                                Clear
+                            </button>
+                        </div>
                     )}
                 </div>
+            )}
 
-                <AnimatePresence>
-                    {isSelectionMode && selectedImageIds.size > 0 && (
-                        <motion.div
-                            role="toolbar"
-                            aria-label="Selected Image Actions"
-                            initial={{ opacity: 0, y: 24, scale: 0.97 }}
-                            animate={{ opacity: 1, y: 0, scale: 1 }}
-                            exit={{ opacity: 0, y: 16, scale: 0.97 }}
-                            transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-                            className="glass-raised fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+0.75rem)] z-50 mx-auto flex max-w-fit items-center gap-1 border p-1.5 sm:gap-1.5"
-                            style={{ borderRadius: "var(--radius-xl)" }}
-                        >
-                            <Button
-                                type="button"
-                                variant="ghost"
-                                size="sm"
-                                aria-label="Compare selected images in a new tab"
-                                className="rounded-[var(--radius-md)] px-2 sm:px-3"
-                                disabled={selectedImageIds.size !== 2}
-                                onClick={handleCompareSelected}
-                            >
-                                <Images className="size-4" />
-                                <span className="hidden sm:inline">Compare</span>
-                            </Button>
-
-                            <Button
-                                type="button"
-                                variant="ghost"
-                                size="sm"
-                                aria-label={
-                                    allVisibleImagesSelected
-                                        ? "Clear Page Selection"
-                                        : "Select Current Page"
-                                }
-                                aria-pressed={allVisibleImagesSelected}
-                                className="rounded-[var(--radius-md)] px-2.5 font-semibold sm:px-3"
-                                onClick={handleToggleSelectVisible}
-                            >
-                                {allVisibleImagesSelected ? (
-                                    <CheckSquare2 className="size-4" />
-                                ) : (
-                                    <SquareMinus className="size-4" />
-                                )}
-                                <span>{selectedImageIds.size} selected</span>
-                            </Button>
-
-                            <Button
-                                type="button"
-                                variant="ghost"
-                                size="sm"
-                                aria-label={
-                                    isArchivedView
-                                        ? "Restore Selected Images"
-                                        : "Archive Selected Images"
-                                }
-                                className="rounded-[var(--radius-md)] px-2 sm:px-3"
-                                onClick={isArchivedView ? handleBulkRestore : handleBulkArchive}
-                            >
-                                {isArchivedView ? (
-                                    <RotateCcw className="size-4" />
-                                ) : (
-                                    <Archive className="size-4" />
-                                )}
-                                <span className="hidden sm:inline">
-                                    {isArchivedView ? "Restore" : "Archive"}
-                                </span>
-                            </Button>
-
-                            <Button
-                                type="button"
-                                variant="ghost"
-                                size="sm"
-                                aria-label="Delete Selected Images"
-                                className="rounded-[var(--radius-md)] px-2 text-destructive hover:bg-destructive/10 hover:text-destructive sm:px-3"
-                                onClick={handleRequestBulkDelete}
-                            >
-                                <Trash2 className="size-4" />
-                                <span className="hidden sm:inline">Delete</span>
-                            </Button>
-
-                            <Button
-                                type="button"
-                                variant="ghost"
-                                size="sm"
-                                aria-label="Cancel Image Selection"
-                                className="rounded-[var(--radius-md)] px-2 text-muted-foreground sm:px-3"
-                                onClick={handleClearSelection}
-                            >
-                                Cancel
-                            </Button>
-                        </motion.div>
-                    )}
-                </AnimatePresence>
-
-                <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
-                    <AlertDialogContent
-                        className="rounded-[var(--radius-xl)]"
-                        onOpenAutoFocus={() => {
-                            window.requestAnimationFrame(() => deleteCancelRef.current?.focus())
-                        }}
+            {/* Mobile Filters Drawer */}
+            {isMobile && (
+                <Drawer open={isFiltersDrawerOpen} onOpenChange={setIsFiltersDrawerOpen}>
+                    <DrawerContent
+                        className="z-[60] flex max-h-[90dvh] flex-col overflow-hidden"
+                        overlayClassName="z-[60]"
                     >
-                        <AlertDialogHeader>
-                            <AlertDialogTitle>
-                                {pendingDeleteImageIds.length === 1
-                                    ? "Delete This Image?"
-                                    : `Delete ${pendingDeleteImageIds.length} Images?`}
-                            </AlertDialogTitle>
-                            <AlertDialogDescription>
-                                {pendingDeleteImageIds.length === 1
-                                    ? "This permanently removes the image and its stored file."
-                                    : "This permanently removes the selected images and stored files."}{" "}
-                                This cannot be undone.
-                            </AlertDialogDescription>
-                        </AlertDialogHeader>
-                        <AlertDialogFooter>
-                            <AlertDialogCancel
-                                ref={deleteCancelRef}
-                                className="rounded-[var(--radius-md)]"
-                            >
-                                Cancel
-                            </AlertDialogCancel>
-                            <AlertDialogAction variant="destructive" onClick={handleConfirmDelete}>
-                                Delete Permanently
-                            </AlertDialogAction>
-                        </AlertDialogFooter>
-                    </AlertDialogContent>
-                </AlertDialog>
+                        <DrawerHeader className="shrink-0 text-left">
+                            <DrawerTitle>Filters</DrawerTitle>
+                            <DrawerDescription>
+                                Narrow the library and choose how results are sorted.
+                            </DrawerDescription>
+                        </DrawerHeader>
 
-                <ImageDetailsModal
-                    image={selectedImage}
-                    isOpen={!!selectedImage}
-                    onClose={handleCloseModal}
-                    isArchivedView={isArchivedView}
-                    onPrevious={handleSelectPreviousImage}
-                    onNext={handleSelectNextImage}
-                    canNavigatePrevious={canNavigateSelectedImagePrevious}
-                    canNavigateNext={canNavigateSelectedImageNext}
-                    prefetchImageUrls={selectedImagePrefetchUrls}
-                    onDeleteStart={handleHideImageLocally}
-                    onArchiveStart={handleHideImageLocally}
-                    onRestoreStart={handleHideImageLocally}
-                />
-            </motion.div>
-        </AnimatePresence>
+                        <div className="flex-1 space-y-6 overflow-y-auto px-4 pb-4">
+                            {mobileFilterControls}
+                        </div>
+
+                        <DrawerFooter className="shrink-0 flex-col border-t pb-[calc(env(safe-area-inset-bottom)+1rem)] *:flex-none">
+                            <div className="flex items-center justify-between gap-3 text-muted-foreground text-sm">
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    className="px-0"
+                                    onClick={handleResetFilters}
+                                >
+                                    Reset All
+                                </Button>
+                                <span className="text-muted-foreground text-sm">
+                                    {draftActiveFilterCount > 0
+                                        ? `${draftActiveFilterCount} filters selected`
+                                        : `${draftPageSize} per page · ${getSortLabel(draftSortBy)}`}
+                                </span>
+                            </div>
+                            <div className="flex gap-2">
+                                <DrawerClose asChild>
+                                    <Button type="button" variant="outline" className="flex-1">
+                                        Cancel
+                                    </Button>
+                                </DrawerClose>
+                                <Button
+                                    type="button"
+                                    className="flex-1"
+                                    onClick={handleApplyFilters}
+                                >
+                                    Apply
+                                </Button>
+                            </div>
+                        </DrawerFooter>
+                    </DrawerContent>
+                </Drawer>
+            )}
+
+            {/* Scrollable Gallery Area */}
+            <div
+                className={cn(
+                    "@container px-3 pt-2 pb-5 sm:px-6 sm:pt-3 sm:pb-6",
+                    isSelectionMode && "pb-28 sm:pb-28 lg:pb-28"
+                )}
+            >
+                {deferHeavyContent || !resolvedImagePage ? (
+                    <output
+                        aria-live="polite"
+                        className="flex min-h-[50dvh] items-center justify-center text-muted-foreground"
+                    >
+                        <div className="flex items-center gap-2 text-sm">
+                            <LoaderCircle className="h-4 w-4 animate-spin" />
+                            Loading library…
+                        </div>
+                    </output>
+                ) : images.length === 0 &&
+                  resolvedImagePage.isDone &&
+                  pageNumber === 1 &&
+                  (!showPendingGenerations || displayedPendingGenerations.length === 0) ? (
+                    <div className="py-12 text-center">
+                        <EmptyStateArtwork
+                            scene={
+                                hasSearchQuery || hasActiveFilters
+                                    ? "no-matches"
+                                    : isArchivedView
+                                      ? "no-files"
+                                      : "no-images"
+                            }
+                        />
+                        <h3 className="mt-4 mb-2 font-medium text-xl">
+                            {isArchivedView
+                                ? hasSearchQuery && hasActiveFilters
+                                    ? "No archived images match this search"
+                                    : hasSearchQuery
+                                      ? "No archived images match this search"
+                                      : hasActiveFilters
+                                        ? "No archived images match these filters"
+                                        : "No archived images yet"
+                                : hasSearchQuery && hasActiveFilters
+                                  ? "No images match this search"
+                                  : hasSearchQuery
+                                    ? "No images match this search"
+                                    : hasActiveFilters
+                                      ? "No images match these filters"
+                                      : "No generated images yet"}
+                        </h3>
+                        <p className="mx-auto max-w-sm text-muted-foreground">
+                            {isArchivedView
+                                ? "Archived images will appear here until they are restored or deleted."
+                                : "Generate images using the sidebar to see them appear here."}
+                        </p>
+                    </div>
+                ) : (
+                    <>
+                        {images.length === 0 && (
+                            <p className="py-12 text-center text-muted-foreground">
+                                No more matching images. Use Previous to return.
+                            </p>
+                        )}
+                        <LibraryMasonryGrid
+                            libraryPageCacheKey={libraryPageCacheKey}
+                            images={images}
+                            imageStorageKeys={imageStorageKeys}
+                            showPendingGenerations={showPendingGenerations}
+                            displayedPendingGenerations={displayedPendingGenerations}
+                            masonryContainerRef={masonryContainerRef}
+                            getMasonryItemRef={getMasonryItemRef}
+                            retryingAssetJobIds={retryingAssetJobIds}
+                            onRetryImageAsset={handleRetryImageAsset}
+                            imageSizes={imageSizes}
+                            animatedImageIds={animatedImageIds}
+                            selectedImageIds={selectedImageIds}
+                            isSelectionMode={isSelectionMode}
+                            isArchivedView={isArchivedView}
+                            privateViewingEnabled={privateViewingEnabled}
+                            imageOverrides={imageOverrides}
+                            onSelectImage={setSelectedImage}
+                            onImageSettled={handleImageSettled}
+                            onToggleSelection={handleToggleSelection}
+                            onStartSelection={handleStartSelection}
+                            onRequestDeleteImage={handleRequestDeleteImage}
+                            onArchiveImage={handleArchiveImage}
+                            onRestoreImage={handleRestoreImage}
+                            onBulkArchive={handleBulkArchive}
+                            onBulkRestore={handleBulkRestore}
+                            onCompareSelected={handleCompareSelected}
+                            onRequestBulkDelete={handleRequestBulkDelete}
+                            onToggleImageVisibility={toggleImageVisibility}
+                        />
+
+                        {(canGoPrevious || canGoNext) && (
+                            <nav
+                                id="library-pagination"
+                                aria-label="Image Library Pagination"
+                                className="mt-6 flex items-center justify-center gap-3 border-border/60 border-t pt-4 pb-2"
+                            >
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    disabled={!canGoPrevious}
+                                    onClick={handlePreviousPage}
+                                    className="h-11 gap-2 rounded-[var(--radius-md)] px-3 text-muted-foreground hover:text-foreground disabled:opacity-30"
+                                >
+                                    <ArrowLeft className="size-4" />
+                                    Previous
+                                </Button>
+                                <Input
+                                    type="text"
+                                    value={pageNumber}
+                                    readOnly
+                                    aria-label="Current Page"
+                                    aria-current="page"
+                                    className="h-10 w-14 rounded-[var(--radius-md)] border-border/60 bg-transparent px-1 text-center font-medium text-foreground tabular-nums shadow-none"
+                                />
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    disabled={!canGoNext || isNextPagePending}
+                                    aria-label={
+                                        isNextPagePending ? "Loading next page" : "Next Page"
+                                    }
+                                    aria-busy={isNextPagePending}
+                                    onClick={handleNextPage}
+                                    className="h-11 gap-2 rounded-[var(--radius-md)] px-3 text-muted-foreground hover:text-foreground disabled:opacity-30"
+                                >
+                                    Next
+                                    {isNextPagePending ? (
+                                        <LoaderCircle className="size-4 animate-spin" />
+                                    ) : (
+                                        <ArrowRight className="size-4" />
+                                    )}
+                                </Button>
+                            </nav>
+                        )}
+                    </>
+                )}
+            </div>
+
+            <AnimatePresence>
+                {isSelectionMode && selectedImageIds.size > 0 && (
+                    <motion.div
+                        role="toolbar"
+                        aria-label="Selected Image Actions"
+                        initial={{ opacity: 0, y: 24, scale: 0.97 }}
+                        animate={{ opacity: 1, y: 0, scale: 1 }}
+                        exit={{ opacity: 0, y: 16, scale: 0.97 }}
+                        transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+                        className="glass-raised fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+0.75rem)] z-50 mx-auto flex max-w-fit items-center gap-1 border p-1.5 sm:gap-1.5"
+                        style={{ borderRadius: "var(--radius-xl)" }}
+                    >
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            aria-label="Compare selected images in a new tab"
+                            className="rounded-[var(--radius-md)] px-2 sm:px-3"
+                            disabled={selectedImageIds.size !== 2}
+                            onClick={handleCompareSelected}
+                        >
+                            <Images className="size-4" />
+                            <span className="hidden sm:inline">Compare</span>
+                        </Button>
+
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            aria-label={
+                                allVisibleImagesSelected
+                                    ? "Clear Page Selection"
+                                    : "Select Current Page"
+                            }
+                            aria-pressed={allVisibleImagesSelected}
+                            className="rounded-[var(--radius-md)] px-2.5 font-semibold sm:px-3"
+                            onClick={handleToggleSelectVisible}
+                        >
+                            {allVisibleImagesSelected ? (
+                                <CheckSquare2 className="size-4" />
+                            ) : (
+                                <SquareMinus className="size-4" />
+                            )}
+                            <span>{selectedImageIds.size} selected</span>
+                        </Button>
+
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            aria-label={
+                                isArchivedView
+                                    ? "Restore Selected Images"
+                                    : "Archive Selected Images"
+                            }
+                            className="rounded-[var(--radius-md)] px-2 sm:px-3"
+                            onClick={isArchivedView ? handleBulkRestore : handleBulkArchive}
+                        >
+                            {isArchivedView ? (
+                                <RotateCcw className="size-4" />
+                            ) : (
+                                <Archive className="size-4" />
+                            )}
+                            <span className="hidden sm:inline">
+                                {isArchivedView ? "Restore" : "Archive"}
+                            </span>
+                        </Button>
+
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            aria-label="Delete Selected Images"
+                            className="rounded-[var(--radius-md)] px-2 text-destructive hover:bg-destructive/10 hover:text-destructive sm:px-3"
+                            onClick={handleRequestBulkDelete}
+                        >
+                            <Trash2 className="size-4" />
+                            <span className="hidden sm:inline">Delete</span>
+                        </Button>
+
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            aria-label="Cancel Image Selection"
+                            className="rounded-[var(--radius-md)] px-2 text-muted-foreground sm:px-3"
+                            onClick={handleClearSelection}
+                        >
+                            Cancel
+                        </Button>
+                    </motion.div>
+                )}
+            </AnimatePresence>
+
+            <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
+                <AlertDialogContent
+                    className="rounded-[var(--radius-xl)]"
+                    onOpenAutoFocus={() => {
+                        window.requestAnimationFrame(() => deleteCancelRef.current?.focus())
+                    }}
+                >
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>
+                            {pendingDeleteImageIds.length === 1
+                                ? "Delete This Image?"
+                                : `Delete ${pendingDeleteImageIds.length} Images?`}
+                        </AlertDialogTitle>
+                        <AlertDialogDescription>
+                            {pendingDeleteImageIds.length === 1
+                                ? "This permanently removes the image and its stored file."
+                                : "This permanently removes the selected images and stored files."}{" "}
+                            This cannot be undone.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel
+                            ref={deleteCancelRef}
+                            className="rounded-[var(--radius-md)]"
+                        >
+                            Cancel
+                        </AlertDialogCancel>
+                        <AlertDialogAction variant="destructive" onClick={handleConfirmDelete}>
+                            Delete Permanently
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+
+            <ImageDetailsModal
+                image={selectedImage}
+                isOpen={!!selectedImage}
+                onClose={handleCloseModal}
+                isArchivedView={isArchivedView}
+                onPrevious={handleSelectPreviousImage}
+                onNext={handleSelectNextImage}
+                canNavigatePrevious={canNavigateSelectedImagePrevious}
+                canNavigateNext={canNavigateSelectedImageNext}
+                prefetchImageUrls={selectedImagePrefetchUrls}
+                onDeleteStart={handleHideImageLocally}
+                onArchiveStart={handleHideImageLocally}
+                onRestoreStart={handleHideImageLocally}
+            />
+        </div>
     )
-}
+})

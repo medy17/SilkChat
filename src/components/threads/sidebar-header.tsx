@@ -7,11 +7,11 @@ import { cn } from "@/lib/utils"
 import { Link, useNavigate } from "@tanstack/react-router"
 import { useConvex } from "convex/react"
 import { Image as ImageIcon, MessageSquare, Search, SquarePen } from "lucide-react"
-import { type MouseEvent, useRef } from "react"
+import { type MouseEvent, memo, useRef } from "react"
 import { LibraryLogo, LogoMark } from "../logo"
 import { ImportThreadButton } from "./import-thread-button"
 
-export function ThreadsSidebarHeader({
+export const ThreadsSidebarHeader = memo(function ThreadsSidebarHeader({
     onNewChat,
     onImportClick,
     onSearchClick,
@@ -143,4 +143,4 @@ export function ThreadsSidebarHeader({
             </div>
         </SidebarHeader>
     )
-}
+})

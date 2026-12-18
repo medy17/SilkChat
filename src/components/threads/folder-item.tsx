@@ -65,7 +65,7 @@ import {
     MoreHorizontal,
     Trash2
 } from "lucide-react"
-import { useEffect, useMemo, useState } from "react"
+import { memo, useEffect, useMemo, useState } from "react"
 import { toast } from "sonner"
 import { FolderForm } from "./new-folder-button"
 import { ThreadItem } from "./thread-item"
@@ -99,7 +99,7 @@ interface FolderItemProps {
     onOpenBulkDeleteDialog?: () => void
 }
 
-export function FolderItem({
+export const FolderItem = memo(function FolderItem({
     project,
     numThreads,
     isCurrentFolder = false,
@@ -662,4 +662,4 @@ export function FolderItem({
             </>
         </Collapsible>
     )
-}
+})

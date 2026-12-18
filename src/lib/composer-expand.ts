@@ -44,6 +44,9 @@ export const publishComposerHeight = (composer: HTMLElement | null) => {
         const target = column.querySelector<HTMLElement>("[data-chat-messages-padding]")
         if (!target) return
         const height = entry.borderBoxSize[0].blockSize
+        // A hidden chat pane (content-visibility: hidden) reports 0; keep the last height
+        // so returning from Library does not rewrite --chat-composer-height and trigger a reflow.
+        if (height === 0) return
         if (target === lastTarget && height === lastHeight) return
         if (lastTarget && lastTarget !== target) {
             lastTarget.style.removeProperty("--chat-composer-height")

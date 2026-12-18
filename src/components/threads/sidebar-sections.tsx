@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils"
 import { Link, useNavigate } from "@tanstack/react-router"
 import { isAfter, isToday, isYesterday, subDays } from "date-fns"
 import { ChevronRight, Image, Loader2, Pin } from "lucide-react"
-import { type ReactNode, type RefObject, useEffect, useState } from "react"
+import { type ReactNode, type RefObject, memo, useEffect, useState } from "react"
 import { FolderItem } from "./folder-item"
 import { NewFolderButton } from "./new-folder-button"
 import { ThreadItem } from "./thread-item"
@@ -156,7 +156,7 @@ function ThreadsGroup({
     )
 }
 
-function LibraryLink() {
+const LibraryLink = memo(function LibraryLink() {
     const navigate = useNavigate()
 
     return (
@@ -164,6 +164,7 @@ function LibraryLink() {
             <Link
                 to="/library"
                 search={DEFAULT_LIBRARY_SEARCH}
+                preload={false}
                 className={cn(buttonVariants({ variant: "ghost" }), "h-8 w-full justify-start")}
                 onClick={(event) => {
                     event.preventDefault()
@@ -175,7 +176,7 @@ function LibraryLink() {
             </Link>
         </div>
     )
-}
+})
 
 export type FolderGroupActions = {
     isSelectionMode?: boolean
@@ -203,7 +204,7 @@ export type FolderGroupActions = {
     onOpenBulkDeleteDialog?: () => void
 }
 
-export function FoldersSection({
+export const FoldersSection = memo(function FoldersSection({
     projects,
     currentFolderId,
     isSelectionMode,
@@ -300,7 +301,7 @@ export function FoldersSection({
             </SidebarGroup>
         </Collapsible>
     )
-}
+})
 
 export type ThreadGroupActions = {
     isSelectionMode?: boolean
@@ -320,7 +321,7 @@ export type ThreadGroupActions = {
     onOpenBulkDeleteDialog?: () => void
 }
 
-export function ThreadSections({
+export const ThreadSections = memo(function ThreadSections({
     groupedThreads,
     activeThreadId,
     trailingItem,
@@ -359,7 +360,7 @@ export function ThreadSections({
             {...threadGroupActions}
         />
     ))
-}
+})
 
 export function LoadMoreThreadRow({
     isLoading,

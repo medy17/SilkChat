@@ -1,6 +1,15 @@
-import { createFileRoute, useHydrated, useParams } from "@tanstack/react-router"
+import { createFileRoute, useHydrated } from "@tanstack/react-router"
 import { AnimatePresence, MotionConfig, motion } from "motion/react"
-import { Suspense, startTransition, useEffect, useMemo, useRef, useState } from "react"
+import {
+    Suspense,
+    memo,
+    startTransition,
+    useCallback,
+    useEffect,
+    useMemo,
+    useRef,
+    useState
+} from "react"
 
 import { DevCrashPoint } from "@/components/dev/dev-crash-point"
 import { Header } from "@/components/header"
@@ -206,7 +215,9 @@ const getCachedChatTargetKey = (target: CachedChatTarget | null) => {
     }
 }
 
-function PersistentChatView({
+const DESKTOP_VIEW_TRANSITION = { duration: 0.28, ease: [0.16, 1, 0.3, 1] as const }
+
+const PersistentChatView = memo(function PersistentChatView({
     target,
     isActiveRoute
 }: {
@@ -236,7 +247,7 @@ function PersistentChatView({
         case "shared":
             return <SharedChatView.Component sharedThreadId={target.sharedThreadId} />
     }
-}
+})
 
 const getChatTargetView = (target: CachedChatTarget | null) => {
     switch (target?.kind) {
@@ -670,7 +681,6 @@ function ChatTransitionSkeleton({ target }: { target: CachedChatTarget | null })
 
 function ChatLayout() {
     const { data: session, isPending } = useSession()
-    const params = useParams({ strict: false })
     const location = useChatLayoutLocation()
     const isMobile = useIsMobile()
     const areHeaderActionsVisible = useHeaderActionsStore((state) =>
@@ -690,9 +700,8 @@ function ChatLayout() {
     const showSessionPendingState = isRoot && isSessionUnknown
     const showLandingPage = isRoot && !isSessionUnknown && !isSignedIn
 
-    const threadId = params.threadId
     const isLibraryRoute = location.pathname.startsWith("/library")
-    const activeLibrarySearch = isLibraryRoute
+    const parsedLibrarySearch = isLibraryRoute
         ? validateLibrarySearch(location.search as Record<string, unknown>)
         : undefined
     const currentChatTarget = useMemo(
@@ -701,6 +710,13 @@ function ChatLayout() {
     )
     const [cachedLibrarySearch, setCachedLibrarySearch] =
         useState<LibrarySearchState>(DEFAULT_LIBRARY_SEARCH)
+    // Preserve the cached object reference whenever the normalized URL search matches it,
+    // so toggling back to Library or re-rendering ChatLayout never defeats LibraryView's memo.
+    const stableLibrarySearch =
+        parsedLibrarySearch &&
+        !areLibrarySearchStatesEqual(cachedLibrarySearch, parsedLibrarySearch)
+            ? parsedLibrarySearch
+            : cachedLibrarySearch
     const [hasMountedLibrary, setHasMountedLibrary] = useState(false)
     const [cachedChatTarget, setCachedChatTarget] = useState<CachedChatTarget | null>(() => {
         if (typeof window === "undefined") return null
@@ -754,12 +770,15 @@ function ChatLayout() {
     const isInitialChatCovered = isSignedIn && !isLibraryRoute && initialCoverPhase !== "done"
     const showInitialChatSkeleton = isInitialChatCovered
 
-    // Reset the settle flag synchronously when a toggle starts (render-phase, not an effect) so
-    // the entering frame already defers the heavy pane instead of rendering it once and then
-    // hiding it. Guarded by the ref so it runs only on an actual route change, never on mount.
+    // Reset the settle flag synchronously when a desktop cross-fade starts (render-phase, not an
+    // effect) so the entering frame already defers the heavy pane instead of rendering it once and
+    // then hiding it. Mobile uses an instant hard swap, so it stays settled and never renders both
+    // panes in the same frame.
     if (previousIsLibraryRouteRef.current !== isLibraryRoute) {
         previousIsLibraryRouteRef.current = isLibraryRoute
-        setHasViewTransitionSettled(false)
+        if (!isMobile) {
+            setHasViewTransitionSettled(false)
+        }
     }
 
     useEffect(() => {
@@ -850,14 +869,14 @@ function ChatLayout() {
     }, [isInitialRootMount, isPending, session?.user])
 
     useEffect(() => {
-        if (!activeLibrarySearch) return
-        setCachedLibrarySearch((previous) =>
-            areLibrarySearchStatesEqual(previous, activeLibrarySearch)
-                ? previous
-                : activeLibrarySearch
-        )
-        setHasMountedLibrary(true)
-    }, [activeLibrarySearch])
+        if (!isLibraryRoute) return
+        if (stableLibrarySearch !== cachedLibrarySearch) {
+            setCachedLibrarySearch(stableLibrarySearch)
+        }
+        if (!hasMountedLibrary) {
+            setHasMountedLibrary(true)
+        }
+    }, [cachedLibrarySearch, hasMountedLibrary, isLibraryRoute, stableLibrarySearch])
 
     useEffect(() => {
         if (isLibraryRoute) return
@@ -1032,30 +1051,29 @@ function ChatLayout() {
     const isRenderedChatActiveRoute =
         !isLibraryRoute && areCachedChatTargetsEqual(chatTargetToRender, currentChatTarget)
 
-    // Mobile is used as a proxy for low-end hardware: skip the cross-fade entirely and
-    // hard-swap the panes. Both panes stay mounted, so an instant swap is essentially free
-    // and avoids re-rasterizing the (image-heavy, backdrop-blurred) layers on weak GPUs.
-    const viewTransition = isMobile
-        ? { duration: 0 }
-        : { duration: 0.28, ease: [0.16, 1, 0.3, 1] as const }
+    const handleViewTransitionComplete = useCallback(() => setHasViewTransitionSettled(true), [])
 
-    const handleViewTransitionComplete = () => setHasViewTransitionSettled(true)
+    // Mobile is used as a proxy for low-end hardware: skip the cross-fade and framer-motion
+    // entirely and hard-swap the panes synchronously. Both panes stay mounted, and the outgoing
+    // pane switches to content-visibility: hidden in the same frame so the two heavy trees never
+    // overlap in layout, paint, or compositing under the mobile sidebar scrim.
+    const isViewTransitionSettled = isMobile || hasViewTransitionSettled
 
     // Skip rendering the inactive pane while it's idle. Both panes stay mounted (instant swap,
     // preserved scroll/state) but the offscreen one is dropped from layout/paint/compositing,
     // which is what keeps the toggle cheap on content-heavy accounts.
-    const libraryContentHidden = !isLibraryRoute && hasViewTransitionSettled
-    const chatContentHidden = isLibraryRoute && hasViewTransitionSettled
+    const libraryContentHidden = !isLibraryRoute && isViewTransitionSettled
+    const chatContentHidden = isLibraryRoute && isViewTransitionSettled
 
-    // Defer the grid to its skeletons through the *first* Library entrance so reconciliation
-    // doesn't compete with the fade. Once mounted, the grid stays mounted (hidden via
-    // content-visibility), so re-entering must not remount it — otherwise already-loaded images
+    // Defer the grid to its skeletons through the *first* desktop Library entrance so
+    // reconciliation doesn't compete with the fade. Once mounted, the grid stays mounted (hidden
+    // via content-visibility), so re-entering must not remount it — otherwise already-loaded images
     // visibly reload.
-    if (isLibraryRoute && hasViewTransitionSettled) {
+    if (isLibraryRoute && isViewTransitionSettled) {
         hasLoadedLibraryGridRef.current = true
     }
     const deferLibraryHeavyContent =
-        isLibraryRoute && !hasViewTransitionSettled && !hasLoadedLibraryGridRef.current
+        !isMobile && isLibraryRoute && !hasViewTransitionSettled && !hasLoadedLibraryGridRef.current
 
     return (
         <OnboardingProvider>
@@ -1075,23 +1093,36 @@ function ChatLayout() {
                             {hasMountedLibrary || isLibraryRoute ? (
                                 <motion.div
                                     initial={false}
-                                    animate={{
-                                        opacity: isLibraryRoute ? 1 : 0,
-                                        y: isLibraryRoute ? 0 : 18
-                                    }}
-                                    transition={viewTransition}
-                                    onAnimationComplete={handleViewTransitionComplete}
+                                    animate={
+                                        isMobile
+                                            ? undefined
+                                            : {
+                                                  opacity: isLibraryRoute ? 1 : 0,
+                                                  y: isLibraryRoute ? 0 : 18
+                                              }
+                                    }
+                                    transition={isMobile ? undefined : DESKTOP_VIEW_TRANSITION}
+                                    onAnimationComplete={
+                                        isMobile ? undefined : handleViewTransitionComplete
+                                    }
                                     aria-hidden={!isLibraryRoute}
                                     className="absolute inset-0 min-h-0 overflow-hidden"
                                     style={{
-                                        pointerEvents: isLibraryRoute ? "auto" : "none",
+                                        pointerEvents: isMobile
+                                            ? undefined
+                                            : isLibraryRoute
+                                              ? "auto"
+                                              : "none",
+                                        zIndex: isMobile ? (isLibraryRoute ? 1 : 0) : undefined,
+                                        opacity: isMobile ? 1 : undefined,
+                                        transform: isMobile ? "none" : undefined,
                                         contentVisibility: libraryContentHidden
                                             ? "hidden"
                                             : "visible"
                                     }}
                                 >
                                     <LibraryView
-                                        search={activeLibrarySearch ?? cachedLibrarySearch}
+                                        search={stableLibrarySearch}
                                         deferHeavyContent={deferLibraryHeavyContent}
                                         isActive={isLibraryRoute}
                                     />
@@ -1100,16 +1131,29 @@ function ChatLayout() {
                             {chatTargetToRender ? (
                                 <motion.div
                                     initial={false}
-                                    animate={{
-                                        opacity: isLibraryRoute ? 0 : 1,
-                                        y: isLibraryRoute ? 18 : 0
-                                    }}
-                                    transition={viewTransition}
-                                    onAnimationComplete={handleViewTransitionComplete}
+                                    animate={
+                                        isMobile
+                                            ? undefined
+                                            : {
+                                                  opacity: isLibraryRoute ? 0 : 1,
+                                                  y: isLibraryRoute ? 18 : 0
+                                              }
+                                    }
+                                    transition={isMobile ? undefined : DESKTOP_VIEW_TRANSITION}
+                                    onAnimationComplete={
+                                        isMobile ? undefined : handleViewTransitionComplete
+                                    }
                                     aria-hidden={isLibraryRoute}
                                     className="absolute inset-0 flex min-h-0 flex-1 flex-col overflow-hidden"
                                     style={{
-                                        pointerEvents: isLibraryRoute ? "none" : "auto",
+                                        pointerEvents: isMobile
+                                            ? undefined
+                                            : isLibraryRoute
+                                              ? "none"
+                                              : "auto",
+                                        zIndex: isMobile ? (isLibraryRoute ? 0 : 1) : undefined,
+                                        opacity: isMobile ? 1 : undefined,
+                                        transform: isMobile ? "none" : undefined,
                                         contentVisibility: chatContentHidden ? "hidden" : "visible"
                                     }}
                                 >

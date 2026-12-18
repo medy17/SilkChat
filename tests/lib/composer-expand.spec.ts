@@ -61,6 +61,13 @@ describe("publishComposerHeight", () => {
         expect(paddingWrapper.style.getPropertyValue("--chat-composer-height")).toBe("124px")
         expect(column.style.getPropertyValue("--chat-composer-height")).toBe("")
 
+        // A hidden pane (content-visibility: hidden) reports 0; keep the last height.
+        callbacks[0](
+            [{ borderBoxSize: [{ blockSize: 0 }] } as unknown as ResizeObserverEntry],
+            {} as ResizeObserver
+        )
+        expect(paddingWrapper.style.getPropertyValue("--chat-composer-height")).toBe("124px")
+
         cleanup?.()
         expect(paddingWrapper.style.getPropertyValue("--chat-composer-height")).toBe("")
     })

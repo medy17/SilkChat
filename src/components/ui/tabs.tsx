@@ -32,11 +32,14 @@ function Tabs({
         [onValueChange, value]
     )
 
+    const selectionContextValue = React.useMemo(
+        () => ({ selectedValue, indicatorLayoutId: "tabs-selection-indicator" }),
+        [selectedValue]
+    )
+
     return (
         <LayoutGroup id={layoutGroupId}>
-            <TabsSelectionContext.Provider
-                value={{ selectedValue, indicatorLayoutId: "tabs-selection-indicator" }}
-            >
+            <TabsSelectionContext.Provider value={selectionContextValue}>
                 <TabsPrimitive.Root
                     data-slot="tabs"
                     className={cn("flex flex-col gap-2", className)}

@@ -35,7 +35,7 @@ import { useQuery } from "convex-helpers/react/cache"
 import { useMutation } from "convex/react"
 import { Check, HatGlasses, MessageCircle } from "lucide-react"
 import { AnimatePresence, motion } from "motion/react"
-import { useEffect, useRef, useState } from "react"
+import { memo, useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
 
 // How long the chip reads "Kept" before it leaves.
@@ -246,7 +246,7 @@ export function TemporaryChatStarterRow({ className }: { className?: string }) {
 
 // Floats above the composer for the whole temporary chat. Scroll to bottom splits off its
 // right side when it's needed, and the two merge back when it goes.
-export function TemporaryChatKeepChip({
+export const TemporaryChatKeepChip = memo(function TemporaryChatKeepChip({
     threadId,
     isTemporary,
     onKept
@@ -339,4 +339,4 @@ export function TemporaryChatKeepChip({
             )}
         </>
     )
-}
+})

@@ -1102,7 +1102,7 @@ const ModelCard = React.memo(function ModelCard({
     )
 })
 
-export function ModelSelector({
+export const ModelSelector = React.memo(function ModelSelector({
     selectedModel,
     onModelChange,
     className,
@@ -1966,5 +1966,5 @@ export function ModelSelector({
             </ResponsivePopoverContent>
         </ResponsivePopover>
     )
-}
+})
 import { useCurrentUserSettings } from "@/hooks/use-current-user-settings"

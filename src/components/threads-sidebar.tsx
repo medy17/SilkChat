@@ -20,7 +20,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { api } from "@/convex/_generated/api"
 import type { Id } from "@/convex/_generated/dataModel"
 import { useSession } from "@/hooks/auth-hooks"
-import { useChatLayoutLocation } from "@/hooks/use-layout-location"
+import { useChatLayoutLocationSelect } from "@/hooks/use-layout-location"
 import { useFunction } from "@/hooks/use-function"
 import { useInfiniteScroll } from "@/hooks/use-infinite-scroll"
 import { useIsMobile } from "@/hooks/use-mobile"
@@ -41,7 +41,7 @@ import { useNavigate, useParams } from "@tanstack/react-router"
 import { useConvex, useConvexAuth, useMutation, useQuery } from "convex/react"
 import { PlayCircle } from "lucide-react"
 import type { MouseEvent } from "react"
-import { useEffect, useMemo, useRef, useState } from "react"
+import { memo, useEffect, useMemo, useRef, useState } from "react"
 import { toast } from "sonner"
 import { ImageGenerationSidebar } from "./library/image-generation-sidebar"
 import { ImportThreadDialog } from "./threads/import-thread-button"
@@ -196,7 +196,13 @@ function DevToolsGroup({
 
 type SelectionScope = "thread" | "folder" | null
 
-export function ThreadsSidebar({ warmMobile }: { warmMobile: boolean }) {
+const EMPTY_THREAD_IDS: string[] = []
+
+export const ThreadsSidebar = memo(function ThreadsSidebar({
+    warmMobile
+}: {
+    warmMobile: boolean
+}) {
     const [showGradient, setShowGradient] = useState(false)
     const [commandKOpen, setCommandKOpen] = useState(false)
     const [importOpen, setImportOpen] = useState(false)
@@ -217,12 +223,13 @@ export function ThreadsSidebar({ warmMobile }: { warmMobile: boolean }) {
     const dialogsRef = useRef<SidebarDialogsHandle>(null)
     const { data: session } = useSession()
     const navigate = useNavigate()
-    const location = useChatLayoutLocation()
-    const isLibraryMode = location.pathname.startsWith("/library")
-    const librarySearch = isLibraryMode
-        ? validateLibrarySearch(location.search as Record<string, unknown>)
-        : null
-    const isLibraryArchiveView = librarySearch?.view === "archived"
+    const sidebarRouteState = useChatLayoutLocationSelect((location) => {
+        if (!location.pathname.startsWith("/library")) return "chat"
+        const librarySearch = validateLibrarySearch(location.search as Record<string, unknown>)
+        return librarySearch.view === "archived" ? "library-archived" : "library-active"
+    })
+    const isLibraryMode = sidebarRouteState !== "chat"
+    const isLibraryArchiveView = sidebarRouteState === "library-archived"
     const params = useParams({ strict: false }) as { threadId?: string; folderId?: string }
     const isMobile = useIsMobile()
     // Gate touch-vs-mouse interactions (context menu, long-press, Alt preview) on
@@ -458,6 +465,8 @@ export function ThreadsSidebar({ warmMobile }: { warmMobile: boolean }) {
 
         const handleScroll = () => {
             const { scrollTop, scrollHeight, clientHeight } = container
+            // Ignore hidden measurements when the thread list uses content-visibility: hidden.
+            if (clientHeight === 0) return
             const hasScrollableContent = scrollHeight > clientHeight
             const isScrolledToBottom = scrollHeight - scrollTop - clientHeight < 5
             setShowGradient(hasScrollableContent && !isScrolledToBottom)
@@ -768,6 +777,10 @@ export function ThreadsSidebar({ warmMobile }: { warmMobile: boolean }) {
         setShowBulkMoveDialog(true)
     })
 
+    const handleOpenBulkDeleteDialog = useFunction(() => {
+        setShowBulkDeleteDialog(true)
+    })
+
     const handleConfirmBulkMove = useFunction(async () => {
         if (selectedThreadsCount === 0) return
 
@@ -832,6 +845,14 @@ export function ThreadsSidebar({ warmMobile }: { warmMobile: boolean }) {
     const handleImportClick = useFunction(() => {
         setImportDialogJobId(activeImportJob?._id ?? null)
         setImportOpen(true)
+    })
+
+    const handleImportedThread = useFunction((threadId: Id<"threads">) => {
+        setOpenMobile(false)
+        navigate({
+            to: "/thread/$threadId",
+            params: { threadId }
+        })
     })
 
     const handleSearchClick = useFunction(() => {
@@ -911,7 +932,9 @@ export function ThreadsSidebar({ warmMobile }: { warmMobile: boolean }) {
                     activeThreadId={params.threadId}
                     nestedThreadSelectionMode={isThreadSelectionMode || isDesktopSelectionPreview}
                     selectedThreadIds={
-                        isThreadSelectionMode || isDesktopSelectionPreview ? selectedThreadIds : []
+                        isThreadSelectionMode || isDesktopSelectionPreview
+                            ? selectedThreadIds
+                            : EMPTY_THREAD_IDS
                     }
                     canBulkTogglePin={canBulkTogglePin}
                     areAllSelectedPinned={areAllSelectedPinned}
@@ -927,7 +950,7 @@ export function ThreadsSidebar({ warmMobile }: { warmMobile: boolean }) {
                     onStartThreadSelection={handleStartSelection}
                     onBulkTogglePin={handleBulkTogglePin}
                     onOpenBulkMoveDialog={handleOpenBulkMoveDialog}
-                    onOpenBulkDeleteDialog={() => setShowBulkDeleteDialog(true)}
+                    onOpenBulkDeleteDialog={handleOpenBulkDeleteDialog}
                 />
                 {allThreads.length > 0 && (
                     <ThreadSections
@@ -937,7 +960,7 @@ export function ThreadsSidebar({ warmMobile }: { warmMobile: boolean }) {
                         selectedThreadIds={
                             isThreadSelectionMode || isDesktopSelectionPreview
                                 ? selectedThreadIds
-                                : []
+                                : EMPTY_THREAD_IDS
                         }
                         canBulkTogglePin={canBulkTogglePin}
                         areAllSelectedPinned={areAllSelectedPinned}
@@ -950,7 +973,7 @@ export function ThreadsSidebar({ warmMobile }: { warmMobile: boolean }) {
                         onStartSelection={handleStartSelection}
                         onBulkTogglePin={handleBulkTogglePin}
                         onOpenBulkMoveDialog={handleOpenBulkMoveDialog}
-                        onOpenBulkDeleteDialog={() => setShowBulkDeleteDialog(true)}
+                        onOpenBulkDeleteDialog={handleOpenBulkDeleteDialog}
                         trailingItem={
                             status === "CanLoadMore" || status === "LoadingMore" ? (
                                 <LoadMoreThreadRow
@@ -981,14 +1004,24 @@ export function ThreadsSidebar({ warmMobile }: { warmMobile: boolean }) {
                 >
                     <SidebarContent
                         ref={scrollContainerRef}
+                        aria-hidden={isLibraryMode}
+                        style={
+                            isMobile
+                                ? {
+                                      zIndex: isLibraryMode ? 0 : 1,
+                                      contentVisibility: isLibraryMode ? "hidden" : "visible"
+                                  }
+                                : undefined
+                        }
                         className={cn(
                             "scrollbar-hide absolute inset-0 overscroll-contain",
                             isMobile
                                 ? "transition-none"
                                 : "transition-[opacity,transform] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]",
-                            isLibraryMode
-                                ? "pointer-events-none -translate-x-4 opacity-0"
-                                : "translate-x-0 opacity-100"
+                            !isMobile &&
+                                (isLibraryMode
+                                    ? "pointer-events-none -translate-x-4 opacity-0"
+                                    : "translate-x-0 opacity-100")
                         )}
                     >
                         {shouldShowDevTools && (
@@ -1006,11 +1039,20 @@ export function ThreadsSidebar({ warmMobile }: { warmMobile: boolean }) {
 
                     <div
                         aria-hidden={!isLibraryMode}
+                        style={
+                            isMobile
+                                ? {
+                                      zIndex: isLibraryMode ? 1 : 0,
+                                      contentVisibility: isLibraryMode ? "visible" : "hidden"
+                                  }
+                                : undefined
+                        }
                         className={cn(
                             "absolute inset-0 flex flex-col bg-sidebar",
-                            isLibraryMode
-                                ? "pointer-events-auto visible"
-                                : "pointer-events-none invisible"
+                            !isMobile &&
+                                (isLibraryMode
+                                    ? "pointer-events-auto visible"
+                                    : "pointer-events-none invisible")
                         )}
                     >
                         <div
@@ -1019,9 +1061,10 @@ export function ThreadsSidebar({ warmMobile }: { warmMobile: boolean }) {
                                 isMobile
                                     ? "transition-none"
                                     : "transition-[opacity,transform] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]",
-                                isLibraryMode
-                                    ? "translate-x-0 opacity-100"
-                                    : "translate-x-4 opacity-0"
+                                !isMobile &&
+                                    (isLibraryMode
+                                        ? "translate-x-0 opacity-100"
+                                        : "translate-x-4 opacity-0")
                             )}
                         >
                             <ImageGenerationSidebar disabled={isLibraryArchiveView} />
@@ -1043,7 +1086,7 @@ export function ThreadsSidebar({ warmMobile }: { warmMobile: boolean }) {
                         onSelectAllThreads={handleSelectAllThreads}
                         onBulkTogglePin={handleBulkTogglePin}
                         onOpenBulkMoveDialog={handleOpenBulkMoveDialog}
-                        onOpenBulkDeleteDialog={() => setShowBulkDeleteDialog(true)}
+                        onOpenBulkDeleteDialog={handleOpenBulkDeleteDialog}
                         onExitSelectionMode={handleExitSelectionMode}
                     />
                 )}
@@ -1073,15 +1116,9 @@ export function ThreadsSidebar({ warmMobile }: { warmMobile: boolean }) {
                 projects={resolvedProjects}
                 jobId={importDialogJobId}
                 onJobIdChange={setImportDialogJobId}
-                onImported={(threadId) => {
-                    setOpenMobile(false)
-                    navigate({
-                        to: "/thread/$threadId",
-                        params: { threadId }
-                    })
-                }}
+                onImported={handleImportedThread}
             />
             <CommandK open={commandKOpen} onOpenChange={setCommandKOpen} />
         </>
     )
-}
+})

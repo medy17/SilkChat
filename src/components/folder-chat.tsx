@@ -3,7 +3,7 @@ import { getThreadDraftKey } from "@/lib/thread-drafts"
 import { BranchIcon } from "@/components/brand-icons"
 import { FolderHero } from "@/components/folder-hero"
 import { Messages, type MessagesHandle } from "@/components/messages"
-import { MultimodalInput } from "@/components/multimodal-input"
+import { ChatRouteActiveProvider, MultimodalInput } from "@/components/multimodal-input"
 import { SignupMessagePrompt } from "@/components/signup-message-prompt"
 import { StickToBottomButton } from "@/components/stick-to-bottom-button"
 import { api } from "@/convex/_generated/api"
@@ -33,7 +33,16 @@ import { Link, useLocation } from "@tanstack/react-router"
 import { format } from "date-fns"
 import { Clock, Pin } from "lucide-react"
 import { AnimatePresence, motion } from "motion/react"
-import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
+import {
+    memo,
+    useCallback,
+    useDeferredValue,
+    useEffect,
+    useLayoutEffect,
+    useMemo,
+    useRef,
+    useState
+} from "react"
 
 interface FolderChatProps {
     folderId: Id<"projects">
@@ -43,15 +52,21 @@ interface FolderChatProps {
 const getThreadActivityTime = (thread: { createdAt: number; updatedAt?: number }) =>
     thread.updatedAt ?? thread.createdAt
 
-export function FolderChat({ folderId, isActiveRoute = true }: FolderChatProps) {
+export const FolderChat = memo(function FolderChat({
+    folderId,
+    isActiveRoute = true
+}: FolderChatProps) {
     const { selectedModel, setSelectedModel, reasoningEffort, setReasoningEffort } = useModelStore()
     const { threadId } = useThreadSync({ routeThreadId: undefined })
     const messagesRef = useRef<MessagesHandle>(null)
+    const handleScrollToBottom = useCallback(() => {
+        messagesRef.current?.scrollToBottom("smooth")
+    }, [])
     const [isJumpToBottomVisible, setIsJumpToBottomVisible] = useState(false)
     const { themeState } = useThemeStore()
     const mode = themeState.currentMode
     const { data: session, isPending } = useSession()
-    const location = useLocation()
+    const isRootPath = useLocation({ select: (location) => location.pathname === "/" })
     const defaultModelId = useDefaultModelId()
     const userSettings = useCurrentUserSettings(session?.user?.id, isPending)
     const resolvedUserSettings =
@@ -181,8 +196,6 @@ export function FolderChat({ folderId, isActiveRoute = true }: FolderChatProps) 
     }
 
     const RecentThreads = () => {
-        const isRootPath = location.pathname === "/"
-
         const recentThreads = useDiskCachedPaginatedQuery(
             api.threads.getThreadsByProject,
             {
@@ -363,16 +376,17 @@ export function FolderChat({ folderId, isActiveRoute = true }: FolderChatProps) 
                                 transition={{ duration: 0.2 }}
                                 className="mt-8 w-full"
                             >
-                                <MultimodalInput
-                                    onSubmit={handleInputSubmitWithScroll}
-                                    status={composerStatus}
-                                    threadId={threadId}
-                                    folderId={folderId}
-                                    isActive={isActiveRoute}
-                                    threadHasPdfAttachments={threadHasPdfAttachments}
-                                    messages={deferredMessages}
-                                    expandAnchor="top"
-                                />
+                                <ChatRouteActiveProvider value={isActiveRoute}>
+                                    <MultimodalInput
+                                        onSubmit={handleInputSubmitWithScroll}
+                                        status={composerStatus}
+                                        threadId={threadId}
+                                        folderId={folderId}
+                                        threadHasPdfAttachments={threadHasPdfAttachments}
+                                        messages={deferredMessages}
+                                        expandAnchor="top"
+                                    />
+                                </ChatRouteActiveProvider>
                             </motion.div>
                         </div>
                         <div className={cn("w-full", getChatWidthClass(chatWidth), "px-4")}>
@@ -395,22 +409,21 @@ export function FolderChat({ folderId, isActiveRoute = true }: FolderChatProps) 
                             <div className="pointer-events-auto">
                                 <StickToBottomButton
                                     isVisible={isJumpToBottomVisible}
-                                    scrollToBottom={() =>
-                                        messagesRef.current?.scrollToBottom("smooth")
-                                    }
+                                    scrollToBottom={handleScrollToBottom}
                                 />
                             </div>
                         </div>
                         <div ref={publishComposerHeight} className="relative z-10 w-full">
-                            <MultimodalInput
-                                onSubmit={handleInputSubmitWithScroll}
-                                status={composerStatus}
-                                threadId={threadId}
-                                folderId={folderId}
-                                isActive={isActiveRoute}
-                                threadHasPdfAttachments={threadHasPdfAttachments}
-                                messages={deferredMessages}
-                            />
+                            <ChatRouteActiveProvider value={isActiveRoute}>
+                                <MultimodalInput
+                                    onSubmit={handleInputSubmitWithScroll}
+                                    status={composerStatus}
+                                    threadId={threadId}
+                                    folderId={folderId}
+                                    threadHasPdfAttachments={threadHasPdfAttachments}
+                                    messages={deferredMessages}
+                                />
+                            </ChatRouteActiveProvider>
                         </div>
                         <div
                             aria-hidden="true"
@@ -421,5 +434,5 @@ export function FolderChat({ folderId, isActiveRoute = true }: FolderChatProps) 
             </AnimatePresence>
         </div>
     )
-}
+})
 import { useCurrentUserSettings } from "@/hooks/use-current-user-settings"

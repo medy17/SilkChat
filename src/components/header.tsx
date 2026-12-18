@@ -2,7 +2,7 @@ import { PrototypeCreditsQuickView } from "@/components/credits/prototype-credit
 import { Button } from "@/components/ui/button"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { useSession } from "@/hooks/auth-hooks"
-import { useChatLayoutLocation } from "@/hooks/use-layout-location"
+import { useChatLayoutLocationSelect } from "@/hooks/use-layout-location"
 import { useShowContextualDevTools } from "@/lib/dev-tools"
 import { useHeaderActionsStore } from "@/lib/header-actions-store"
 import { HEADER_POPOVER_SIDE_OFFSET, useHeaderToolbarSlotStore } from "@/lib/header-toolbar-slot"
@@ -10,27 +10,104 @@ import { isNewChatPath } from "@/lib/last-chat-route"
 import { cn } from "@/lib/utils"
 import { useNavigate } from "@tanstack/react-router"
 import { ChevronLeft, Plus } from "lucide-react"
+import { memo, useCallback } from "react"
 import { TemporaryChatLifecycle } from "./temporary-chat-control"
 import { ThemeSwitcher } from "./themes/theme-switcher"
 import { SidebarShortcutsHelper } from "./threads/sidebar-shortcuts-helper"
 import { SidebarTrigger, useSidebar } from "./ui/sidebar"
 import { UserButton } from "./user-button"
 
-export function Header() {
+const HeaderRightActions = memo(function HeaderRightActions({
+    hasPageToolbar,
+    isMobile,
+    areHeaderActionsVisible,
+    userId,
+    isSessionPending,
+    shouldShowDevCreditPlanToggle,
+    onToggleActionsCollapsed
+}: {
+    hasPageToolbar: boolean
+    isMobile: boolean
+    areHeaderActionsVisible: boolean
+    userId: string | undefined
+    isSessionPending: boolean
+    shouldShowDevCreditPlanToggle: boolean
+    onToggleActionsCollapsed: () => void
+}) {
+    return (
+        <>
+            {/* A narrow page toolbar keeps the bar to one row by dropping these. */}
+            <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className={cn(
+                    "size-8 rounded-[var(--radius-md)]",
+                    hasPageToolbar && "@3xl/app-header-bar:inline-flex hidden"
+                )}
+                onClick={onToggleActionsCollapsed}
+                aria-expanded={areHeaderActionsVisible}
+                aria-label={areHeaderActionsVisible ? "Hide Header Actions" : "Show Header Actions"}
+            >
+                <ChevronLeft
+                    className={cn(
+                        "h-4 w-4 transition-transform duration-300",
+                        areHeaderActionsVisible && "rotate-180"
+                    )}
+                />
+            </Button>
+            <div
+                className={cn(
+                    "flex items-center gap-2 overflow-hidden transition-all duration-300 ease-out",
+                    hasPageToolbar && "@3xl/app-header-bar:flex hidden",
+                    areHeaderActionsVisible
+                        ? "max-w-72 opacity-100"
+                        : "invisible -mr-2 max-w-0 opacity-0"
+                )}
+                aria-hidden={!areHeaderActionsVisible}
+            >
+                {userId && (
+                    <PrototypeCreditsQuickView
+                        userId={userId}
+                        isAuthLoading={isSessionPending}
+                        enabled={areHeaderActionsVisible}
+                        shouldShowDevCreditPlanToggle={shouldShowDevCreditPlanToggle}
+                    />
+                )}
+                {!isMobile && <SidebarShortcutsHelper />}
+                <ThemeSwitcher
+                    buttonVariant="ghost"
+                    popoverSideOffset={HEADER_POPOVER_SIDE_OFFSET}
+                />
+            </div>
+            <div className="h-4 w-px bg-border" />
+            <UserButton />
+        </>
+    )
+})
+
+export const Header = memo(function Header() {
     const { isMobile, openMobile, state: sidebarState } = useSidebar()
     const isMobileActionsCollapsed = useHeaderActionsStore((state) => state.isMobileCollapsed)
     const isDesktopActionsCollapsed = useHeaderActionsStore((state) => state.isDesktopCollapsed)
     const toggleActionsCollapsed = useHeaderActionsStore((state) => state.toggleCollapsed)
     const { data: session, isPending: isSessionPending } = useSession()
-    const location = useChatLayoutLocation()
+    // On mobile while the sidebar sheet covers the header, nothing route-dependent is rendered.
+    // Returning a constant sentinel keeps Header from re-rendering during the sidebar toggle.
+    const routeState = useChatLayoutLocationSelect((location) => {
+        if (isMobile && openMobile) return "mobile-covered"
+        const isLibrary = location.pathname.startsWith("/library")
+        const isNew = isNewChatPath(location.pathname)
+        return `${isLibrary ? "L" : "C"}:${isNew ? "N" : "T"}`
+    })
     const navigate = useNavigate()
     const showContextualDevTools = useShowContextualDevTools()
     const shouldShowDevCreditPlanToggle = showContextualDevTools && Boolean(session?.user?.id)
 
     const showTrigger = isMobile ? !openMobile : true
     const isSidebarCollapsed = isMobile ? !openMobile : sidebarState === "collapsed"
-    const isLibraryRoute = location.pathname.startsWith("/library")
-    const isNewChat = isNewChatPath(location.pathname)
+    const isLibraryRoute = routeState.startsWith("L:")
+    const isNewChat = routeState.endsWith(":N")
     const setToolbarSlot = useHeaderToolbarSlotStore((state) => state.setElement)
     // The library portals its search, filters, and view controls into the bar.
     const hasPageToolbar = isLibraryRoute && !!session?.user?.id && !isMobile
@@ -44,6 +121,10 @@ export function Header() {
     const areHeaderActionsVisible = isMobile
         ? !isMobileActionsCollapsed
         : !isDesktopActionsCollapsed
+
+    const handleToggleActionsCollapsed = useCallback(() => {
+        toggleActionsCollapsed(isMobile ? "mobile" : "desktop")
+    }, [isMobile, toggleActionsCollapsed])
 
     const handleNewChat = () => {
         if (isNewChat) return
@@ -129,59 +210,18 @@ export function Header() {
                                 <div className="@3xl/app-header-bar:block hidden h-4 w-px shrink-0 bg-border" />
                             </>
                         )}
-                        {/* A narrow page toolbar keeps the bar to one row by dropping these. */}
-                        <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            className={cn(
-                                "size-8 rounded-[var(--radius-md)]",
-                                hasPageToolbar && "@3xl/app-header-bar:inline-flex hidden"
-                            )}
-                            onClick={() => toggleActionsCollapsed(isMobile ? "mobile" : "desktop")}
-                            aria-expanded={areHeaderActionsVisible}
-                            aria-label={
-                                areHeaderActionsVisible
-                                    ? "Hide Header Actions"
-                                    : "Show Header Actions"
-                            }
-                        >
-                            <ChevronLeft
-                                className={cn(
-                                    "h-4 w-4 transition-transform duration-300",
-                                    areHeaderActionsVisible && "rotate-180"
-                                )}
-                            />
-                        </Button>
-                        <div
-                            className={cn(
-                                "flex items-center gap-2 overflow-hidden transition-all duration-300 ease-out",
-                                hasPageToolbar && "@3xl/app-header-bar:flex hidden",
-                                areHeaderActionsVisible
-                                    ? "max-w-72 opacity-100"
-                                    : "invisible -mr-2 max-w-0 opacity-0"
-                            )}
-                            aria-hidden={!areHeaderActionsVisible}
-                        >
-                            {session?.user?.id && (
-                                <PrototypeCreditsQuickView
-                                    userId={session.user.id}
-                                    isAuthLoading={isSessionPending}
-                                    enabled={areHeaderActionsVisible}
-                                    shouldShowDevCreditPlanToggle={shouldShowDevCreditPlanToggle}
-                                />
-                            )}
-                            {!isMobile && <SidebarShortcutsHelper />}
-                            <ThemeSwitcher
-                                buttonVariant="ghost"
-                                popoverSideOffset={HEADER_POPOVER_SIDE_OFFSET}
-                            />
-                        </div>
-                        <div className="h-4 w-px bg-border" />
-                        <UserButton />
+                        <HeaderRightActions
+                            hasPageToolbar={hasPageToolbar}
+                            isMobile={isMobile}
+                            areHeaderActionsVisible={areHeaderActionsVisible}
+                            userId={session?.user?.id}
+                            isSessionPending={isSessionPending}
+                            shouldShowDevCreditPlanToggle={shouldShowDevCreditPlanToggle}
+                            onToggleActionsCollapsed={handleToggleActionsCollapsed}
+                        />
                     </div>
                 </div>
             </header>
         </>
     )
-}
+})

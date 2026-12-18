@@ -47,6 +47,7 @@ import { useQuery as useConvexQuery } from "convex-helpers/react/cache"
 import { AnimatePresence, LayoutGroup, motion } from "motion/react"
 import {
     type ReactNode,
+    memo,
     useCallback,
     useDeferredValue,
     useEffect,
@@ -56,7 +57,11 @@ import {
     useState
 } from "react"
 import { FullPageDropOverlay } from "./full-page-drop-overlay"
-import { MultimodalInput, type MultimodalInputRef } from "./multimodal-input"
+import {
+    ChatRouteActiveProvider,
+    MultimodalInput,
+    type MultimodalInputRef
+} from "./multimodal-input"
 import { PandaMascot } from "./panda-mascot"
 import { SignupMessagePrompt } from "./signup-message-prompt"
 import { StickToBottomButton } from "./stick-to-bottom-button"
@@ -127,6 +132,41 @@ function EmptyChatGreeting({ children }: { children: ReactNode }) {
         </motion.div>
     )
 }
+
+// Keep the pill LayoutGroup isolated from ChatContent re-renders (such as Chat <-> Library
+// route activation flips) so Framer Motion never measures on swap while retaining all
+// original layout="position" animations on any real pill or companion change.
+const ChatBottomPillRow = memo(function ChatBottomPillRow({
+    threadId,
+    isTemporaryThread,
+    isJumpToBottomVisible,
+    onKept,
+    onScrollToBottom
+}: {
+    threadId: string | undefined
+    isTemporaryThread: boolean
+    isJumpToBottomVisible: boolean
+    onKept: () => void
+    onScrollToBottom: () => void
+}) {
+    return (
+        <LayoutGroup>
+            <div className="pointer-events-auto relative flex items-center justify-center gap-2">
+                <TemporaryChatKeepChip
+                    threadId={threadId}
+                    isTemporary={isTemporaryThread}
+                    onKept={onKept}
+                />
+                <StickToBottomButton
+                    isVisible={isJumpToBottomVisible}
+                    scrollToBottom={onScrollToBottom}
+                    inPillRow
+                    splitsFromCompanion={isTemporaryThread}
+                />
+            </div>
+        </LayoutGroup>
+    )
+})
 
 function ChatComposerOverlay({ isEmpty, children }: { isEmpty: boolean; children: ReactNode }) {
     const isTallViewport = useMediaQuery("(min-height: 820px)", {
@@ -377,6 +417,14 @@ const ChatContent = ({ threadId: routeThreadId, folderId, isActiveRoute = true }
         multimodalInputRef.current?.insertQuote(selection)
     }, [])
 
+    const handleTemporaryChatKept = useCallback(() => {
+        multimodalInputRef.current?.focus()
+    }, [])
+
+    const handleScrollToBottom = useCallback(() => {
+        messagesRef.current?.scrollToBottom("smooth")
+    }, [])
+
     const isEmpty = displayMessages.length === 0 && !threadId
     const isTemporaryDraft =
         useTemporaryChatStore((state) => state.draftEnabled) && !threadId && !folderId
@@ -623,12 +671,9 @@ const ChatContent = ({ threadId: routeThreadId, folderId, isActiveRoute = true }
     }
 
     return (
-        <motion.div
+        <div
             ref={chatColumnRef}
             data-chat-column
-            initial={false}
-            animate={{ opacity: 1 }}
-            transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
             className="relative flex h-[calc(100dvh-var(--app-header-height))] flex-col"
         >
             <FullPageDropOverlay
@@ -779,23 +824,13 @@ const ChatContent = ({ threadId: routeThreadId, folderId, isActiveRoute = true }
                             )}
                             {/* Keep and Scroll to bottom share a row: the second splits off
                                 the first and they make room for each other. */}
-                            <LayoutGroup>
-                                <div className="pointer-events-auto relative flex items-center justify-center gap-2">
-                                    <TemporaryChatKeepChip
-                                        threadId={threadId}
-                                        isTemporary={isTemporaryThread}
-                                        onKept={() => multimodalInputRef.current?.focus()}
-                                    />
-                                    <StickToBottomButton
-                                        isVisible={isJumpToBottomVisible}
-                                        scrollToBottom={() =>
-                                            messagesRef.current?.scrollToBottom("smooth")
-                                        }
-                                        inPillRow
-                                        splitsFromCompanion={isTemporaryThread}
-                                    />
-                                </div>
-                            </LayoutGroup>
+                            <ChatBottomPillRow
+                                threadId={threadId}
+                                isTemporaryThread={isTemporaryThread}
+                                isJumpToBottomVisible={isJumpToBottomVisible}
+                                onKept={handleTemporaryChatKept}
+                                onScrollToBottom={handleScrollToBottom}
+                            />
                         </motion.div>
                     )}
                 </AnimatePresence>
@@ -804,24 +839,25 @@ const ChatContent = ({ threadId: routeThreadId, folderId, isActiveRoute = true }
                     ref={publishComposerHeight}
                     className={isEmpty ? "w-full max-w-4xl" : "relative z-10 w-full"}
                 >
-                    <MultimodalInput
-                        ref={multimodalInputRef}
-                        onSubmit={handleInputSubmitWithScroll}
-                        status={composerStatus}
-                        threadId={threadId}
-                        folderId={folderId}
-                        isActive={isActiveRoute}
-                        showIntentShortcuts={isEmpty && selectedPersona.source === "default"}
-                        showTemporaryChatOption={isEmpty && !threadId && !folderId}
-                        threadHasPdfAttachments={threadHasPdfAttachments}
-                        messages={deferredMessages}
-                        isThreadHydrated={isHydrationSettled}
-                        onInputActivityChange={isEmpty ? setIsComposerActive : undefined}
-                        onIntentChange={isEmpty ? setComposerIntent : undefined}
-                        onFilesAdded={isEmpty ? handleFilesAdded : undefined}
-                        onRecordingChange={isEmpty ? setIsRecordingVoice : undefined}
-                        onExpandedChange={isEmpty ? setIsComposerExpanded : undefined}
-                    />
+                    <ChatRouteActiveProvider value={isActiveRoute}>
+                        <MultimodalInput
+                            ref={multimodalInputRef}
+                            onSubmit={handleInputSubmitWithScroll}
+                            status={composerStatus}
+                            threadId={threadId}
+                            folderId={folderId}
+                            showIntentShortcuts={isEmpty && selectedPersona.source === "default"}
+                            showTemporaryChatOption={isEmpty && !threadId && !folderId}
+                            threadHasPdfAttachments={threadHasPdfAttachments}
+                            messages={deferredMessages}
+                            isThreadHydrated={isHydrationSettled}
+                            onInputActivityChange={isEmpty ? setIsComposerActive : undefined}
+                            onIntentChange={isEmpty ? setComposerIntent : undefined}
+                            onFilesAdded={isEmpty ? handleFilesAdded : undefined}
+                            onRecordingChange={isEmpty ? setIsRecordingVoice : undefined}
+                            onExpandedChange={isEmpty ? setIsComposerExpanded : undefined}
+                        />
+                    </ChatRouteActiveProvider>
                 </div>
                 {!isEmpty && (
                     <div
@@ -830,11 +866,11 @@ const ChatContent = ({ threadId: routeThreadId, folderId, isActiveRoute = true }
                     />
                 )}
             </ChatComposerOverlay>
-        </motion.div>
+        </div>
     )
 }
 
-export const Chat = ({ threadId, folderId, isActiveRoute = true }: ChatProps) => {
+export const Chat = memo(function Chat({ threadId, folderId, isActiveRoute = true }: ChatProps) {
     return <ChatContent threadId={threadId} folderId={folderId} isActiveRoute={isActiveRoute} />
-}
+})
 import { useCurrentUserSettings } from "@/hooks/use-current-user-settings"

@@ -83,7 +83,7 @@ import {
     Sparkles,
     X
 } from "lucide-react"
-import { useEffect, useMemo, useRef, useState } from "react"
+import { memo, useEffect, useMemo, useRef, useState } from "react"
 import { toast } from "sonner"
 import { useGenerationStore } from "./generation-store"
 import {
@@ -249,7 +249,11 @@ const getFileSha256 = async (file: File) => {
 // How long a chip keeps its phrases lit before they fade out.
 const PROMPT_FLASH_HOLD_MS = 10_000
 
-export function ImageGenerationSidebar({ disabled = false }: { disabled?: boolean }) {
+export const ImageGenerationSidebar = memo(function ImageGenerationSidebar({
+    disabled = false
+}: {
+    disabled?: boolean
+}) {
     const { token } = useToken()
     const creditPlan = useCreditAccess((state) => state.plan)
     const isStaff = useCreditAccess((state) => state.isStaff)
@@ -2294,7 +2298,7 @@ export function ImageGenerationSidebar({ disabled = false }: { disabled?: boolea
             </AlertDialog>
         </div>
     )
-}
+})
 
 // One setting on a model's page: the same label-over-segments shape as the
 // run's aspect ratio and resolution.
