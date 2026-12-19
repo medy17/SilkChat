@@ -87,6 +87,27 @@ export const DECISION_MODEL = {
 
 export const GOOGLE_MODELS: SharedModel[] = [
     {
+        id: "gemini-helium",
+        name: "Gemini Helium",
+        addedOn: "2026-12-19",
+        shortName: "Helium",
+        shortDescription:
+            "Google's latest high-efficiency Gemini model for fast coding, parallel workflows, and dense multimodal work with compact outputs",
+        description:
+            "Google's latest high-efficiency Gemini model, tuned for tighter reasoning traces and lower latency across million-token contexts of text, images, audio, video, and PDFs. It avoids redundant file reads and keeps outputs concise, with thinking controls scaling down to instant. Strongest on iterative coding and bug fixing, parallel multi-step workflows, and high-volume knowledge work.",
+        developer: "Google",
+        releaseOrder: 20261218,
+        adapters: googleTextAdapters("gemini-helium"),
+        ...AI_STUDIO_ROUTING,
+        abilities: ["reasoning", "vision", "function_calling", "native_pdf", "effort_control"],
+        contextLength: 1_048_576,
+        maxTokens: 65_536,
+        inputUsdPer1MTokens: 1.5,
+        outputUsdPer1MTokens: 7.5,
+        reasoningEfforts: [...GOOGLE_MINIMAL_REASONING_EFFORTS],
+        defaultReasoningEffort: "medium"
+    },
+    {
         id: "gemini-4-neon",
         name: "Gemini 4 Neon",
         addedOn: "2026-11-20",
@@ -113,9 +134,9 @@ export const GOOGLE_MODELS: SharedModel[] = [
         addedOn: "2026-11-13",
         shortName: "4 Hydrogen",
         shortDescription:
-            "Google's high-efficiency Gemini 4 model for iterative coding, tool-heavy work, and quick UI prototypes",
+            "Google's previous high-efficiency Gemini 4 model for iterative coding, tool-heavy work, and quick UI prototypes",
         description:
-            "Google's high-efficiency Gemini 4 model, tuned to follow requested tone, format, and rules closely and to call the right tools with fewer round trips. It makes focused edits, reads and searches in parallel, and stays within its permissions when blocked. Strongest on iterative coding and debugging, quick web and UI prototypes, and knowledge work across PDFs, spreadsheets, audio, and video.",
+            "Google's previous high-efficiency Gemini 4 model, tuned to follow requested tone, format, and rules closely and to call the right tools with fewer round trips. It makes focused edits, reads and searches in parallel, and stays within its permissions when blocked. Strongest on iterative coding and debugging, quick web and UI prototypes, and knowledge work across PDFs, spreadsheets, audio, and video.",
         developer: "Google",
         releaseOrder: 20261112,
         adapters: googleTextAdapters("gemini-4-hydrogen"),
@@ -126,7 +147,8 @@ export const GOOGLE_MODELS: SharedModel[] = [
         inputUsdPer1MTokens: 1.5,
         outputUsdPer1MTokens: 7.5,
         reasoningEfforts: ["low", "medium", "high"],
-        defaultReasoningEffort: "medium"
+        defaultReasoningEffort: "medium",
+        replacementId: "gemini-helium"
     },
     {
         id: "gemini-4-carbon",
@@ -213,10 +235,9 @@ export const GOOGLE_MODELS: SharedModel[] = [
         name: "Gemini 3.8 Flash",
         addedOn: "2026-09-02",
         shortName: "3.8 Flash",
-        shortDescription:
-            "Previous Flash workhorse for coding and specialized multi-step reasoning",
+        shortDescription: "Earlier Flash workhorse for coding and specialized multi-step reasoning",
         description:
-            "Google's previous multimodal workhorse for software engineering, tool use, and specialized multi-step reasoning. It handles million-token contexts across text, images, audio, video, and files, with configurable thinking for complex workflows that still benefit from Flash-tier latency.",
+            "Google's earlier multimodal workhorse for software engineering, tool use, and specialized multi-step reasoning. It handles million-token contexts across text, images, audio, video, and files, with configurable thinking for complex workflows that still benefit from Flash-tier latency.",
         developer: "Google",
         releaseOrder: 20260902,
         adapters: googleTextAdapters("gemini-3.8-flash"),
@@ -251,6 +272,7 @@ export const GOOGLE_MODELS: SharedModel[] = [
         reasoningEfforts: ["low", "medium", "high"],
         defaultReasoningEffort: "medium",
         ...FREE_UP_TO_LOW_REASONING_ACCESS,
+        legacy: true,
         sunsetOn: "2027-01-28",
         replacementId: "gemini-3.8-flash"
     },
