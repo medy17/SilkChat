@@ -4,6 +4,48 @@ const openRouterTextAdapters = (modelId: string): RegistryKey[] => [`openrouter:
 
 export const MISTRAL_MODELS: SharedModel[] = [
     {
+        id: "mistral-5-flash",
+        name: "Mistral 5 Flash",
+        addedOn: "2026-12-19",
+        shortName: "Mistral 5 Flash",
+        shortDescription:
+            "Open-weight Mistral 5 preview with image input, always-on reasoning, and a million-token context",
+        description:
+            "Mistral 5 Flash is an open-weight preview from Mistral AI's fifth generation, a mixture-of-experts model of about 422B parameters with roughly 24B active per token. It always reasons before answering, reads images, and holds a million-token context at a very low token price, which suits coding sessions, tool-driven research, and analysis across long documents.",
+        releaseOrder: 20261217,
+        adapters: openRouterTextAdapters("mistralai/mistral-5-flash"),
+        abilities: ["reasoning", "vision", "function_calling", "effort_control"],
+        contextLength: 1_048_576,
+        maxTokens: 262_144,
+        inputUsdPer1MTokens: 0.084,
+        outputUsdPer1MTokens: 0.24,
+        supportsDisablingReasoning: false,
+        reasoningEfforts: ["low", "high"],
+        defaultReasoningEffort: "high",
+        developer: "Mistral AI"
+    },
+    {
+        id: "mistral-5-nano",
+        name: "Mistral 5 Nano",
+        addedOn: "2026-12-19",
+        shortName: "Mistral 5 Nano",
+        shortDescription:
+            "Compact open-weight Mistral 5 preview for low-latency reasoning with image input",
+        description:
+            "Mistral 5 Nano is the compact open-weight preview of Mistral AI's fifth generation, a mixture-of-experts model of about 95B parameters with roughly 7B active per token. It always reasons, reads images, and keeps a million-token context, with low effort trimming its thinking for quick replies. It suits high-volume chat, image questions, and coding help where response time matters.",
+        releaseOrder: 20261217,
+        adapters: openRouterTextAdapters("mistralai/mistral-5-nano"),
+        abilities: ["reasoning", "vision", "function_calling", "effort_control"],
+        contextLength: 1_048_576,
+        maxTokens: 262_144,
+        inputUsdPer1MTokens: 0.042,
+        outputUsdPer1MTokens: 0.12,
+        supportsDisablingReasoning: false,
+        reasoningEfforts: ["low", "high"],
+        defaultReasoningEffort: "high",
+        developer: "Mistral AI"
+    },
+    {
         id: "mistral-large-4",
         name: "Mistral Large 4",
         addedOn: "2026-10-06",
@@ -11,7 +53,7 @@ export const MISTRAL_MODELS: SharedModel[] = [
         shortDescription:
             "Preview of Mistral's trillion-parameter flagship with vision and a million-token context",
         description:
-            "Mistral Large 4 is a public preview of Mistral AI's new flagship, a mixture-of-experts model of about 1.05T parameters with roughly 50B active per token and a dedicated vision encoder. It reasons by default, reads images, and holds a million-token context, which suits long-document analysis, multilingual writing, and work across large codebases.",
+            "Mistral Large 4 is a public preview of Mistral AI's Large-tier flagship, a mixture-of-experts model of about 1.05T parameters with roughly 50B active per token and a dedicated vision encoder. It reasons by default, reads images, and holds a million-token context, which suits long-document analysis, multilingual writing, and work across large codebases.",
         releaseOrder: 20261006,
         adapters: openRouterTextAdapters("mistralai/mistral-large-4-0"),
         abilities: ["reasoning", "vision", "function_calling", "effort_control"],
@@ -67,6 +109,7 @@ export const MISTRAL_MODELS: SharedModel[] = [
         supportsDisablingReasoning: true,
         reasoningEfforts: ["off", "high"],
         defaultReasoningEffort: "off",
-        developer: "Mistral AI"
+        developer: "Mistral AI",
+        replacementId: "mistral-5-nano"
     }
 ]
