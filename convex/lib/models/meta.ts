@@ -4,14 +4,52 @@ const openRouterTextAdapters = (modelId: string): RegistryKey[] => [`openrouter:
 
 export const META_MODELS: SharedModel[] = [
     {
+        id: "muse-glimmer-1.5",
+        name: "Muse Glimmer 1.5",
+        addedOn: "2026-12-19",
+        shortName: "Muse Glimmer 1.5",
+        shortDescription:
+            "Meta's dense 30B open-weight Muse model for local coding agents, with video input",
+        description:
+            "Muse Glimmer 1.5 is a dense 30B open-weight model from Meta Superintelligence Labs, sized to run on a single consumer GPU. It reads text, images, and video, reasons with adjustable effort, and calls tools. It suits coding agents and automations that need to run locally, plus inexpensive multimodal chat.",
+        releaseOrder: 20261218,
+        adapters: openRouterTextAdapters("meta/muse-glimmer-1.5"),
+        abilities: ["reasoning", "vision", "function_calling", "effort_control"],
+        reasoningEfforts: ["low", "medium", "high"],
+        defaultReasoningEffort: "medium",
+        developer: "Meta",
+        customIcon: "meta"
+    },
+    {
+        id: "muse-ember-1.1",
+        name: "Muse Ember 1.1",
+        addedOn: "2026-12-19",
+        shortName: "Muse Ember 1.1",
+        shortDescription:
+            "Meta's lightweight Muse execution model for coding subtasks, document processing, and quick replies",
+        description:
+            "Muse Ember 1.1 is the latest checkpoint of Meta's smallest Muse model, an execution model that runs the steps agents repeat all day at a low token price. It reads text, images, audio, video, and PDFs within a million-token context. It suits coding subtasks, document processing, and fast chat replies, with Muse Wonder or Muse Spark taking the deeper reasoning.",
+        releaseOrder: 20261208,
+        adapters: openRouterTextAdapters("meta/muse-ember-1.1"),
+        abilities: ["reasoning", "vision", "function_calling", "native_pdf", "effort_control"],
+        contextLength: 1_048_576,
+        maxTokens: 943_718,
+        inputUsdPer1MTokens: 0.07,
+        outputUsdPer1MTokens: 0.35,
+        reasoningEfforts: ["minimal", "low", "medium", "high"],
+        defaultReasoningEffort: "high",
+        developer: "Meta",
+        customIcon: "meta"
+    },
+    {
         id: "muse-ember",
         name: "Muse Ember",
         addedOn: "2026-11-20",
         shortName: "Muse Ember",
         shortDescription:
-            "Meta's smallest Muse model for high-volume tool calls, routing, extraction, and long-document parsing",
+            "Meta's previous small Muse model for high-volume tool calls, routing, extraction, and long-document parsing",
         description:
-            "Muse Ember is Meta's smallest and most efficient Muse model, and the first trained with Muse Wonder Full. It reads text, images, audio, video, and PDFs within a million-token context and keeps costs low across the many repeated steps of a workflow. It suits the high-volume end of agent work: tool calls, coding subtasks, routing, extraction, and parsing long documents.",
+            "Muse Ember is the original release of Meta's smallest Muse model, and the first trained with Muse Wonder Full. It reads text, images, audio, video, and PDFs within a million-token context and keeps costs low across the many repeated steps of a workflow. It suits the high-volume end of agent work: tool calls, coding subtasks, routing, extraction, and parsing long documents.",
         releaseOrder: 20261109,
         adapters: openRouterTextAdapters("meta/muse-ember"),
         abilities: ["reasoning", "vision", "function_calling", "native_pdf", "effort_control"],
@@ -22,7 +60,10 @@ export const META_MODELS: SharedModel[] = [
         reasoningEfforts: ["minimal", "low", "medium", "high"],
         defaultReasoningEffort: "high",
         developer: "Meta",
-        customIcon: "meta"
+        customIcon: "meta",
+        replacementId: "muse-ember-1.1",
+        nudgeToReplacement: true,
+        nudgeMessages: ["{to} is the newer Ember and costs 30% less per token than {from}."]
     },
     {
         id: "muse-spark-open",
@@ -94,9 +135,9 @@ export const META_MODELS: SharedModel[] = [
         addedOn: "2026-11-20",
         shortName: "Muse Glimmer 30B",
         shortDescription:
-            "Meta's dense 30B open-weight Muse model for local agents and inexpensive multimodal chat",
+            "Meta's earlier dense 30B open-weight Muse model for local agents and inexpensive multimodal chat",
         description:
-            "Muse Glimmer 30B is Meta's dense open-weight Muse model, distilled from Muse Spark and released under Apache 2.0. It reads text and images within a 131K-token context, reasons with adjustable effort, and handles tool calls dependably. Small enough for a single consumer GPU, it suits local agent workflows, math-heavy reasoning, and inexpensive multimodal chat.",
+            "Muse Glimmer 30B is Meta's earlier dense open-weight Muse model, distilled from Muse Spark and released under Apache 2.0. It reads text and images within a 131K-token context, reasons with adjustable effort, and handles tool calls dependably. Small enough for a single consumer GPU, it suits local agent workflows, math-heavy reasoning, and inexpensive multimodal chat.",
         releaseOrder: 20260810,
         adapters: openRouterTextAdapters("meta/muse-glimmer-30b"),
         preferredOpenRouterProviders: ["modelrun", "together"],
@@ -108,7 +149,8 @@ export const META_MODELS: SharedModel[] = [
         reasoningEfforts: ["low", "medium", "high"],
         defaultReasoningEffort: "medium",
         developer: "Meta",
-        customIcon: "meta"
+        customIcon: "meta",
+        replacementId: "muse-glimmer-1.5"
     },
     {
         id: "muse-spark-1.2",
