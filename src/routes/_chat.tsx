@@ -19,7 +19,7 @@ import { OnboardingProvider } from "@/components/onboarding/onboarding-provider"
 import { PROMPT_EDITOR_MIN_HEIGHT_CLASS } from "@/lib/prompt-editor-layout"
 import { ThreadsSidebar } from "@/components/threads-sidebar"
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar"
-import { Skeleton } from "@/components/ui/skeleton"
+import { ChatSkeletonBlock } from "@/components/ui/chat-skeleton-block"
 import { api } from "@/convex/_generated/api"
 import type { Id } from "@/convex/_generated/dataModel"
 import { useSession } from "@/hooks/auth-hooks"
@@ -260,17 +260,6 @@ const getChatTargetView = (target: CachedChatTarget | null) => {
         default:
             return ChatView
     }
-}
-
-function ChatSkeletonBlock({ className }: { className: string }) {
-    return (
-        <Skeleton
-            className={cn(
-                "animate-[shimmer_1.15s_infinite_linear] bg-[linear-gradient(to_right,var(--muted)_25%,var(--accent)_50%,var(--muted)_75%)] bg-size-[200%_100%]",
-                className
-            )}
-        />
-    )
 }
 
 function ChatInitialSkeleton({

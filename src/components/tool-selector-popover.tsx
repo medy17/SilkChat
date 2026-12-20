@@ -715,10 +715,11 @@ export const ToolSelectorPopover = memo(
                                     />
                                 </label>
                             )}
-                            {skillPicker.visible && (
+                            {(skillPicker.visible || skillPicker.loading) && (
                                 <SkillsFlyoutRow
                                     selectedNames={skillPicker.selectedNames}
                                     locked={skillPicker.locked}
+                                    loading={skillPicker.loading}
                                     onOpen={() => setPickingSkills(true)}
                                 />
                             )}

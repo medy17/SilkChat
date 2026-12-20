@@ -3,6 +3,7 @@ import { useCreditAccess } from "@/components/credits/credit-access-runtime"
 import { PromptInputAction } from "@/components/prompt-kit/prompt-input"
 import { ToolSelectorPopover } from "@/components/tool-selector-popover"
 import { Button } from "@/components/ui/button"
+import { ChatSkeletonBlock } from "@/components/ui/chat-skeleton-block"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
@@ -377,20 +378,24 @@ function MobileSkillsRow({ threadId, onClose }: { threadId?: string; onClose: ()
     const picker = useChatSkillPicker(threadId)
     const [expanded, setExpanded] = useState(false)
     const switchId = useId()
-    if (!picker.visible) return null
+    if (!picker.visible && !picker.loading) return null
 
-    const summary = (
+    const summary = picker.loading ? (
+        <span aria-hidden="true" className="flex min-w-0 flex-1 justify-end">
+            <ChatSkeletonBlock className="h-3 w-20 rounded-[var(--radius-sm)]" />
+        </span>
+    ) : (
         <span className="min-w-0 flex-1 truncate text-right text-muted-foreground text-xs">
             {summarizeSkillNames(picker.selectedNames, 1) ?? "None"}
         </span>
     )
-    if (picker.locked) {
+    if (picker.locked || picker.loading) {
         return (
             <div className={cn(mobileMenuRowClassName, "cursor-default hover:bg-transparent")}>
                 <Puzzle className="size-4 shrink-0" />
                 <span className="shrink-0">Skills</span>
                 {summary}
-                <FlyoutLock />
+                {picker.locked ? <FlyoutLock /> : <ChevronDown className="size-4 shrink-0" />}
             </div>
         )
     }

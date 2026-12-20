@@ -1,5 +1,6 @@
 import { AnimatedCollapsible } from "@/components/ui/animated-collapsible"
 import { CommandGroup, CommandItem, CommandList } from "@/components/ui/command"
+import { ChatSkeletonBlock } from "@/components/ui/chat-skeleton-block"
 import { Switch } from "@/components/ui/switch"
 import { MAX_SKILLS_PER_CHAT } from "@/convex/lib/skill_bundle"
 import { cn } from "@/lib/utils"
@@ -153,27 +154,42 @@ const FLYOUT_ROW_ACTION_CLASS =
 export function SkillsFlyoutRow({
     selectedNames,
     locked,
+    loading = false,
     onOpen
 }: {
     selectedNames: string[]
     locked: boolean
+    loading?: boolean
     onOpen: () => void
 }) {
     const label = (
         <span className="min-w-0">
             <span className="block font-medium text-sm">Skills</span>
-            <span className="line-clamp-2 text-muted-foreground text-xs">
-                {summarizeSkillNames(selectedNames) ??
-                    (locked ? "None in this chat" : "None for this chat")}
-            </span>
+            {loading ? (
+                <span aria-hidden="true" className="flex h-4 items-center">
+                    <ChatSkeletonBlock className="h-3 w-40 rounded-[var(--radius-sm)]" />
+                </span>
+            ) : (
+                <span className="line-clamp-2 text-muted-foreground text-xs">
+                    {summarizeSkillNames(selectedNames) ??
+                        (locked ? "None in this chat" : "None for this chat")}
+                </span>
+            )}
         </span>
     )
 
-    if (locked) {
+    if (locked || loading) {
         return (
             <div className={cn(FLYOUT_ROW_CLASS, "border-border border-b")}>
                 {label}
-                <FlyoutLock />
+                {locked ? (
+                    <FlyoutLock />
+                ) : (
+                    <ChevronRight
+                        aria-hidden="true"
+                        className="size-4 shrink-0 text-muted-foreground"
+                    />
+                )}
             </div>
         )
     }
