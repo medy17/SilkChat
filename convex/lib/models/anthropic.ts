@@ -14,6 +14,52 @@ const anthropicTextAdapters = (modelId: string): RegistryKey[] => {
 
 export const ANTHROPIC_MODELS: SharedModel[] = [
     {
+        id: "claude-opus-5.6",
+        name: "Claude Opus 5.6",
+        addedOn: "2026-12-22",
+        shortName: "Opus 5.6",
+        shortDescription:
+            "Anthropic's latest Opus-class Claude for deep codebase audits, complex document analysis, and spatial and 3D work",
+        description:
+            "Claude Opus 5.6 is Anthropic's latest Opus-class flagship, pairing always-on adaptive thinking with sharper vision and spatial reasoning. It stays focused through hours-long coding and debugging sessions with minimal steering, traces root causes across large repositories, and handles dense finance and legal documents. It shines on complex refactors, visual and 3D work, and demanding research.",
+        developer: "Anthropic",
+        releaseOrder: 20261221,
+        adapters: anthropicTextAdapters("claude-opus-5-6"),
+        explicitPromptCaching: true,
+        abilities: ["reasoning", "vision", "function_calling", "native_pdf", "effort_control"],
+        knowledgeCutoff: "2026-10-31",
+        contextLength: 1_000_000,
+        maxTokens: 128_000,
+        inputUsdPer1MTokens: 4,
+        outputUsdPer1MTokens: 20,
+        supportsDisablingReasoning: false,
+        reasoningEfforts: ["low", "medium", "high"],
+        defaultReasoningEffort: "medium"
+    },
+    {
+        id: "claude-sonnet-5.6",
+        name: "Claude Sonnet 5.6",
+        addedOn: "2026-12-22",
+        shortName: "Sonnet 5.6",
+        shortDescription:
+            "Anthropic's latest Sonnet-class Claude for everyday coding, bug fixes, and high-volume document and analysis work",
+        description:
+            "Claude Sonnet 5.6 is Anthropic's latest Sonnet-class release for everyday engineering and professional work. It keeps adaptive thinking on with adjustable effort, follows multistep terminal and tool workflows reliably, and reads text, images, and PDFs across a million-token context. It excels at well-scoped feature work, bug fixes, data analysis, and polished documents.",
+        developer: "Anthropic",
+        releaseOrder: 20261221,
+        adapters: anthropicTextAdapters("claude-sonnet-5-6"),
+        explicitPromptCaching: true,
+        abilities: ["reasoning", "vision", "function_calling", "native_pdf", "effort_control"],
+        knowledgeCutoff: "2026-10-31",
+        contextLength: 1_000_000,
+        maxTokens: 128_000,
+        inputUsdPer1MTokens: 2,
+        outputUsdPer1MTokens: 10,
+        supportsDisablingReasoning: false,
+        reasoningEfforts: ["low", "medium", "high"],
+        defaultReasoningEffort: "medium"
+    },
+    {
         id: "claude-haiku-5.5",
         name: "Claude Haiku 5.5",
         addedOn: "2026-10-08",
@@ -39,9 +85,10 @@ export const ANTHROPIC_MODELS: SharedModel[] = [
         name: "Claude Sonnet 5.5",
         addedOn: "2026-09-28",
         shortName: "Sonnet 5.5",
-        shortDescription: "Everyday Claude for coding, agent work, and polished documents",
+        shortDescription:
+            "Previous Sonnet-class Claude for coding, tool workflows, and polished documents",
         description:
-            "Claude Sonnet 5.5 is Anthropic's Sonnet-class model for everyday work. It builds features, fixes bugs, and creates documents, slides, and spreadsheets. Thinking stays on, with effort control for balancing depth and response time.",
+            "Claude Sonnet 5.5 is Anthropic's previous Sonnet-class model for everyday work. It builds features, fixes bugs, and creates documents, slides, and spreadsheets. Thinking stays on, with effort control for balancing depth and response time.",
         developer: "Anthropic",
         releaseOrder: 20260928,
         adapters: anthropicTextAdapters("claude-sonnet-5-5"),
@@ -53,7 +100,8 @@ export const ANTHROPIC_MODELS: SharedModel[] = [
         outputUsdPer1MTokens: 10,
         supportsDisablingReasoning: false,
         reasoningEfforts: ["low", "medium", "high"],
-        defaultReasoningEffort: "high"
+        defaultReasoningEffort: "high",
+        replacementId: "claude-sonnet-5.6"
     },
     {
         id: "claude-opus-5.5",
@@ -61,9 +109,9 @@ export const ANTHROPIC_MODELS: SharedModel[] = [
         addedOn: "2026-09-22",
         shortName: "Opus 5.5",
         shortDescription:
-            "Premium Opus-class Claude for complex coding, reasoning, and extended agent work",
+            "Previous Opus-class Claude for complex coding, reasoning, and long multi-step work",
         description:
-            "Claude Opus 5.5 is Anthropic's premium Opus-class model for demanding reasoning, coding, and extended agent work. It handles multi-step changes across large codebases, follows complex instructions, and analyzes images and documents alongside text.",
+            "Claude Opus 5.5 is Anthropic's previous Opus-class model for demanding reasoning, coding, and extended multi-step work. It handles changes across large codebases, follows complex instructions, and analyzes images and documents alongside text.",
         developer: "Anthropic",
         releaseOrder: 20260922,
         adapters: anthropicTextAdapters("claude-opus-5-5"),
@@ -75,7 +123,8 @@ export const ANTHROPIC_MODELS: SharedModel[] = [
         outputUsdPer1MTokens: 20,
         supportsDisablingReasoning: false,
         reasoningEfforts: ["low", "medium", "high"],
-        defaultReasoningEffort: "high"
+        defaultReasoningEffort: "high",
+        replacementId: "claude-opus-5.6"
     },
     {
         id: "claude-fable-5.2",
@@ -227,6 +276,7 @@ export const ANTHROPIC_MODELS: SharedModel[] = [
         explicitPromptCaching: true,
         abilities: ["reasoning", "vision", "function_calling", "native_pdf", "effort_control"],
         supportsDisablingReasoning: true,
+        legacy: true,
         replacementId: "claude-opus-5"
     },
     {
