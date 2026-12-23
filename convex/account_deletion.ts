@@ -1431,7 +1431,7 @@ export const processAccountDeletionJob = internalAction({
 
             await deleteSupermemoryContainer(userId)
 
-            await ctx.runAction(internal.computers_node.deleteComputerForUser, { userId })
+            await ctx.runAction(internal.computer_actions.deleteComputerForUser, { userId })
 
             await deleteAuthUser(ctx, prepared.authId ?? auth?.authId)
 

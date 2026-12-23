@@ -1,14 +1,9 @@
-"use node"
-
-import { Drive, Sandbox } from "@vercel/sandbox"
-import type { BetterAuthOptions } from "better-auth"
 import { ConvexError, v } from "convex/values"
 import { internal } from "./_generated/api"
 import type { Doc } from "./_generated/dataModel"
 import { type ActionCtx, action, internalAction } from "./_generated/server"
-import { authComponent } from "./auth"
 import { assertAccountNotDeletingForAction } from "./lib/account_deletion_gate"
-import { getComputerKeyEnv, getComputerKeyRoutes } from "./lib/computer_keys"
+import { getComputerKeyEnv, getComputerKeyRoutes } from "./lib/sandbox/computer_keys"
 import {
     COMPUTER_ARTIFACT_ROOT,
     COMPUTER_IDLE_SLEEP_MS,
@@ -25,7 +20,7 @@ import {
     isComputerBillingWindowDue,
     resolveComputerCommandTimeout,
     resolveComputerWorkingDirectory
-} from "./lib/computer_policy"
+} from "./lib/sandbox/computer_policy"
 import { decryptKey } from "./lib/encryption"
 import { getUserIdentity } from "./lib/identity"
 import {
@@ -34,37 +29,43 @@ import {
     estimateComputerSessionReservationMicrousd,
     getComputerStorageLimits,
     sandboxSessionNeedsStop
-} from "./lib/sandbox_billing"
-import { isMissingSandboxError, isSandboxUnresponsiveError } from "./lib/sandbox_errors"
-import { CODE_EXECUTION_ARTIFACT_DIRECTORY_ENV } from "./lib/tools/code_execution_artifacts"
+} from "./lib/sandbox/billing"
 import {
-    collectCommandOutput,
-    exportSandboxArtifacts,
-    getVercelSandboxCredentials
-} from "./lib/tools/code_execution_node"
+    type SandboxHandle,
+    createDriveIfMissing,
+    createSandbox,
+    deleteDrive,
+    deleteSandbox,
+    getSandbox,
+    getVercelSandboxCredentials,
+    isMissingSandboxError,
+    isSandboxRefusal,
+    isSandboxUnresponsiveError,
+    listSandboxSessions,
+    runCommandAwake,
+    runSandboxCommand,
+    stopSandboxSession,
+    updateSandboxNetworkPolicy
+} from "./lib/sandbox/api"
+import { CODE_EXECUTION_ARTIFACT_DIRECTORY_ENV } from "./lib/sandbox/artifacts"
+import { exportSandboxArtifacts } from "./lib/sandbox/export"
+import { settleFinishedCodeExecutions } from "./lib/sandbox/runner"
+import { refreshMathTemplate } from "./lib/sandbox/math_kit_template"
 import { getConfiguredHostedUsageLimits } from "./lib/usage_metering"
 
 type ComputerRecord = Doc<"computers">
 
 const SESSION_RESERVATION_MINUTES = COMPUTER_SESSION_TIMEOUT_MS / 60_000
 const DRIVE_MEASURE_TIMEOUT_MS = 15_000
+const ARTIFACT_DIRECTORY_TIMEOUT_MS = 15_000
 
 const getErrorMessage = (error: unknown, fallback = "Computer operation failed") =>
     error instanceof Error ? error.message : fallback
 
-const requireCredentials = () => {
-    const credentials = getVercelSandboxCredentials()
-    if (!credentials) throw new Error("Vercel Sandbox is not configured")
-    return credentials
-}
-
-const getComputerSandbox = async (record: ComputerRecord) => {
+/** Null when the sandbox no longer exists. */
+const findComputerSandbox = async (record: ComputerRecord, options: { wake: boolean }) => {
     try {
-        return await Sandbox.get({
-            ...requireCredentials(),
-            name: record.sandboxName,
-            resume: false
-        })
+        return await getSandbox(record.sandboxName, options)
     } catch (error) {
         if (isMissingSandboxError(error)) return null
         throw error
@@ -82,29 +83,20 @@ const loadKeyRoutes = async (ctx: ActionCtx, userId: string) => {
     return routes.flat()
 }
 
-/** A Drive's size is fixed, and asking for an existing one at another size is an error. */
-const getComputerDrive = (record: ComputerRecord) => {
-    const params = { ...requireCredentials(), name: record.driveName }
-    return record.driveMaxBytes === undefined
-        ? Drive.get(params)
-        : Drive.getOrCreate({ ...params, maxSize: record.driveMaxBytes })
-}
-
 const createComputerSandbox = async (ctx: ActionCtx, record: ComputerRecord) => {
-    const credentials = requireCredentials()
-    const drive = await getComputerDrive(record)
-    const routes = await loadKeyRoutes(ctx, record.userId)
-    return await Sandbox.create({
-        ...credentials,
+    // A Drive that predates plan limits has no recorded size, and it always exists already.
+    if (record.driveMaxBytes !== undefined) {
+        await createDriveIfMissing(record.driveName, record.driveMaxBytes)
+    }
+    return await createSandbox({
         name: record.sandboxName,
-        resources: { vcpus: 1 },
-        timeout: COMPUTER_SESSION_TIMEOUT_MS,
+        timeoutMs: COMPUTER_SESSION_TIMEOUT_MS,
         persistent: true,
         // SilkChat owns the retention rules. A Vercel expiry would silently empty the computer.
         snapshotExpiration: 0,
         keepLastSnapshots: { count: 1, expiration: 0 },
-        networkPolicy: buildComputerNetworkPolicy(routes),
-        mounts: { [COMPUTER_WORKSPACE_PATH]: drive },
+        networkPolicy: buildComputerNetworkPolicy(await loadKeyRoutes(ctx, record.userId)),
+        drives: { [COMPUTER_WORKSPACE_PATH]: record.driveName },
         tags: { app: "silkchat", feature: "computer", record: record._id }
     })
 }
@@ -145,7 +137,7 @@ const openComputerBilling = async (ctx: ActionCtx, record: ComputerRecord) => {
 const settleComputerBilling = async (
     ctx: ActionCtx,
     record: ComputerRecord,
-    sandbox: Sandbox | null
+    sandbox: SandboxHandle | null
 ) => {
     if (!record.billingMessageKey) return
     if (!sandbox) {
@@ -160,7 +152,10 @@ const settleComputerBilling = async (
     let settledMicrousd = record.reservedMicrousd
     try {
         settledMicrousd = calculateSandboxUsageMicrousd(
-            await collectSandboxSessionUsage(sandbox, record.billingStartedAt ?? 0)
+            await collectSandboxSessionUsage(
+                listSandboxSessions(sandbox.name),
+                record.billingStartedAt ?? 0
+            )
         )
     } catch (error) {
         console.error("Failed to meter computer session", error)
@@ -176,14 +171,15 @@ const settleComputerBilling = async (
 }
 
 /** Reads the Drive's used size. Only call this on a running session, as a command wakes it. */
-const measureComputerDrive = async (sandbox: Sandbox) => {
+const measureComputerDrive = async (sandbox: SandboxHandle) => {
     try {
-        const result = await sandbox.runCommand({
-            cmd: "df",
+        const { stdout } = await runSandboxCommand(sandbox.sessionId, {
+            command: "df",
             args: ["-B1", "--output=used", COMPUTER_WORKSPACE_PATH],
             timeoutMs: DRIVE_MEASURE_TIMEOUT_MS
         })
-        const used = Number((await result.stdout()).trim().split("\n").pop())
+        // Not Number(), which would read missing output as an empty Drive.
+        const used = Number.parseInt(stdout.trim().split("\n").pop() ?? "", 10)
         return Number.isFinite(used) ? used : undefined
     } catch (error) {
         console.error("Failed to measure computer storage", error)
@@ -192,44 +188,42 @@ const measureComputerDrive = async (sandbox: Sandbox) => {
 }
 
 const stopComputerSession = async (ctx: ActionCtx, record: ComputerRecord) => {
-    const sandbox = await getComputerSandbox(record)
+    const sandbox = await findComputerSandbox(record, { wake: false })
     if (sandbox && sandboxSessionNeedsStop(sandbox.status)) {
         const driveUsedBytes =
             sandbox.status === "running" ? await measureComputerDrive(sandbox) : undefined
-        const stopped = await sandbox.stop()
+        const { snapshot } = await stopSandboxSession(sandbox.sessionId)
         await ctx.runMutation(internal.computers.recordComputerStorage, {
             computerId: record._id,
             driveUsedBytes,
-            snapshotBytes: stopped.snapshot?.sizeBytes
+            snapshotBytes: snapshot?.sizeBytes
         })
     }
     await settleComputerBilling(ctx, record, sandbox)
-    return sandbox
 }
 
-const deleteComputerSandbox = async (sandbox: Sandbox | null) => {
-    try {
-        await sandbox?.delete({ deleteOrphanSnapshots: true })
-    } catch (error) {
-        if (!isMissingSandboxError(error)) throw error
-    }
+const ignoreMissing = (error: unknown) => {
+    if (!isMissingSandboxError(error)) throw error
 }
 
-const purgeComputer = async (ctx: ActionCtx, userId: string) => {
-    const record = await ctx.runMutation(internal.computers.claimComputerDeletion, { userId })
+const deleteComputerSandbox = (record: ComputerRecord) =>
+    deleteSandbox(record.sandboxName).catch(ignoreMissing)
+
+/** With `lastUsedAt`, leaves the computer alone if it has been used or replaced since. */
+const purgeComputer = async (ctx: ActionCtx, userId: string, lastUsedAt?: number) => {
+    const record = await ctx.runMutation(internal.computers.claimComputerDeletion, {
+        userId,
+        lastUsedAt
+    })
     if (!record) return
-    await deleteComputerSandbox(await stopComputerSession(ctx, record))
-    try {
-        const drive = await Drive.get({ ...requireCredentials(), name: record.driveName })
-        await drive.delete()
-    } catch (error) {
-        if (!isMissingSandboxError(error)) throw error
-    }
+    await stopComputerSession(ctx, record)
+    await deleteComputerSandbox(record)
+    await deleteDrive(record.driveName).catch(ignoreMissing)
     await ctx.runMutation(internal.computers.removeComputerRecord, { computerId: record._id })
 }
 
 const scheduleIdleSleep = (ctx: ActionCtx, record: ComputerRecord, activityLeaseId: string) =>
-    ctx.scheduler.runAfter(COMPUTER_IDLE_SLEEP_MS, internal.computers_node.suspendIdleComputer, {
+    ctx.scheduler.runAfter(COMPUTER_IDLE_SLEEP_MS, internal.computer_actions.suspendIdleComputer, {
         computerId: record._id,
         activityLeaseId
     })
@@ -258,16 +252,32 @@ const LOST_COMMAND_MESSAGE =
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 /** Sends the sandbox any key change it hasn't received. A sleeping sandbox gets it on waking. */
-const applyPendingKeyChange = async (ctx: ActionCtx, record: ComputerRecord, sandbox: Sandbox) => {
-    if (!hasPendingComputerKeyChange(record)) return
-    const appliedAt = Date.now()
-    await sandbox.update({
-        networkPolicy: buildComputerNetworkPolicy(await loadKeyRoutes(ctx, record.userId))
+const applyPendingKeyChange = async (
+    ctx: ActionCtx,
+    record: ComputerRecord,
+    sandbox: SandboxHandle
+) => {
+    // The record may be seconds old by now, and the keys may have changed since.
+    const current = await ctx.runQuery(internal.computers.getComputerForUser, {
+        userId: record.userId
     })
-    await ctx.runMutation(internal.computers.markComputerKeysApplied, {
-        computerId: record._id,
-        appliedAt
-    })
+    let pending = current !== null && hasPendingComputerKeyChange(current)
+    try {
+        while (pending) {
+            const appliedAt = Date.now()
+            await updateSandboxNetworkPolicy(
+                sandbox,
+                buildComputerNetworkPolicy(await loadKeyRoutes(ctx, record.userId))
+            )
+            pending = await ctx.runMutation(internal.computers.markComputerKeysApplied, {
+                computerId: record._id,
+                appliedAt
+            })
+        }
+    } catch (error) {
+        console.error("Failed to apply computer key change", error)
+        throw new Error(KEY_CHANGE_FAILED_MESSAGE)
+    }
 }
 
 const acquireComputerExecution = async (ctx: ActionCtx, userId: string, executionId: string) => {
@@ -289,9 +299,9 @@ const recoverUnresponsiveJoinedSandbox = async (
     ctx: ActionCtx,
     record: ComputerRecord,
     executionId: string,
-    sandbox: Sandbox,
-    prepare: (sandbox: Sandbox) => Promise<void>
-): Promise<{ stuck: false; sandbox: Sandbox } | { stuck: true; error: unknown }> => {
+    sandbox: SandboxHandle,
+    prepare: (sandbox: SandboxHandle) => Promise<void>
+): Promise<{ stuck: false; sandbox: SandboxHandle } | { stuck: true; error: unknown }> => {
     const deadline = Date.now() + COMPUTER_WAIT_TIMEOUT_MS
     while (true) {
         const claim = await ctx.runMutation(internal.computers.claimComputerRecovery, {
@@ -311,42 +321,24 @@ const recoverUnresponsiveJoinedSandbox = async (
             await sleep(COMPUTER_WAIT_POLL_MS)
             continue
         }
-        if (claim.status === "recover") {
-            await sandbox.stop()
-            const restarted = await getComputerSandbox(record)
-            if (!restarted) {
-                throw new Error(UNAVAILABLE_MESSAGES.unavailable)
-            }
-            try {
-                await prepare(restarted)
-            } catch (retryError) {
-                if (isSandboxUnresponsiveError(retryError)) {
-                    return { stuck: true, error: retryError }
-                }
-                throw retryError
-            }
+        // Anyone else finds the VM already restarted by the command that claimed the recovery.
+        const isLeader = claim.status === "recover"
+        if (isLeader) await stopSandboxSession(sandbox.sessionId)
+        const restarted = await findComputerSandbox(record, { wake: true })
+        if (!restarted) throw new Error(UNAVAILABLE_MESSAGES.unavailable)
+        try {
+            await prepare(restarted)
+        } catch (retryError) {
+            if (isSandboxUnresponsiveError(retryError)) return { stuck: true, error: retryError }
+            throw retryError
+        }
+        if (isLeader) {
             const marked = await ctx.runMutation(internal.computers.markComputerSessionPrepared, {
                 computerId: record._id,
                 executionId,
                 recovered: true
             })
-            if (marked === false) {
-                throw new Error(UNAVAILABLE_MESSAGES.unavailable)
-            }
-            return { stuck: false, sandbox: restarted }
-        }
-        // Another concurrent command just restarted the VM; reuse the new session once.
-        const restarted = await getComputerSandbox(record)
-        if (!restarted) {
-            throw new Error(UNAVAILABLE_MESSAGES.unavailable)
-        }
-        try {
-            await prepare(restarted)
-        } catch (retryError) {
-            if (isSandboxUnresponsiveError(retryError)) {
-                return { stuck: true, error: retryError }
-            }
-            throw retryError
+            if (marked === false) throw new Error(UNAVAILABLE_MESSAGES.unavailable)
         }
         return { stuck: false, sandbox: restarted }
     }
@@ -363,8 +355,8 @@ const recoverUnresponsiveJoinedSandbox = async (
 const withComputerSession = async <T>(
     ctx: ActionCtx,
     userId: string,
-    prepare: (sandbox: Sandbox) => Promise<void>,
-    run: (sandbox: Sandbox) => Promise<T>
+    prepare: (sandbox: SandboxHandle) => Promise<void>,
+    run: (sandbox: SandboxHandle) => Promise<T>
 ): Promise<T> => {
     const executionId = crypto.randomUUID()
     const begun = await acquireComputerExecution(ctx, userId, executionId)
@@ -378,7 +370,7 @@ const withComputerSession = async <T>(
             await ctx.scheduler.cancel(record.scheduledIdleStopId).catch(() => undefined)
         }
 
-        let sandbox: Sandbox
+        let sandbox: SandboxHandle
         if (mode === "prepare") {
             // Closing the window here re-checks credit, and gives the next command a full session.
             if (isComputerBillingWindowDue(record)) {
@@ -387,9 +379,11 @@ const withComputerSession = async <T>(
             }
             await openComputerBilling(ctx, record)
 
-            const existing = record.status === "archived" ? null : await getComputerSandbox(record)
-            sandbox = existing ?? (await createComputerSandbox(ctx, record))
-            if (!existing) {
+            // An archived one can exist too, if the reply to an earlier rebuild was lost.
+            sandbox =
+                (await findComputerSandbox(record, { wake: true })) ??
+                (await createComputerSandbox(ctx, record))
+            if (record.status === "archived") {
                 await ctx.runMutation(internal.computers.markComputerRebuilt, {
                     computerId: record._id
                 })
@@ -401,8 +395,8 @@ const withComputerSession = async <T>(
                 await prepare(sandbox)
             } catch (error) {
                 if (!isSandboxUnresponsiveError(error)) throw error
-                await sandbox.stop()
-                const restarted = await getComputerSandbox(record)
+                await stopSandboxSession(sandbox.sessionId)
+                const restarted = await findComputerSandbox(record, { wake: true })
                 if (!restarted) throw error
                 sandbox = restarted
                 try {
@@ -415,10 +409,7 @@ const withComputerSession = async <T>(
             }
 
             // Stop here rather than run a command with a key the user may have just turned off.
-            await applyPendingKeyChange(ctx, record, sandbox).catch((error) => {
-                console.error("Failed to apply computer key change", error)
-                throw new Error(KEY_CHANGE_FAILED_MESSAGE)
-            })
+            await applyPendingKeyChange(ctx, record, sandbox)
 
             const prepared = await ctx.runMutation(internal.computers.markComputerSessionPrepared, {
                 computerId: record._id,
@@ -429,7 +420,7 @@ const withComputerSession = async <T>(
                 throw new Error(UNAVAILABLE_MESSAGES.unavailable)
             }
         } else {
-            const existing = await getComputerSandbox(record)
+            const existing = await findComputerSandbox(record, { wake: true })
             if (!existing) throw new Error(UNAVAILABLE_MESSAGES.unavailable)
             sandbox = existing
             try {
@@ -451,10 +442,7 @@ const withComputerSession = async <T>(
             }
 
             // Stop here rather than run a command with a key the user may have just turned off.
-            await applyPendingKeyChange(ctx, record, sandbox).catch((error) => {
-                console.error("Failed to apply computer key change", error)
-                throw new Error(KEY_CHANGE_FAILED_MESSAGE)
-            })
+            await applyPendingKeyChange(ctx, record, sandbox)
         }
 
         return await run(sandbox)
@@ -555,12 +543,19 @@ export const executeOnComputer = internalAction({
                 ctx,
                 userId,
                 async (sandbox) => {
-                    await sandbox.fs.mkdir(artifactDirectory, { recursive: true })
+                    // Also how a crashed VM is noticed while restarting it is still safe.
+                    const { exitCode, stderr } = await runCommandAwake(sandbox, {
+                        command: "mkdir",
+                        args: ["-p", artifactDirectory],
+                        timeoutMs: ARTIFACT_DIRECTORY_TIMEOUT_MS
+                    })
+                    if (exitCode !== 0) throw new Error(stderr.trim() || "Failed to get ready")
                 },
                 async (sandbox) => {
+                    let needsCleanup = true
                     try {
-                        const result = await sandbox.runCommand({
-                            cmd: "bash",
+                        const result = await runSandboxCommand(sandbox.sessionId, {
+                            command: "bash",
                             args: ["-lc", command],
                             cwd: workingDirectory,
                             env: {
@@ -569,42 +564,35 @@ export const executeOnComputer = internalAction({
                             },
                             timeoutMs: resolveComputerCommandTimeout(timeoutMs)
                         })
+                        const exported = await exportSandboxArtifacts(ctx, {
+                            sessionId: sandbox.sessionId,
+                            directory: artifactDirectory,
+                            userId
+                        })
+                        needsCleanup =
+                            exported.artifacts.length > 0 || exported.artifactErrors.length > 0
                         return {
                             success: result.exitCode === 0,
                             phase: "execution",
-                            exitCode: result.exitCode,
-                            durationMs: result.durationMs,
                             cwd: workingDirectory,
-                            // The command has finished, so failing to read its output can't be
-                            // allowed to look like a failed command.
-                            ...(await collectCommandOutput(result).catch(() => ({
-                                stdout: "",
-                                stderr: "",
-                                outputTruncated: false,
-                                outputUnavailable: true
-                            }))),
-                            ...(await exportSandboxArtifacts({
-                                sandbox,
-                                artifactDirectory,
-                                userId,
-                                ctx
-                            }).catch((error) => ({
-                                artifacts: [],
-                                artifactErrors: [
-                                    { filename: "artifacts", error: getErrorMessage(error) }
-                                ]
-                            }))),
+                            ...result,
+                            ...exported,
                             ...(overLimit
                                 ? { storageWarning: describeComputerOverLimit(overLimit) }
                                 : {})
                         }
                     } catch (error) {
-                        if (!isSandboxUnresponsiveError(error)) throw error
+                        // Only a refusal proves the command never started.
+                        if (isSandboxRefusal(error)) throw error
                         return { success: false, phase: "computer", error: LOST_COMMAND_MESSAGE }
                     } finally {
-                        await sandbox.fs
-                            .rm(artifactDirectory, { recursive: true, force: true })
-                            .catch(() => undefined)
+                        if (needsCleanup) {
+                            await runSandboxCommand(sandbox.sessionId, {
+                                command: "rm",
+                                args: ["-rf", artifactDirectory],
+                                timeoutMs: ARTIFACT_DIRECTORY_TIMEOUT_MS
+                            }).catch(() => undefined)
+                        }
                     }
                 }
             )
@@ -641,9 +629,7 @@ const runOperation = async (
 export const sleepMyComputer = action({
     args: {},
     handler: async (ctx) => {
-        await runOperation(ctx, "sleep", async (record) => {
-            await stopComputerSession(ctx, record)
-        })
+        await runOperation(ctx, "sleep", (record) => stopComputerSession(ctx, record))
     }
 })
 
@@ -651,9 +637,7 @@ export const sleepMyComputer = action({
 export const restartMyComputer = action({
     args: {},
     handler: async (ctx) => {
-        await runOperation(ctx, "restart", async (record) => {
-            await stopComputerSession(ctx, record)
-        })
+        await runOperation(ctx, "restart", (record) => stopComputerSession(ctx, record))
     }
 })
 
@@ -662,7 +646,8 @@ export const resetMyComputer = action({
     args: {},
     handler: async (ctx) => {
         await runOperation(ctx, "reset", async (record) => {
-            await deleteComputerSandbox(await stopComputerSession(ctx, record))
+            await stopComputerSession(ctx, record)
+            await deleteComputerSandbox(record)
             await ctx.runMutation(internal.computers.recordComputerStorage, {
                 computerId: record._id,
                 snapshotBytes: 0
@@ -696,11 +681,7 @@ export const deleteComputerForUser = internalAction({
  * The Drive's size limit doesn't reach anything written outside the workspace, which lands in the
  * snapshot at a higher rate. Past the plan's limit, rebuild on the next command. Project files stay.
  */
-const dropOversizedSnapshot = async (
-    ctx: ActionCtx,
-    record: ComputerRecord,
-    sandbox: Sandbox | null
-) => {
+const dropOversizedSnapshot = async (ctx: ActionCtx, record: ComputerRecord) => {
     const current = await ctx.runQuery(internal.computers.getComputerForUser, {
         userId: record.userId
     })
@@ -711,7 +692,7 @@ const dropOversizedSnapshot = async (
         getConfiguredHostedUsageLimits(plan).monthlyMicrousd
     )
     if ((current?.snapshotBytes ?? 0) <= snapshotMaxBytes) return
-    await deleteComputerSandbox(sandbox)
+    await deleteComputerSandbox(record)
     await ctx.runMutation(internal.computers.recordComputerStorage, {
         computerId: record._id,
         snapshotBytes: 0
@@ -724,7 +705,8 @@ export const suspendIdleComputer = internalAction({
         const record = await ctx.runMutation(internal.computers.claimComputerIdleStop, args)
         if (!record) return
         try {
-            await dropOversizedSnapshot(ctx, record, await stopComputerSession(ctx, record))
+            await stopComputerSession(ctx, record)
+            await dropOversizedSnapshot(ctx, record)
         } catch (error) {
             console.error("Failed to put computer to sleep", error)
         }
@@ -737,7 +719,7 @@ export const applyComputerNetworkPolicy = internalAction({
     handler: async (ctx, { userId }) => {
         const record = await ctx.runQuery(internal.computers.getComputerForUser, { userId })
         if (!record) return
-        const sandbox = await getComputerSandbox(record)
+        const sandbox = await findComputerSandbox(record, { wake: false })
         if (sandbox) await applyPendingKeyChange(ctx, record, sandbox)
     }
 })
@@ -748,17 +730,8 @@ const sendDeletionNotice = async (
     daysLeft: number,
     reason: "dormant" | "storage"
 ) => {
-    const adapter = authComponent.adapter(ctx)({} as BetterAuthOptions)
-    const user = (await adapter.findOne({
-        model: "user",
-        where: [{ field: "id", value: record.authUserId }]
-    })) as { email?: unknown; emailVerified?: unknown; name?: unknown } | null
-    if (typeof user?.email !== "string" || user.emailVerified !== true) return
-
-    const { sendComputerDeletionNoticeEmail } = await import("../src/lib/email")
-    await sendComputerDeletionNoticeEmail({
-        email: user.email,
-        name: typeof user.name === "string" ? user.name : undefined,
+    await ctx.runAction(internal.computer_emails_node.sendDeletionNotice, {
+        authUserId: record.authUserId,
         daysLeft,
         reason,
         idempotencyKey:
@@ -788,7 +761,7 @@ const purgeOverLimitComputers = async (ctx: ActionCtx, now: number) => {
             } else if (step.action === "delete") {
                 // An awake computer may be cleaning up right now, and its reading is out of date.
                 if (record.executionInProgress || record.sessionState === "running") continue
-                await purgeComputer(ctx, record.userId)
+                await purgeComputer(ctx, record.userId, record.lastUsedAt)
             }
         } catch (error) {
             console.error("Computer over-limit step failed", {
@@ -818,7 +791,8 @@ export const runComputerRetention = internalAction({
                         computerId: record._id
                     })
                     if (!claimed) continue
-                    await deleteComputerSandbox(await stopComputerSession(ctx, claimed))
+                    await stopComputerSession(ctx, claimed)
+                    await deleteComputerSandbox(claimed)
                     await ctx.runMutation(internal.computers.markComputerArchived, {
                         computerId: record._id
                     })
@@ -828,7 +802,7 @@ export const runComputerRetention = internalAction({
                         computerId: record._id
                     })
                 } else if (step.action === "delete") {
-                    await purgeComputer(ctx, record.userId)
+                    await purgeComputer(ctx, record.userId, record.lastUsedAt)
                 }
             } catch (error) {
                 console.error("Computer retention step failed", {
@@ -842,36 +816,53 @@ export const runComputerRetention = internalAction({
     }
 })
 
+const repairStuckComputers = async (ctx: ActionCtx) => {
+    const { stale, abandoned } = await ctx.runQuery(
+        internal.computers.listComputersNeedingReconcile,
+        { now: Date.now() }
+    )
+    for (const record of stale) {
+        try {
+            await stopComputerSession(ctx, record)
+            await ctx.runMutation(internal.computers.markComputerStopped, {
+                computerId: record._id
+            })
+        } catch (error) {
+            console.error("Failed to reconcile computer", { computerId: record._id, error })
+        }
+    }
+    for (const record of abandoned) {
+        await purgeComputer(ctx, record.userId).catch((error) =>
+            console.error("Failed to clean up abandoned computer", {
+                computerId: record._id,
+                error
+            })
+        )
+        if (record.setupCard) {
+            await ctx.runMutation(internal.computers.finishComputerRequest, {
+                ...record.setupCard,
+                status: "failed",
+                error: SETUP_ABANDONED_MESSAGE
+            })
+        }
+    }
+}
+
+/**
+ * Repairs stuck computers, settles finished code executions, and keeps Math Kit's template current.
+ * One failing never stops the others.
+ */
 export const reconcileComputers = internalAction({
     args: {},
     handler: async (ctx) => {
-        const { stale, abandoned } = await ctx.runQuery(
-            internal.computers.listComputersNeedingReconcile,
-            { now: Date.now() }
-        )
-        for (const record of stale) {
-            try {
-                await stopComputerSession(ctx, record)
-                await ctx.runMutation(internal.computers.markComputerStopped, {
-                    computerId: record._id
-                })
-            } catch (error) {
-                console.error("Failed to reconcile computer", { computerId: record._id, error })
-            }
-        }
-        for (const record of abandoned) {
-            await purgeComputer(ctx, record.userId).catch((error) =>
-                console.error("Failed to clean up abandoned computer", {
-                    computerId: record._id,
-                    error
-                })
-            )
-            if (record.setupCard) {
-                await ctx.runMutation(internal.computers.finishComputerRequest, {
-                    ...record.setupCard,
-                    status: "failed",
-                    error: SETUP_ABANDONED_MESSAGE
-                })
+        const results = await Promise.allSettled([
+            repairStuckComputers(ctx),
+            settleFinishedCodeExecutions(ctx),
+            refreshMathTemplate()
+        ])
+        for (const result of results) {
+            if (result.status === "rejected") {
+                console.error("Sandbox reconcile step failed", result.reason)
             }
         }
     }

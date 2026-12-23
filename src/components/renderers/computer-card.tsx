@@ -9,7 +9,7 @@ import { AnimatedCollapsible } from "@/components/ui/animated-collapsible"
 import { Button } from "@/components/ui/button"
 import { api } from "@/convex/_generated/api"
 import type { Id } from "@/convex/_generated/dataModel"
-import { COMPUTER_DEFAULT_NAME } from "@/convex/lib/computer_policy"
+import { COMPUTER_DEFAULT_NAME } from "@/convex/lib/sandbox/computer_policy"
 import type { MessageComputerRun } from "@/lib/message-computer-runs"
 import { cn } from "@/lib/utils"
 import type { UIToolInvocation } from "ai"
@@ -59,7 +59,7 @@ export const ComputerRequestCard = memo(
         threadId?: string
         messageId?: string
     }) => {
-        const confirm = useAction(api.computers_node.confirmComputerRequest)
+        const confirm = useAction(api.computer_actions.confirmComputerRequest)
         const deny = useMutation(api.computers.denyComputerRequest)
         const name = useComputerName()
         const [acting, setActing] = useState<"allow" | "decline" | null>(null)
@@ -210,6 +210,7 @@ const formatDuration = (durationMs: number) =>
 function ComputerRunStep({ run }: { run: MessageComputerRun }) {
     const [open, setOpen] = useState(false)
     const output = [run.stdout, run.stderr].filter(Boolean).join("\n")
+    const shownDurationMs = run.elapsedMs ?? run.durationMs
 
     return (
         <section>
@@ -233,9 +234,9 @@ function ComputerRunStep({ run }: { run: MessageComputerRun }) {
                     />
                 )}
                 <span className="min-w-0 flex-1 truncate font-medium text-sm">{run.title}</span>
-                {typeof run.durationMs === "number" && (
+                {typeof shownDurationMs === "number" && (
                     <span className="shrink-0 text-muted-foreground text-xs">
-                        {formatDuration(run.durationMs)}
+                        {formatDuration(shownDurationMs)}
                     </span>
                 )}
                 <ChevronDown
@@ -263,6 +264,13 @@ function ComputerRunStep({ run }: { run: MessageComputerRun }) {
                         <ComputerDisclosure label="Details">
                             <dl className="text-xs">
                                 <ComputerDetailItem label="Exit Code" value={run.exitCode} />
+                                {typeof run.elapsedMs === "number" &&
+                                    typeof run.durationMs === "number" && (
+                                        <ComputerDetailItem
+                                            label="Command Time"
+                                            value={formatDuration(run.durationMs)}
+                                        />
+                                    )}
                             </dl>
                         </ComputerDisclosure>
                     )}

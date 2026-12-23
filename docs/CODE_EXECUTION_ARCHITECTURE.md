@@ -4,7 +4,7 @@
 
 SilkChat will use Vercel Sandbox to execute model-generated JavaScript and Python, inspect large attachments programmatically, and return compact answers or generated artifacts without placing entire source files in model context.
 
-There are two execution environments, and the assistant picks per task. `execute_code` is always ephemeral: a fresh sandbox that is deleted after the call. `computer_run` runs on the assistant's own computer, which keeps its files between chats. See [The assistant's computer](#the-assistants-computer).
+There are two execution environments, and the assistant picks per task. `execute_code` is always ephemeral: a fresh sandbox that is stopped after the call and deleted once it's billed. `computer_run` runs on the assistant's own computer, which keeps its files between chats. See [The assistant's computer](#the-assistants-computer).
 
 Sandbox billing uses Vercel's published Pro rates. Computer sessions reserve a bounded amount when they wake and settle to measured provider usage when they sleep.
 
@@ -30,7 +30,8 @@ flowchart TD
     G --> H["Server verifies and stages files"]
     H --> I["Run bounded code in Vercel Sandbox"]
     I --> J["Return compact output and artifacts"]
-    J --> L["Delete ephemeral sandbox"]
+    J --> L["Stop ephemeral sandbox"]
+    L --> M["15-minute reconcile settles the cost and deletes it"]
 ```
 
 ## Attachment context policy
@@ -97,7 +98,15 @@ The first data-oriented expansion should add CSV, TSV, XLSX, Parquet, SQLite, an
 
 ## Ephemeral execution
 
-An ephemeral call creates a sandbox with `persistent: false`, stages the selected attachments and script, executes it, captures bounded output, records usage, and permanently deletes the sandbox.
+An ephemeral call creates a sandbox with `persistent: false`, stages the selected attachments and script, executes it, captures bounded output, and asks the sandbox to stop. The reconcile job bills and deletes it later. See [Billing policy](#billing-policy).
+
+Everything that talks to Vercel Sandbox goes through `convex/lib/sandbox/api.ts`, which calls [Vercel's REST API](https://vercel.com/docs/rest-api/sandboxes) with plain `fetch`. There is no SDK, because that needs Node. `execute_code` and `execute_math` run inside the chat turn, in Convex's default runtime. `computer_run` is its own action in the same runtime, so its command finishes and its session is released even if the chat is stopped. A Node action takes several seconds to start when it hasn't run recently, far longer than Vercel takes to start a sandbox, so nothing on these paths may need `"use node"`.
+
+A command is only ever sent once. If the connection drops after it started, the client follows the same command to its end. If the sandbox goes silent past the command's time limit, the client gives up, because a crashed VM can't enforce the limit itself. Only a refusal from Vercel, which proves nothing ran, allows a second attempt. The same goes for creating a sandbox, since a repeat could leave a spare one running. Stopping the turn stops the sandbox.
+
+Results carry two times. `durationMs` is the command alone, and `elapsedMs` is the whole step, including starting the sandbox. The step shows `elapsedMs` because that is what the user waited.
+
+Python packages are installed with `uv`, which takes about 5 seconds for Math Kit's eight libraries where `pip` took about 50. `uv` doesn't compile them, so the first import is slower: up to 17 seconds for all eight. Runs that install Python packages get 20 seconds on top of the requested time limit to cover it. `--compile-bytecode` avoids the slow import but makes the install take over 30 seconds.
 
 ### Tool contract
 
@@ -134,6 +143,8 @@ Output is a combined bounded budget, collected while streaming rather than fetch
 
 Each execution receives a unique directory through `SILKCHAT_ARTIFACT_DIR`. Files written beneath it are treated as untrusted staging output and are exported before the sandbox is stopped, deleted, suspended, or released. The computer receives a fresh directory for every call so files from an earlier execution are never republished implicitly.
 
+The export bridge runs as its own function, and only when a command wrote files, so a large one doesn't use the chat turn's memory. It uploads through a signed URL because `r2.store` hashes the file in JavaScript, which took 13 seconds for 15 MB in the default runtime. That URL is used on the server and never reaches the model, the sandbox, or the user.
+
 The export bridge:
 
 1. walks only that execution's output directory, with bounded depth and entry count;
@@ -142,21 +153,23 @@ The export bridge:
 4. returns compact artifact metadata and a direct public R2 URL to the model rather than file bytes; and
 5. projects that metadata into ordinary assistant `file` parts for durable download and message replay.
 
-The initial limits are five files per execution, 15 MB per file, and 25 MB total. Supported outputs are PDF, CSV/TSV, JSON and text formats, XLSX/DOCX/PPTX, ZIP, SQLite, Parquet, PNG, JPEG, and WebP. Active document formats such as HTML and SVG are not exported. No signed URL mechanism is introduced.
+The initial limits are five files per execution, 15 MB per file, and 25 MB total. Supported outputs are PDF, CSV/TSV, JSON and text formats, XLSX/DOCX/PPTX, ZIP, SQLite, Parquet, PNG, JPEG, and WebP. Active document formats such as HTML and SVG are not exported. No signed URL is ever exposed.
 
 The assistant should normally refer to the automatically attached file by filename. If it emits a Markdown link, it must use the returned HTTPS URL exactly. Sandbox-local and `file:` URLs are never user-facing and remain blocked by the Markdown renderer.
 
-Before deletion, stop the sandbox and record active CPU, per-session provisioned memory duration, ingress, egress, snapshot byte-duration, session count, runtime, VCPU count, and creation outcome. Convert those provider metrics to microdollars before deleting the sandbox and settling its usage reservation.
-
 ### Billing policy
 
-Ephemeral calls reserve the bounded per-call tool estimate before execution, and that provisional event is reconciled immediately after the VM stops using the measured-cost calculator. If final metrics cannot be retrieved, the conservative reserved amount is settled rather than silently releasing consumed infrastructure usage.
+Ephemeral calls are charged the flat per-call estimate before execution. The result returns as soon as the stop request is sent, because waiting for Vercel to finish stopping adds one to three seconds that the user would sit through. `reconcileComputers` replaces the estimate with the measured cost on its next 15-minute run, in one mutation for every finished sandbox, and then deletes them.
+
+Vercel's sandbox list is the queue, so there is no table or per-call job. Each sandbox carries two tags: `settledBy`, the deployment that created it, and `creditEvent`, the ID of the charge to correct. Deployments can share a Vercel project, so `settledBy` stops one from deleting another's sandboxes before they're billed. Sandboxes are deleted only after settling, and settling twice writes the same amount, so a run that fails is repeated safely.
+
+If a stop request never lands, the sandbox stops at its session timeout. If a sandbox is never settled, the estimate stands. If no sandbox could start, the charge is given back at once.
 
 ## The assistant's computer
 
 Each account gets one computer, and it belongs to the assistant. The prompt and tool descriptions say "your computer" on purpose: framed as the user's property, a model treats it as off limits and asks permission for ordinary work. The display name defaults to "Silky's computer" and users can rename it.
 
-Owned by `convex/computers.ts` (state) and `convex/computers_node.ts` (Vercel calls), with the pure rules in `convex/lib/computer_policy.ts`.
+Owned by `convex/computers.ts` (state) and `convex/computer_actions.ts` (Vercel calls), with emails in `convex/computer_emails_node.ts` and the pure rules in `convex/lib/sandbox/computer_policy.ts`.
 
 ### Pieces
 
@@ -180,7 +193,7 @@ Owned by `convex/computers.ts` (state) and `convex/computers_node.ts` (Vercel ca
 - **Account deletion**: `processAccountDeletionJob` deletes the sandbox, snapshots, and Drive.
 - **Thread deletion** does not touch the computer, because it is not owned by a thread.
 
-`reconcileComputers` runs every 15 minutes and repairs records left by a dead action, and it finishes abandoned setups and deletions.
+`reconcileComputers` runs every 15 minutes and repairs records left by a dead action, and it finishes abandoned setups and deletions. The same run settles finished ephemeral executions and keeps [Math Kit's template](./MATH_KIT.md#scientific-execution) current, and a failure in one doesn't stop the others.
 
 ### Billing
 
@@ -196,7 +209,7 @@ The Drive limit doesn't cover anything written outside the workspace, which land
 
 ### Keys
 
-Users add keys for GitHub and other services under Settings, Computer. `convex/lib/computer_keys.ts` holds the service presets and validation, shared with the settings UI. `convex/computer_keys.ts` stores them encrypted in `computerKeys`.
+Users add keys for GitHub and other services under Settings, Computer. `convex/lib/sandbox/computer_keys.ts` holds the service presets and validation, shared with the settings UI. `convex/computer_keys.ts` stores them encrypted in `computerKeys`.
 
 Keys that are on become a network policy, so Vercel's egress proxy adds them to matching traffic and they never enter the VM. Each host can have only one key on. A key's environment variable holds a placeholder, because tools such as `gh` refuse to start without one; the proxy overwrites the header it produces. Toggling a key updates a running session live, and a sleeping sandbox picks it up when it wakes. A key change is recorded before it's applied, and a command won't run until the sandbox has the latest policy, so a failed update can't leave a turned-off key active.
 

@@ -32,7 +32,7 @@ import {
     consumeReservedToolCall,
     getMyCreditUsageSummary,
     getMyDevCreditState,
-    reconcileSettledToolUsageCost,
+    settleToolUsageCosts,
     reconcileSettledUsageCost,
     releaseReservedCreditForMessage,
     reserveCreditForMessage,
@@ -59,7 +59,7 @@ const releaseReservedCreditForMessageHandler = releaseReservedCreditForMessage a
 const reconcileSettledUsageCostHandler = reconcileSettledUsageCost as unknown as {
     handler: (ctx: any, args: any) => Promise<any>
 }
-const reconcileSettledToolUsageCostHandler = reconcileSettledToolUsageCost as unknown as {
+const settleToolUsageCostsHandler = settleToolUsageCosts as unknown as {
     handler: (ctx: any, args: any) => Promise<any>
 }
 const reserveToolCallBudgetHandler = reserveToolCallBudget as unknown as {
@@ -883,30 +883,26 @@ describe("credits module", () => {
         )
     })
 
-    it("reconciles a provisional code-execution charge to measured sandbox usage", async () => {
-        const ctx = createCtx({
-            existingEvent: {
-                _id: "tool-event-1",
-                accountingKind: "usage",
-                settledMicrousd: 5_000,
-                pricingSource: "tool_flat"
-            }
+    it("settles finished executions, skipping charges that no longer exist or never cost anything", async () => {
+        const events: Record<string, unknown> = {
+            charged: { _id: "charged", accountingKind: "usage", settledMicrousd: 5_000 },
+            uncharged: { _id: "uncharged" }
+        }
+        const ctx = createCtx() as any
+        ctx.db.normalizeId = (_table: string, id: string) => (id === "malformed" ? null : id)
+        ctx.db.get = async (id: string) => events[id] ?? null
+
+        await settleToolUsageCostsHandler.handler(ctx, {
+            settlements: ["malformed", "deleted", "uncharged", "charged"].map((creditEventId) => ({
+                creditEventId,
+                settledMicrousd: 1_234
+            }))
         })
 
-        const result = await reconcileSettledToolUsageCostHandler.handler(ctx, {
-            userId: "user-1",
-            messageKey: "assistant-1:tool:call-1",
-            settledMicrousd: 1_234,
-            pricingSource: "sandbox_reported"
-        })
-
-        expect(result).toEqual({ reconciled: true, settledMicrousd: 1_234 })
+        expect(ctx.db.patch).toHaveBeenCalledTimes(1)
         expect(ctx.db.patch).toHaveBeenCalledWith(
-            "tool-event-1",
-            expect.objectContaining({
-                settledMicrousd: 1_234,
-                pricingSource: "sandbox_reported"
-            })
+            "charged",
+            expect.objectContaining({ settledMicrousd: 1_234, pricingSource: "sandbox_reported" })
         )
     })
 })

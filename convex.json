@@ -2,6 +2,6 @@
     "$schema": "./node_modules/convex/schemas/convex.schema.json",
     "node": {
         "nodeVersion": "22",
-        "externalPackages": ["sharp", "@vercel/sandbox", "@hyzyla/pdfium"]
+        "externalPackages": ["sharp", "@hyzyla/pdfium"]
     }
 }

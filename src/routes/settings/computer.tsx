@@ -22,7 +22,7 @@ import {
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { api } from "@/convex/_generated/api"
-import { COMPUTER_MAX_NAME_LENGTH } from "@/convex/lib/computer_policy"
+import { COMPUTER_MAX_NAME_LENGTH } from "@/convex/lib/sandbox/computer_policy"
 import { cn } from "@/lib/utils"
 import { createFileRoute } from "@tanstack/react-router"
 import { useAction, useMutation, useQuery } from "convex/react"
@@ -145,10 +145,10 @@ function NameEditor({ name }: { name: string }) {
 
 function ComputerSettingsPage() {
     const computer = useQuery(api.computers.getMyComputer)
-    const sleep = useAction(api.computers_node.sleepMyComputer)
-    const restart = useAction(api.computers_node.restartMyComputer)
-    const reset = useAction(api.computers_node.resetMyComputer)
-    const remove = useAction(api.computers_node.deleteMyComputer)
+    const sleep = useAction(api.computer_actions.sleepMyComputer)
+    const restart = useAction(api.computer_actions.restartMyComputer)
+    const reset = useAction(api.computer_actions.resetMyComputer)
+    const remove = useAction(api.computer_actions.deleteMyComputer)
     const [confirming, setConfirming] = useState<"reset" | "delete">("reset")
     const [confirmOpen, setConfirmOpen] = useState(false)
     const [acting, setActing] = useState(false)

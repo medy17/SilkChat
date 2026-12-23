@@ -36,7 +36,7 @@ import {
     CUSTOM_COMPUTER_KEY_ID,
     type ComputerKeyPreset,
     getComputerKeyExpiry
-} from "@/convex/lib/computer_keys"
+} from "@/convex/lib/sandbox/computer_keys"
 import { useMutation, useQuery } from "convex/react"
 import { endOfDay, startOfDay } from "date-fns"
 import { ExternalLink, Key, Plus, Trash2 } from "lucide-react"

@@ -499,17 +499,6 @@ export async function executeTurnStream(ctx: ActionCtx, job: TurnStreamJob) {
                                     }
                                   : {})
                           })
-                      },
-                      settleToolCall: async ({ toolCallId, settledMicrousd, pricingSource }) => {
-                          return await ctx.runMutation(
-                              internal.credits.reconcileSettledToolUsageCost,
-                              {
-                                  userId: job.userId,
-                                  messageKey: `${toolCallMessageKeyPrefix}:${toolCallId}`,
-                                  settledMicrousd,
-                                  pricingSource
-                              }
-                          )
                       }
                   },
                   {

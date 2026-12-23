@@ -9,7 +9,7 @@ import {
     COMPUTER_SESSION_ROLLOVER_MS,
     COMPUTER_SESSION_TIMEOUT_MS,
     COMPUTER_STALE_OPERATION_MS
-} from "../../convex/lib/computer_policy"
+} from "../../convex/lib/sandbox/computer_policy"
 import schema from "../../convex/schema"
 
 const modules = import.meta.glob("../../convex/**/*.ts")
@@ -354,6 +354,16 @@ describe("computer execution lock", () => {
         expect((await readComputer(t, id))?.sessionState).toBe("stopping")
     })
 
+    it("won't purge a computer that was used after it was listed", async () => {
+        const t = setup()
+        await insertComputer(t, { lastUsedAt: 200 })
+        const claim = (lastUsedAt: number) =>
+            t.mutation(internal.computers.claimComputerDeletion, { userId: USER, lastUsedAt })
+
+        expect(await claim(100)).toBeNull()
+        expect(await claim(200)).not.toBeNull()
+    })
+
     it("won't archive a computer that is running a command", async () => {
         const t = setup()
         const id = await insertComputer(t, {
@@ -603,7 +613,7 @@ describe("computers over their plan's storage limit", () => {
 
 describe("computer keys", () => {
     // Key changes schedule the sandbox policy action. Left on real timers it would start after
-    // each test, and importing @vercel/sandbox stalls whichever test runs next by over a second.
+    // each test, during whichever one runs next.
     beforeEach(() => {
         vi.useFakeTimers()
     })
@@ -636,6 +646,16 @@ describe("computer keys", () => {
             .mutation(api.computer_keys.setMyComputerKeyEnabled, { keyId, enabled: false })
 
         expect((await readComputer(t, id))?.keysChangedAt).toBeTypeOf("number")
+    })
+
+    it("asks for the keys again when an older update lands after a newer one", async () => {
+        const t = setup()
+        const computerId = await insertComputer(t, { keysChangedAt: 200 })
+        const markApplied = (appliedAt: number) =>
+            t.mutation(internal.computers.markComputerKeysApplied, { computerId, appliedAt })
+
+        expect(await markApplied(300)).toBe(false)
+        expect(await markApplied(100)).toBe(true)
     })
 
     it("clears the old expiry when a key is replaced", async () => {

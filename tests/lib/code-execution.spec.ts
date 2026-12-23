@@ -6,15 +6,8 @@ import {
     detectCodeExecutionArtifactMediaType,
     getCodeExecutionArtifactsFromToolOutput,
     sanitizeCodeExecutionArtifactFilename
-} from "../../convex/lib/tools/code_execution_artifacts"
-import {
-    getVercelSandboxCredentials,
-    truncateCodeExecutionOutput
-} from "../../convex/lib/tools/code_execution_node"
-import {
-    defaultSandboxRuntimeVersion,
-    sandboxImageForRuntime
-} from "../../convex/lib/sandbox_runtime"
+} from "../../convex/lib/sandbox/artifacts"
+import { createOutputCollector, getVercelSandboxCredentials } from "../../convex/lib/sandbox/api"
 
 afterEach(() => {
     Reflect.deleteProperty(process.env, "VERCEL_TEAM_ID")
@@ -57,22 +50,24 @@ describe("code execution helpers", () => {
         })
     })
 
-    it("bounds tool output and marks truncation", () => {
-        expect(truncateCodeExecutionOutput("short", 10)).toEqual({
-            value: "short",
-            truncated: false
-        })
+    it("returns output that fits exactly as it was written", () => {
+        const output = createOutputCollector(10)
+        for (const text of ["one", "", "two", "four"]) output.append(text)
+
+        expect(output.finish()).toEqual({ value: "onetwofour", truncated: false })
     })
 
     it("keeps the end of long output, where failures usually are", () => {
-        const { value, truncated } = truncateCodeExecutionOutput(
-            `start${"x".repeat(1_000)}FAILED: 3 tests`,
-            100
-        )
+        const output = createOutputCollector(100)
+        output.append("start")
+        for (let line = 0; line < 100; line += 1) output.append("x".repeat(10))
+        output.append("FAILED: 3 tests")
+        const { value, truncated } = output.finish()
+
         expect(truncated).toBe(true)
         expect(value.startsWith("start")).toBe(true)
         expect(value.endsWith("FAILED: 3 tests")).toBe(true)
-        expect(value).toContain("characters truncated")
+        expect(value).toContain("[920 characters truncated]")
     })
 
     it("accepts supported artifact signatures and rejects disguised active content", () => {
@@ -100,6 +95,13 @@ describe("code execution helpers", () => {
                 new TextEncoder().encode("<h1>Report</h1>")
             )
         ).toBeNull()
+    })
+
+    it("accepts text whose characters span the pieces it's checked in", () => {
+        const text = new TextEncoder().encode(`a${"漢".repeat(200_000)}`)
+
+        expect(detectCodeExecutionArtifactMediaType("notes.txt", text)).toBe("text/plain")
+        expect(detectCodeExecutionArtifactMediaType("notes.txt", text.slice(0, -1))).toBeNull()
     })
 
     it("sanitizes artifact display names and only accepts owned durable tool output", () => {
@@ -150,12 +152,5 @@ describe("code execution helpers", () => {
                 "javascript:alert(1)"
             )
         ).toBeUndefined()
-    })
-
-    it("builds images from explicit runtime version locks", () => {
-        expect(defaultSandboxRuntimeVersion("node")).toBe("24")
-        expect(defaultSandboxRuntimeVersion("python")).toBe("3.14")
-        expect(sandboxImageForRuntime("node", "22")).toBe("vercel/sandbox/node:22")
-        expect(sandboxImageForRuntime("python", "3.14")).toBe("vercel/sandbox/python:3.14")
     })
 })

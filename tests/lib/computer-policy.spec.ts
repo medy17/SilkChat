@@ -9,9 +9,8 @@ import {
     getComputerViewState,
     resolveComputerCommandTimeout,
     resolveComputerWorkingDirectory
-} from "../../convex/lib/computer_policy"
-import { collectSandboxSessionUsage } from "../../convex/lib/sandbox_billing"
-import { isSandboxUnresponsiveError } from "../../convex/lib/sandbox_errors"
+} from "../../convex/lib/sandbox/computer_policy"
+import { collectSandboxSessionUsage } from "../../convex/lib/sandbox/billing"
 import { getMessageComputerRuns } from "../../src/lib/message-computer-runs"
 
 const DAY_MS = 24 * 60 * 60_000
@@ -143,24 +142,20 @@ describe("computers over their storage limit", () => {
 })
 
 describe("computer session billing", () => {
-    const sandboxWith = (
+    const listed = async function* (
         sessions: Array<{ requestedAt: number; duration: number; activeCpuDurationMs: number }>
-    ) => ({
-        listSessions: async () =>
-            (async function* () {
-                for (const session of sessions) yield { ...session, memory: 2048 }
-            })()
-    })
+    ) {
+        for (const session of sessions) yield { ...session, memory: 2048 }
+    }
 
     it("only counts sessions from the open billing window", async () => {
         const usage = await collectSandboxSessionUsage(
-            sandboxWith([
+            listed([
                 { requestedAt: 100_000, duration: 120_000, activeCpuDurationMs: 4_000 },
                 { requestedAt: 1_000, duration: 300_000, activeCpuDurationMs: 9_000 }
             ]),
             100_000
         )
-        expect(usage.sessionCount).toBe(1)
         expect(usage.activeCpuDurationMs).toBe(4_000)
         expect(usage.provisionedMemoryGbMs).toBe(240_000)
     })
@@ -168,15 +163,12 @@ describe("computer session billing", () => {
     it("stops reading history once it passes the billing window", async () => {
         const read: number[] = []
         await collectSandboxSessionUsage(
-            {
-                listSessions: async () =>
-                    (async function* () {
-                        for (const requestedAt of [200_000, 1_000, 500]) {
-                            read.push(requestedAt)
-                            yield { requestedAt, memory: 2048, duration: 1_000 }
-                        }
-                    })()
-            },
+            (async function* () {
+                for (const requestedAt of [200_000, 1_000, 500]) {
+                    read.push(requestedAt)
+                    yield { requestedAt, memory: 2048, duration: 1_000 }
+                }
+            })(),
             100_000
         )
         expect(read).toEqual([200_000, 1_000])
@@ -184,24 +176,11 @@ describe("computer session billing", () => {
 
     it("does not charge another creation or snapshot storage for a resume", async () => {
         const usage = await collectSandboxSessionUsage(
-            sandboxWith([{ requestedAt: 5_000, duration: 1_000, activeCpuDurationMs: 100 }]),
+            listed([{ requestedAt: 5_000, duration: 1_000, activeCpuDurationMs: 100 }]),
             0
         )
         expect(usage.creations).toBe(0)
-        expect(usage.snapshotByteMs).toBe(0)
         expect(usage.provisionedMemoryGbMs).toBe(120_000)
-    })
-})
-
-describe("unresponsive sandbox detection", () => {
-    it("treats the server errors a crashed VM returns as unresponsive", () => {
-        expect(isSandboxUnresponsiveError({ response: { status: 500 } })).toBe(true)
-        expect(isSandboxUnresponsiveError(new Error("Status code 500 is not ok"))).toBe(true)
-    })
-
-    it("does not restart the computer for ordinary failures", () => {
-        expect(isSandboxUnresponsiveError({ response: { status: 404 } })).toBe(false)
-        expect(isSandboxUnresponsiveError(new Error("Command failed"))).toBe(false)
     })
 })
 

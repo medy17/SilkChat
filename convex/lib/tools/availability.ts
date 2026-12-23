@@ -1,6 +1,7 @@
 import type { AbilityId } from "@/lib/tool-abilities"
 import type { Infer } from "convex/values"
 import type { UserSettings } from "../../schema/settings"
+import { getVercelSandboxCredentials } from "../sandbox/api"
 import { getSupermemoryApiKey } from "../supermemory_api"
 
 export type ToolFundingSource = "byok" | "deployment" | "none"
@@ -14,18 +15,11 @@ export type ResolvedToolAvailabilityMap = Record<AbilityId, ResolvedToolAvailabi
 
 export const getDeploymentSearchApiKey = () => process.env.PERPLEXITY_API_KEY?.trim()
 
-const hasVercelSandboxCredentials = () =>
-    Boolean(
-        process.env.VERCEL_TEAM_ID?.trim() &&
-            process.env.VERCEL_PROJECT_ID?.trim() &&
-            process.env.VERCEL_TOKEN?.trim()
-    )
-
 export const resolveToolAvailability = (
     _userSettings: Infer<typeof UserSettings>
 ): ResolvedToolAvailabilityMap => {
     const hasSearchDeployment = Boolean(getDeploymentSearchApiKey())
-    const hasCodeExecutionDeployment = hasVercelSandboxCredentials()
+    const hasCodeExecutionDeployment = getVercelSandboxCredentials() !== null
     const hasSupermemoryDeployment = Boolean(getSupermemoryApiKey())
     return {
         web_search: {

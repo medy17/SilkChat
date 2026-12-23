@@ -20,7 +20,10 @@ export type CodeExecutionOutput = {
     sandboxMode?: "ephemeral" | "persistent"
     networkAccess?: string
     exitCode?: number
+    /** The command alone. */
     durationMs?: number
+    /** The whole step, including starting the sandbox. Older messages don't have it. */
+    elapsedMs?: number
     stdout?: string
     stderr?: string
     outputTruncated?: boolean
@@ -93,6 +96,7 @@ const getOutput = (value: unknown): CodeExecutionOutput | undefined => {
         networkAccess: asTrimmedString(value.networkAccess),
         exitCode: typeof value.exitCode === "number" ? value.exitCode : undefined,
         durationMs: typeof value.durationMs === "number" ? value.durationMs : undefined,
+        elapsedMs: typeof value.elapsedMs === "number" ? value.elapsedMs : undefined,
         stdout: typeof value.stdout === "string" ? value.stdout : undefined,
         stderr: typeof value.stderr === "string" ? value.stderr : undefined,
         outputTruncated:

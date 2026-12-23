@@ -46,7 +46,7 @@ Models without function-calling support cannot enable or call Math Kit.
 
 ## Scientific execution
 
-`execute_math` runs Python 3.13 in an ephemeral Vercel Sandbox with a fixed scientific environment:
+`execute_math` runs Python 3.14 in an ephemeral Vercel Sandbox with a fixed scientific environment:
 
 - SymPy
 - NumPy
@@ -58,6 +58,8 @@ Models without function-calling support cannot enable or call Math Kit.
 - Pint
 
 The model supplies a short user-facing purpose, Python code, and an optional bounded timeout. The dependency set is owned by SilkChat rather than supplied by the model. Calls use an ephemeral sandbox and cannot opt into the persistent-workspace lifecycle exposed by general Code Execution.
+
+Installing eight scientific libraries takes far longer than most calculations, so each deployment keeps a template: a sleeping sandbox, named `silkchat-math-kit-{deployment}`, with them already installed and compiled. Each run starts from a copy of it. The run still asks `uv` to install the libraries, which finds nothing to do in about 0.2 seconds, so a missing or half-built template makes a run slower but never wrong. `reconcileComputers` builds the template when it's missing, when the library list or Python version changes, and every 30 days to pick up new releases.
 
 Math execution reuses the established code-execution output and artifact pipeline. Stdout, stderr, exit status, duration, truncation state, exported artifacts, and artifact errors appear in the normal code-execution UI. Artifacts are promoted into durable assistant file parts during stream persistence.
 
@@ -126,14 +128,16 @@ The client validates persisted output again before rendering it. Valid input can
 
 Native chart and network rendering has no upstream usage charge. Calls still participate in the per-turn call limit.
 
-`execute_math` uses the code-execution deployment funding source and the configured `execute_math` tool rate for provisional reservation. Its default flat reservation is currently the same as `execute_code`. Final billing metadata is stripped from model-visible output and reconciled through the shared sandbox settlement path.
+`execute_math` uses the code-execution deployment funding source and the configured `execute_math` tool rate for provisional reservation. Its default flat reservation is currently the same as `execute_code`. The measured cost replaces it through the shared sandbox settlement path, described in [Code Execution Architecture](./CODE_EXECUTION_ARCHITECTURE.md#billing-policy).
 
 ## Important files
 
 - `src/lib/tool-abilities.ts`: ability ID registry
 - `convex/lib/tools/availability.ts`: availability and anonymous-session policy
 - `convex/lib/tools/native_chart.ts`: Math Kit tool definitions and adapter
-- `convex/lib/tools/code_execution_node.ts`: sandbox execution and artifact export
+- `convex/lib/sandbox/runner.ts`: sandbox execution
+- `convex/lib/sandbox/math_kit_template.ts`: library list and the preinstalled template
+- `convex/lib/sandbox/export.ts`: artifact export
 - `convex/chat_http/prompt.ts`: model-facing routing guidance
 - `convex/chat_http/post.route.ts`: tool budget reservation
 - `convex/chat_stream.ts`: per-call tool funding and metering
@@ -171,6 +175,7 @@ Relevant suites include:
 - `tests/components/native-chart-tool.spec.ts`
 - `tests/components/native-network-tool.spec.ts`
 - `tests/lib/message-code-executions.spec.ts`
+- `tests/backend/math-kit-template.spec.ts`
 - `tests/lib/tool-availability.spec.ts`
 - `tests/lib/usage-metering.spec.ts`
 - `tests/backend/manual-stream-transform.spec.ts`

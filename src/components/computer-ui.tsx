@@ -1,5 +1,5 @@
 import { AnimatedCollapsible } from "@/components/ui/animated-collapsible"
-import type { ComputerViewState } from "@/convex/lib/computer_policy"
+import type { ComputerViewState } from "@/convex/lib/sandbox/computer_policy"
 import { cn } from "@/lib/utils"
 import { ChevronDown } from "lucide-react"
 import { type CSSProperties, type ReactNode, useState } from "react"

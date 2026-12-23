@@ -4,11 +4,8 @@ import {
     nativeNetworkSchema
 } from "@/lib/native-network"
 import { describe, expect, it, vi } from "vitest"
-import {
-    MATH_PYTHON_DEPENDENCIES,
-    getMathExecutionTool,
-    getNativeNetworkTool
-} from "../../convex/lib/tools/native_chart"
+import { MATH_PYTHON_DEPENDENCIES } from "../../convex/lib/sandbox/math_kit_template"
+import { getMathExecutionTool, getNativeNetworkTool } from "../../convex/lib/tools/native_chart"
 
 const validNetwork = {
     title: "Dependency graph",
@@ -67,15 +64,18 @@ describe("native network contract", () => {
         const tools = getMathExecutionTool({ enabled: true, execute })
         const output = await tools.execute_math?.execute?.(
             { purpose: "Checking the integral", code: "print(2 + 2)", timeoutMs: 20_000 },
-            {} as never
+            { creditEventId: "event-1" } as never
         )
 
         expect(output).toEqual({ success: true, stdout: "4" })
-        expect(execute).toHaveBeenCalledWith({
-            purpose: "Checking the integral",
-            code: "print(2 + 2)",
-            timeoutMs: 20_000
-        })
+        expect(execute).toHaveBeenCalledWith(
+            {
+                purpose: "Checking the integral",
+                code: "print(2 + 2)",
+                timeoutMs: 20_000
+            },
+            { creditEventId: "event-1" }
+        )
         expect(MATH_PYTHON_DEPENDENCIES).toEqual([
             "sympy",
             "numpy",

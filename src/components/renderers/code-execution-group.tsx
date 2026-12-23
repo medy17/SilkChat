@@ -34,6 +34,7 @@ const ExecutionStep = memo(({ execution }: { execution: MessageCodeExecution }) 
         ? input.dependencies
         : (output?.dependencies ?? [])
     const error = execution.errorText ?? output?.error
+    const shownDurationMs = output?.elapsedMs ?? output?.durationMs
     const hasOutput = Boolean(output?.stdout || output?.stderr || error)
     const hasDetails = Boolean(
         output?.phase ||
@@ -72,10 +73,10 @@ const ExecutionStep = memo(({ execution }: { execution: MessageCodeExecution }) 
                 <span className="min-w-0 flex-1 truncate font-medium text-sm">
                     {execution.title}
                 </span>
-                {typeof output?.durationMs === "number" && (
+                {typeof shownDurationMs === "number" && (
                     <span className="flex shrink-0 items-center gap-1 text-muted-foreground text-xs">
                         <Clock3 className="size-3" />
-                        {formatDuration(output.durationMs)}
+                        {formatDuration(shownDurationMs)}
                     </span>
                 )}
                 <ChevronDown
@@ -167,6 +168,13 @@ const ExecutionStep = memo(({ execution }: { execution: MessageCodeExecution }) 
                                     {typeof output?.exitCode === "number" && (
                                         <DetailItem label="Exit Code" value={output.exitCode} />
                                     )}
+                                    {typeof output?.elapsedMs === "number" &&
+                                        typeof output.durationMs === "number" && (
+                                            <DetailItem
+                                                label="Command Time"
+                                                value={formatDuration(output.durationMs)}
+                                            />
+                                        )}
                                     {(output?.sandboxMode ?? input.sandboxMode) && (
                                         <DetailItem
                                             label="Workspace"

@@ -1254,29 +1254,24 @@ export const reconcileSettledUsageCost = internalMutation({
     }
 })
 
-export const reconcileSettledToolUsageCost = internalMutation({
+/** Replaces each tool call's flat estimate with its measured cost. Safe to repeat. */
+export const settleToolUsageCosts = internalMutation({
     args: {
-        userId: v.string(),
-        messageKey: v.string(),
-        settledMicrousd: v.number(),
-        pricingSource: v.literal("sandbox_reported")
+        settlements: v.array(v.object({ creditEventId: v.string(), settledMicrousd: v.number() }))
     },
-    handler: async (ctx, args) => {
-        const event = await ctx.db
-            .query("prototypeCreditEvents")
-            .withIndex("byUserMessageKey", (q) =>
-                q.eq("userId", args.userId).eq("messageKey", args.messageKey)
-            )
-            .first()
-        if (!event || event.accountingKind !== "usage") return { reconciled: false }
-
-        const settledMicrousd = Math.max(0, Math.round(args.settledMicrousd))
-        await ctx.db.patch(event._id, {
-            settledMicrousd,
-            pricingSource: args.pricingSource,
-            settledAt: Date.now()
-        })
-        return { reconciled: true, settledMicrousd }
+    handler: async (ctx, { settlements }) => {
+        const settledAt = Date.now()
+        for (const { creditEventId, settledMicrousd } of settlements) {
+            const eventId = ctx.db.normalizeId("prototypeCreditEvents", creditEventId)
+            const event = eventId && (await ctx.db.get(eventId))
+            // Calls that were never charged have no usage to correct.
+            if (!event || event.accountingKind !== "usage") continue
+            await ctx.db.patch(event._id, {
+                settledMicrousd: Math.max(0, Math.round(settledMicrousd)),
+                pricingSource: "sandbox_reported",
+                settledAt
+            })
+        }
     }
 })
 
@@ -1407,7 +1402,8 @@ export const consumeReservedToolCall = internalMutation({
                 allowed: true,
                 existing: true,
                 bypassed: false,
-                remainingCalls: 0
+                remainingCalls: 0,
+                creditEventId: existingEvent._id
             }
         }
 
@@ -1472,7 +1468,7 @@ export const consumeReservedToolCall = internalMutation({
             updatedAt: consumedAt
         })
 
-        await ctx.db.insert("prototypeCreditEvents", {
+        const creditEventId = await ctx.db.insert("prototypeCreditEvents", {
             userId: args.userId,
             threadId: args.threadId,
             messageId: args.messageId,
@@ -1502,7 +1498,8 @@ export const consumeReservedToolCall = internalMutation({
             bypassed: bypassCallLimit,
             remainingCalls: bypassCallLimit
                 ? null
-                : Math.max(0, reservation.reservedCalls - nextConsumedCalls)
+                : Math.max(0, reservation.reservedCalls - nextConsumedCalls),
+            creditEventId
         }
     }
 })

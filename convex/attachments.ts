@@ -60,6 +60,9 @@ const r2Unavailable = {
     getUrl: async () => {
         throw new Error("R2 is not configured")
     },
+    generateUploadUrl: async () => {
+        throw new Error("R2 is not configured")
+    },
     createDirectUpload: async () => {
         throw new Error("R2 is not configured")
     },
@@ -74,6 +77,7 @@ const r2Unavailable = {
     | "deleteObject"
     | "listMetadata"
     | "getUrl"
+    | "generateUploadUrl"
     | "createDirectUpload"
     | "syncMetadata"
 >

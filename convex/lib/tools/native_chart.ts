@@ -6,20 +6,11 @@ import {
 import { NATIVE_NETWORK_TOOL_NAME, nativeNetworkSchema } from "@/lib/native-network"
 import { type Tool, tool } from "ai"
 import { z } from "zod"
-import { internal } from "../../_generated/api"
-import type { ToolAdapter } from "../toolkit"
+import type { MeteredToolOptions, ToolAdapter } from "../toolkit"
+import { runEphemeralCode, withElapsedTime } from "../sandbox/runner"
+import { MATH_PYTHON_DEPENDENCIES, getMathTemplateName } from "../sandbox/math_kit_template"
 
 export const MATH_EXECUTION_TOOL_NAME = "execute_math"
-export const MATH_PYTHON_DEPENDENCIES = [
-    "sympy",
-    "numpy",
-    "scipy",
-    "pandas",
-    "matplotlib",
-    "networkx",
-    "statsmodels",
-    "pint"
-] as const
 
 export const withStrictNativeNetworkTool = <T extends Partial<Record<string, Tool>>>(tools: T): T =>
     Object.fromEntries(
@@ -110,7 +101,7 @@ const mathExecutionInputSchema = z.object({
         .string()
         .min(1)
         .max(100_000)
-        .describe("Python 3.13 code. Print the useful result or write supported artifacts."),
+        .describe("Python 3.14 code. Print the useful result or write supported artifacts."),
     timeoutMs: z.number().int().min(1_000).max(30_000).optional().default(20_000)
 })
 
@@ -119,14 +110,17 @@ export const getMathExecutionTool = ({
     execute
 }: {
     enabled: boolean
-    execute: (input: z.infer<typeof mathExecutionInputSchema>) => Promise<unknown>
+    execute: (
+        input: z.infer<typeof mathExecutionInputSchema>,
+        options: MeteredToolOptions
+    ) => Promise<unknown>
 }) => {
     if (!enabled) return {}
 
     return {
         [MATH_EXECUTION_TOOL_NAME]: tool({
             description: [
-                "Execute a mathematical or statistical calculation in an isolated Python 3.13 sandbox.",
+                "Execute a mathematical or statistical calculation in an isolated Python 3.14 sandbox.",
                 "This executor belongs to Math Kit, the user-facing name for the mathematical_instruments ability, and is available independently of the separate general-purpose execute_code tool and Code Execution toggle.",
                 `The environment installs these libraries automatically: ${MATH_PYTHON_DEPENDENCIES.join(", ")}.`,
                 "Use this to verify non-trivial arithmetic, symbolic algebra, numerical methods, data analysis, statistics, units, or graph algorithms.",
@@ -134,7 +128,8 @@ export const getMathExecutionTool = ({
                 "Do not use execute_code for the same calculation, and do not generate chart images when a native chart can represent the result."
             ].join("\n"),
             inputSchema: mathExecutionInputSchema,
-            execute: async (input) => await execute(mathExecutionInputSchema.parse(input))
+            execute: async (input, options: MeteredToolOptions) =>
+                await execute(mathExecutionInputSchema.parse(input), options)
         })
     }
 }
@@ -147,14 +142,19 @@ export const NativeChartAdapter: ToolAdapter = async (params) => {
 
     const executeMath = getMathExecutionTool({
         enabled: params.toolAvailability.code_execution.enabled,
-        execute: async ({ code, timeoutMs }) =>
-            await params.ctx.runAction(internal.lib.tools.code_execution_node.executeCode, {
-                userId: params.userSettings.userId,
-                language: "python",
-                code,
-                dependencies: [...MATH_PYTHON_DEPENDENCIES],
-                timeoutMs
-            })
+        execute: async ({ code, timeoutMs }, { creditEventId, abortSignal }) =>
+            await withElapsedTime(
+                runEphemeralCode(params.ctx, {
+                    userId: params.userSettings.userId,
+                    language: "python",
+                    code,
+                    dependencies: [...MATH_PYTHON_DEPENDENCIES],
+                    timeoutMs,
+                    template: getMathTemplateName(),
+                    creditEventId,
+                    abortSignal
+                })
+            )
     })
 
     return {

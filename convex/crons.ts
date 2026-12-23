@@ -28,7 +28,7 @@ crons.interval(
     {}
 )
 
-crons.interval("reconcile computers", { minutes: 15 }, internal.computers_node.reconcileComputers)
+crons.interval("reconcile computers", { minutes: 15 }, internal.computer_actions.reconcileComputers)
 
 // What each computer stored since the last run, against the owner's monthly allowance.
 crons.interval(
@@ -42,7 +42,7 @@ crons.interval(
 crons.interval(
     "run computer retention",
     { hours: 24 },
-    internal.computers_node.runComputerRetention
+    internal.computer_actions.runComputerRetention
 )
 
 crons.interval(

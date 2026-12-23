@@ -2,13 +2,14 @@ import { tool } from "ai"
 import { z } from "zod"
 import { internal } from "../../_generated/api"
 import type { Doc } from "../../_generated/dataModel"
-import { describeComputerKeys } from "../computer_keys"
+import { describeComputerKeys } from "../sandbox/computer_keys"
 import {
     COMPUTER_COMMAND_MAX_TIMEOUT_MS,
     COMPUTER_MAX_CONCURRENT_EXECUTIONS,
     COMPUTER_REQUEST_TTL_MS
-} from "../computer_policy"
-import type { ToolAdapter } from "../toolkit"
+} from "../sandbox/computer_policy"
+import type { MeteredToolOptions, ToolAdapter } from "../toolkit"
+import { runEphemeralCode, withElapsedTime } from "../sandbox/runner"
 
 const DEFAULT_EXECUTION_TIMEOUT_MS = 20_000
 const MAX_EXECUTION_TIMEOUT_MS = 30_000
@@ -133,12 +134,14 @@ export const CodeExecutionAdapter: ToolAdapter = async (params) => {
             ].join("\n"),
             inputSchema: computerRunInputSchema,
             execute: async ({ command, cwd, timeoutMs }) =>
-                await params.ctx.runAction(internal.computers_node.executeOnComputer, {
-                    userId: params.userSettings.userId,
-                    command,
-                    cwd,
-                    timeoutMs
-                })
+                await withElapsedTime(
+                    params.ctx.runAction(internal.computer_actions.executeOnComputer, {
+                        userId: params.userSettings.userId,
+                        command,
+                        cwd,
+                        timeoutMs
+                    })
+                )
         }),
         execute_code: tool({
             description: [
@@ -149,14 +152,21 @@ export const CodeExecutionAdapter: ToolAdapter = async (params) => {
                 "Successful artifacts are attached to the response automatically. Refer to them by filename in prose. If a Markdown link is genuinely useful, copy the artifact's returned HTTPS url exactly; never link to a sandbox:, file:, /vercel/sandbox, or other local path."
             ].join("\n"),
             inputSchema: codeExecutionInputSchema,
-            execute: async ({ language, code, dependencies, timeoutMs }) =>
-                await params.ctx.runAction(internal.lib.tools.code_execution_node.executeCode, {
-                    userId: params.userSettings.userId,
-                    language,
-                    code,
-                    dependencies,
-                    timeoutMs
-                })
+            execute: async (
+                { language, code, dependencies, timeoutMs },
+                { creditEventId, abortSignal }: MeteredToolOptions
+            ) =>
+                await withElapsedTime(
+                    runEphemeralCode(params.ctx, {
+                        userId: params.userSettings.userId,
+                        language,
+                        code,
+                        dependencies,
+                        timeoutMs,
+                        creditEventId,
+                        abortSignal
+                    })
+                )
         })
     }
 }

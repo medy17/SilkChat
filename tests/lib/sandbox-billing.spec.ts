@@ -1,12 +1,12 @@
 import { afterEach, describe, expect, it } from "vitest"
 import {
     calculateSandboxUsageMicrousd,
-    collectSandboxBillableUsage,
     accrueComputerStorageMicrousd,
     estimateComputerSessionReservationMicrousd,
     estimateComputerStorageMonthlyMicrousd,
-    getComputerStorageLimits
-} from "../../convex/lib/sandbox_billing"
+    getComputerStorageLimits,
+    getFinishedSandboxUsage
+} from "../../convex/lib/sandbox/billing"
 import { getConfiguredHostedUsageLimits, usdToMicrousd } from "../../convex/lib/usage_metering"
 
 afterEach(() => {
@@ -69,54 +69,24 @@ describe("sandbox billing", () => {
         expect(accrueComputerStorageMicrousd(monthly, 24 * 60 * 60_000)).toBe(6_000)
     })
 
-    it("settles CPU, memory, transfer, creation, and snapshot storage in microusd", () => {
+    it("settles CPU, memory, transfer, and creation in microusd", () => {
         expect(
             calculateSandboxUsageMicrousd({
                 activeCpuDurationMs: 30 * 60_000,
                 provisionedMemoryGbMs: 2 * 30 * 60_000,
                 ingressBytes: 100_000_000,
                 egressBytes: 100_000_000,
-                snapshotByteMs: 1_000_000_000 * 24 * 60 * 60_000,
-                creations: 1,
-                sessionCount: 1
+                creations: 1
             })
-        ).toBe(117_867)
+        ).toBe(115_201)
     })
 
-    it("applies Vercel's one-minute provisioned-memory minimum per session", async () => {
-        const usage = await collectSandboxBillableUsage(
-            {
-                listSessions: async () =>
-                    (async function* () {
-                        yield {
-                            memory: 2048,
-                            duration: 10_000,
-                            activeCpuDurationMs: 2_000,
-                            networkTransfer: { ingress: 10, egress: 20 }
-                        }
-                        yield {
-                            memory: 2048,
-                            duration: 90_000,
-                            activeCpuDurationMs: 3_000,
-                            networkTransfer: { ingress: 30, egress: 40 }
-                        }
-                    })(),
-                listSnapshots: async () =>
-                    (async function* () {
-                        yield { sizeBytes: 100, createdAt: new Date(9_000) }
-                    })()
-            },
-            10_000
-        )
+    it("applies Vercel's one-minute memory minimum to a finished sandbox", () => {
+        const memoryGbMs = (totalDurationMs?: number) =>
+            getFinishedSandboxUsage({ memory: 2048, totalDurationMs }).provisionedMemoryGbMs
 
-        expect(usage).toEqual({
-            activeCpuDurationMs: 5_000,
-            provisionedMemoryGbMs: 300_000,
-            ingressBytes: 40,
-            egressBytes: 60,
-            snapshotByteMs: 100_000,
-            creations: 1,
-            sessionCount: 2
-        })
+        expect(memoryGbMs(3_700)).toBe(120_000)
+        expect(memoryGbMs(90_000)).toBe(180_000)
+        expect(memoryGbMs(undefined)).toBe(120_000)
     })
 })

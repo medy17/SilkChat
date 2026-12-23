@@ -115,7 +115,6 @@
         "@ungap/structured-clone": "^1.4.0",
         "@vercel/og": "1.0.1",
         "@vercel/oidc": "4.0.9",
-        "@vercel/sandbox": "^4.0.0",
         "@zip.js/zip.js": "^2.25.0",
         "ai": "^7.0.176",
         "ai-sdk-ollama": "4.6.3",

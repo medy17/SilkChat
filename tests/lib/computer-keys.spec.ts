@@ -9,7 +9,7 @@ import {
     getComputerKeyRoutes,
     normalizeComputerKeyHost,
     validateCustomComputerKey
-} from "../../convex/lib/computer_keys"
+} from "../../convex/lib/sandbox/computer_keys"
 
 const custom = {
     presetId: "custom",

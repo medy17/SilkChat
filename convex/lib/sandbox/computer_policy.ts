@@ -1,4 +1,5 @@
 import type { ComputerKeyRoute } from "./computer_keys"
+import type { SandboxNetworkPolicy } from "./api"
 
 const DAY_MS = 24 * 60 * 60_000
 
@@ -166,12 +167,9 @@ export const resolveComputerCommandTimeout = (timeoutMs: number | undefined) =>
  * Keys never enter the VM. Vercel's egress proxy adds them to matching traffic, so code on the
  * computer can use a service but cannot read the credential. Other sites stay reachable.
  */
-export const buildComputerNetworkPolicy = (routes: ComputerKeyRoute[]) => {
-    if (routes.length === 0) return "allow-all" as const
-    const allow: Record<
-        string,
-        Array<{ transform: Array<{ headers: Record<string, string> }> }>
-    > = { "*": [] }
+export const buildComputerNetworkPolicy = (routes: ComputerKeyRoute[]): SandboxNetworkPolicy => {
+    if (routes.length === 0) return "allow-all"
+    const allow: Exclude<SandboxNetworkPolicy, "allow-all">["allow"] = { "*": [] }
     for (const { host, headerName, headerValue } of routes) {
         allow[host] = [{ transform: [{ headers: { [headerName]: headerValue } }] }]
     }

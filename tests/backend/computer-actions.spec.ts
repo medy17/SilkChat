@@ -1,16 +1,7 @@
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-const { sandboxGet, sandboxCreate, driveGet, driveGetOrCreate, sendEmail } = vi.hoisted(() => ({
-    sendEmail: vi.fn(),
-    sandboxGet: vi.fn(),
-    sandboxCreate: vi.fn(),
-    driveGet: vi.fn(),
-    driveGetOrCreate: vi.fn()
-}))
-
-vi.mock("@vercel/sandbox", () => ({
-    Sandbox: { get: sandboxGet, create: sandboxCreate },
-    Drive: { get: driveGet, getOrCreate: driveGetOrCreate }
+const { settleFinishedCodeExecutions } = vi.hoisted(() => ({
+    settleFinishedCodeExecutions: vi.fn()
 }))
 
 vi.mock("../../convex/_generated/server", () => ({
@@ -32,14 +23,6 @@ vi.mock("../../convex/_generated/api", () => {
     return { internal: reference(""), api: reference("") }
 })
 
-vi.mock("../../convex/auth", () => ({
-    authComponent: {
-        adapter: () => () => ({
-            findOne: async () => ({ email: "user@example.com", emailVerified: true })
-        })
-    }
-}))
-vi.mock("../../src/lib/email", () => ({ sendComputerDeletionNoticeEmail: sendEmail }))
 vi.mock("../../convex/lib/account_deletion_gate", () => ({
     assertAccountNotDeletingForAction: vi.fn()
 }))
@@ -47,53 +30,104 @@ vi.mock("../../convex/lib/identity", () => ({ getUserIdentity: vi.fn() }))
 vi.mock("../../convex/lib/encryption", () => ({
     decryptKey: vi.fn(async () => "secret")
 }))
-vi.mock("../../convex/lib/tools/code_execution_node", () => ({
-    collectCommandOutput: async (command: {
-        stdout: () => Promise<string>
-        stderr: () => Promise<string>
-    }) => ({
-        stdout: await command.stdout(),
-        stderr: await command.stderr(),
-        outputTruncated: false
-    }),
-    exportSandboxArtifacts: async () => ({ artifacts: [], artifactErrors: [] }),
-    getVercelSandboxCredentials: () => ({ teamId: "team", projectId: "project", token: "token" })
-}))
+vi.mock("../../convex/attachments", () => ({ r2: {} }))
+vi.mock("../../convex/lib/sandbox/runner", () => ({ settleFinishedCodeExecutions }))
+vi.mock("../../convex/lib/sandbox/math_kit_template", () => ({ refreshMathTemplate: vi.fn() }))
 
 import {
     deleteComputerForUser,
     executeOnComputer,
+    reconcileComputers,
     runComputerRetention,
     suspendIdleComputer
-} from "../../convex/computers_node"
-import { COMPUTER_SESSION_ROLLOVER_MS } from "../../convex/lib/computer_policy"
+} from "../../convex/computer_actions"
+import { COMPUTER_SESSION_ROLLOVER_MS } from "../../convex/lib/sandbox/computer_policy"
+import {
+    type SentRequest,
+    finished,
+    isCommand,
+    lines,
+    print,
+    started,
+    stubVercelApi,
+    stubVercelEnv
+} from "../fixtures/vercel-api"
 
 type Handler = { handler: (ctx: any, args: any) => Promise<any> }
 const execute = (ctx: unknown, command = "git push") =>
     (executeOnComputer as unknown as Handler).handler(ctx, { userId: "user-1", command })
 
-const SERVER_ERROR = Object.assign(new Error("Status code 500 is not ok"), {
-    response: { status: 500 }
-})
+let sent: SentRequest[]
 
-const finishedCommand = (overrides: Record<string, unknown> = {}) => ({
-    exitCode: 0,
-    durationMs: 10,
-    stdout: async () => "pushed",
-    stderr: async () => "",
-    ...overrides
-})
+/**
+ * One computer on Vercel. Stopping it ends the session, and the next one starts healthy unless
+ * `crashedSessions` says otherwise. A crashed VM still reads as running and refuses every command.
+ */
+const stubComputer = ({
+    status = "running",
+    exists = true,
+    crashedSessions = 0,
+    onCommand = () => lines(started, print("pushed"), finished()),
+    onPrepare = () => lines(started, finished()),
+    onPolicyChange = () => Response.json({}),
+    driveUsedBytes = 0,
+    snapshotBytes
+}: {
+    status?: string
+    exists?: boolean
+    crashedSessions?: number
+    onCommand?: () => Response
+    onPrepare?: () => Response
+    onPolicyChange?: () => Response
+    driveUsedBytes?: number | ""
+    snapshotBytes?: number
+} = {}) => {
+    let session = 1
+    const handle = () =>
+        Response.json({
+            sandbox: { name: "sandbox" },
+            session: { id: `session-${session}`, status }
+        })
 
-const createSandbox = (overrides: Record<string, unknown> = {}) => ({
-    status: "running",
-    fs: { mkdir: vi.fn(async () => undefined), rm: vi.fn(async () => undefined) },
-    runCommand: vi.fn(async () => finishedCommand()),
-    stop: vi.fn(async () => ({})),
-    update: vi.fn(async () => undefined),
-    delete: vi.fn(async () => undefined),
-    listSessions: vi.fn(async () => (async function* () {})()),
-    ...overrides
-})
+    sent = stubVercelApi((request) => {
+        const { method, path, body } = request
+        if (path.endsWith("/network-policy") || method === "PATCH") return onPolicyChange()
+        if (path.endsWith("/stop")) {
+            session += 1
+            return Response.json({
+                snapshot: snapshotBytes === undefined ? undefined : { sizeBytes: snapshotBytes }
+            })
+        }
+        if (isCommand(request)) {
+            if (session <= crashedSessions) return new Response("", { status: 500 })
+            if (isUserCommand(request)) return onCommand()
+            if (body.command === "df") {
+                return lines(
+                    started,
+                    print(driveUsedBytes === "" ? "" : `     Used\n${driveUsedBytes}\n`),
+                    finished()
+                )
+            }
+            return body.command === "mkdir" ? onPrepare() : lines(started, finished())
+        }
+        if (path.includes("/cmd/")) {
+            return Response.json({ error: { code: "sandbox_stopped" } }, { status: 410 })
+        }
+        if (path === "/v2/sandboxes/sessions") {
+            return Response.json({ sessions: [], pagination: { next: null } })
+        }
+        if (path === "/v3/sandboxes") exists = true
+        if (method === "GET" && !exists) return new Response("", { status: 404 })
+        if (path === "/v3/sandboxes" || method === "GET") return handle()
+        return Response.json({})
+    })
+}
+
+const isUserCommand = (request: SentRequest) =>
+    isCommand(request) && request.body.command === "bash" && request.body.args[0] === "-lc"
+const userCommands = () => sent.filter(isUserCommand)
+const stops = () => sent.filter(({ path }) => path.endsWith("/stop"))
+const deletes = () => sent.filter(({ method }) => method === "DELETE").map(({ path }) => path)
 
 const createRecord = (overrides: Record<string, unknown> = {}) => ({
     _id: "computer-1",
@@ -113,6 +147,7 @@ const createCtx = (record: Record<string, unknown>, queries: Record<string, unkn
             runAfter: vi.fn(async () => "scheduled-id"),
             cancel: vi.fn(async () => undefined)
         },
+        runAction: vi.fn(async (): Promise<unknown> => undefined),
         runMutation: vi.fn(async (reference: unknown) => {
             const name = String(reference)
             mutations.push(name)
@@ -141,56 +176,94 @@ const createCtx = (record: Record<string, unknown>, queries: Record<string, unkn
 beforeEach(() => {
     vi.clearAllMocks()
     vi.spyOn(console, "error").mockImplementation(() => undefined)
+    vi.stubGlobal("setTimeout", (callback: () => void) => {
+        queueMicrotask(callback)
+        return 0
+    })
+    stubVercelEnv()
+    stubComputer()
+})
+
+afterEach(() => {
+    vi.unstubAllEnvs()
+    vi.unstubAllGlobals()
 })
 
 describe("running a command on the computer", () => {
-    it("never reruns a command when the VM stops answering part way through", async () => {
-        const sandbox = createSandbox({
-            runCommand: vi.fn(async () => {
-                throw SERVER_ERROR
-            })
-        })
-        sandboxGet.mockResolvedValue(sandbox)
+    it.each([
+        ["the VM answers with an error", () => new Response("", { status: 500 })],
+        [
+            "the connection drops",
+            () => {
+                throw new TypeError("fetch failed")
+            }
+        ],
+        [
+            "the sandbox stops part way through",
+            () => lines(started, { stream: "error", data: { message: "Sandbox stopped" } })
+        ],
+        ["the connection drops and the sandbox is gone afterwards", () => lines(started)]
+    ])("never reruns a command when %s", async (_case, onCommand) => {
+        stubComputer({ onCommand })
 
         const result = await execute(createCtx(createRecord()))
 
-        expect(sandbox.runCommand).toHaveBeenCalledTimes(1)
-        expect(sandbox.stop).not.toHaveBeenCalled()
+        expect(userCommands()).toHaveLength(1)
+        expect(stops()).toHaveLength(0)
         expect(result.success).toBe(false)
         expect(result.error).toContain("may or may not have finished")
     })
 
-    it("restarts a crashed VM before the command starts, then runs it once", async () => {
-        const crashed = createSandbox({
-            fs: {
-                mkdir: vi.fn(async () => {
-                    throw SERVER_ERROR
-                }),
-                rm: vi.fn(async () => undefined)
-            }
-        })
-        const restarted = createSandbox()
-        sandboxGet.mockResolvedValueOnce(crashed).mockResolvedValueOnce(restarted)
+    const refuseAsAsleep = () =>
+        Response.json({ error: { code: "sandbox_stopping" } }, { status: 422 })
+    const wakes = () => sent.filter(({ url }) => url.searchParams.get("resume") === "true")
+
+    it("wakes a computer that turns out to be asleep, then runs the command once", async () => {
+        const replies = [refuseAsAsleep(), lines(started, finished())]
+        stubComputer({ onPrepare: () => replies.shift() as Response })
 
         const result = await execute(createCtx(createRecord()))
 
-        expect(crashed.stop).toHaveBeenCalled()
-        expect(crashed.runCommand).not.toHaveBeenCalled()
-        expect(restarted.runCommand).toHaveBeenCalledTimes(1)
+        expect(result).toMatchObject({ success: true, stdout: "pushed" })
+        expect(wakes()).toHaveLength(2)
+        expect(userCommands()).toHaveLength(1)
+    })
+
+    it("leaves the computer asleep if the user put it to sleep as the command was sent", async () => {
+        stubComputer({ onCommand: refuseAsAsleep })
+
+        const result = await execute(createCtx(createRecord()))
+
+        expect(result.success).toBe(false)
+        expect(wakes()).toHaveLength(1)
+        expect(userCommands()).toHaveLength(1)
+    })
+
+    it("restarts a crashed VM before the command starts, then runs it once", async () => {
+        stubComputer({ crashedSessions: 1 })
+
+        const result = await execute(createCtx(createRecord()))
+
+        expect(stops()).toHaveLength(1)
+        expect(userCommands().map(({ path }) => path)).toEqual([
+            "/v2/sandboxes/sessions/session-2/cmd"
+        ])
+        expect(result.success).toBe(true)
+    })
+
+    it("restarts a VM that says nothing at all", async () => {
+        const silent = AbortSignal.abort()
+        vi.spyOn(AbortSignal, "timeout").mockReturnValueOnce(silent)
+
+        const result = await execute(createCtx(createRecord()))
+
+        expect(stops()).toHaveLength(1)
+        expect(userCommands()).toHaveLength(1)
         expect(result.success).toBe(true)
     })
 
     it("marks the computer stuck when a restart doesn't help", async () => {
-        const broken = () =>
-            createSandbox({
-                fs: {
-                    mkdir: vi.fn(async () => {
-                        throw SERVER_ERROR
-                    }),
-                    rm: vi.fn(async () => undefined)
-                }
-            })
-        sandboxGet.mockResolvedValueOnce(broken()).mockResolvedValueOnce(broken())
+        stubComputer({ crashedSessions: 2 })
         const ctx = createCtx(createRecord())
 
         const result = await execute(ctx)
@@ -202,52 +275,36 @@ describe("running a command on the computer", () => {
         )
     })
 
-    it("reports a finished command as finished when its output can't be read", async () => {
-        const sandbox = createSandbox({
-            runCommand: vi.fn(async () =>
-                finishedCommand({
-                    stdout: async () => {
-                        throw SERVER_ERROR
-                    }
-                })
-            )
-        })
-        sandboxGet.mockResolvedValue(sandbox)
-
-        const result = await execute(createCtx(createRecord()))
-
-        expect(sandbox.runCommand).toHaveBeenCalledTimes(1)
-        expect(result).toMatchObject({ success: true, exitCode: 0, outputUnavailable: true })
-    })
-
     it("runs nothing if a key change can't reach the sandbox", async () => {
-        const sandbox = createSandbox({
-            update: vi.fn(async () => {
-                throw new Error("policy update failed")
-            })
-        })
-        sandboxGet.mockResolvedValue(sandbox)
+        stubComputer({ onPolicyChange: () => new Response("", { status: 400 }) })
 
         const result = await execute(createCtx(createRecord({ keysChangedAt: 10 })))
 
-        expect(sandbox.runCommand).not.toHaveBeenCalled()
+        expect(userCommands()).toHaveLength(0)
         expect(result.success).toBe(false)
         expect(result.error).toContain("nothing ran")
     })
 
-    it("sends a pending key change before the command runs", async () => {
-        const sandbox = createSandbox()
-        sandboxGet.mockResolvedValue(sandbox)
-
+    it("sends a pending key change to the running session before the command runs", async () => {
         await execute(createCtx(createRecord({ keysChangedAt: 10, keysAppliedAt: 5 })))
 
-        expect(sandbox.update.mock.invocationCallOrder[0]).toBeLessThan(
-            sandbox.runCommand.mock.invocationCallOrder[0]
-        )
+        const policyChange = sent.findIndex(({ path }) => path.endsWith("/network-policy"))
+        expect(policyChange).toBeGreaterThan(-1)
+        expect(policyChange).toBeLessThan(sent.findIndex(isUserCommand))
+        expect(sent.some(({ method }) => method === "PATCH")).toBe(true)
+    })
+
+    it("notices a key that changed while the computer was waking up", async () => {
+        const ctx = createCtx(createRecord(), {
+            getComputerForUser: createRecord({ keysChangedAt: 10 })
+        })
+
+        await execute(ctx)
+
+        expect(sent.some(({ path }) => path.endsWith("/network-policy"))).toBe(true)
     })
 
     it("warns Silky in the result while the computer is over its storage limit", async () => {
-        sandboxGet.mockResolvedValue(createSandbox())
         const ctx = createCtx(createRecord(), {
             getComputerOverLimitNotice: {
                 usedBytes: 12_000_000_000,
@@ -264,8 +321,6 @@ describe("running a command on the computer", () => {
     })
 
     it("closes an old billing window and re-checks credit before the next command", async () => {
-        const sandbox = createSandbox()
-        sandboxGet.mockResolvedValue(sandbox)
         const ctx = createCtx(
             createRecord({
                 billingMessageKey: "old-window",
@@ -276,15 +331,13 @@ describe("running a command on the computer", () => {
 
         await execute(ctx)
 
-        expect(sandbox.stop).toHaveBeenCalled()
+        expect(stops()).toHaveLength(1)
         expect(
             ctx.mutations.filter((name) => name.endsWith("reserveCreditForMessage"))
         ).toHaveLength(1)
     })
 
     it("stops when the user has no credit left for a new window", async () => {
-        const sandbox = createSandbox()
-        sandboxGet.mockResolvedValue(sandbox)
         const ctx = createCtx(
             createRecord({ billingMessageKey: "old-window", billingStartedAt: 1 })
         )
@@ -297,16 +350,11 @@ describe("running a command on the computer", () => {
 
         const result = await execute(ctx)
 
-        expect(sandbox.runCommand).not.toHaveBeenCalledWith(
-            expect.objectContaining({ cmd: "bash" })
-        )
+        expect(userCommands()).toHaveLength(0)
         expect(result.error).toContain("usage limit")
     })
 
     it("leaves a young billing window open", async () => {
-        const sandbox = createSandbox()
-        sandboxGet.mockResolvedValue(sandbox)
-
         await execute(
             createCtx(
                 createRecord({
@@ -316,12 +364,10 @@ describe("running a command on the computer", () => {
             )
         )
 
-        expect(sandbox.stop).not.toHaveBeenCalled()
+        expect(stops()).toHaveLength(0)
     })
 
     it("waits briefly when another command is preparing the session, then runs in parallel", async () => {
-        const sandbox = createSandbox()
-        sandboxGet.mockResolvedValue(sandbox)
         const record = createRecord({
             sessionState: "running",
             billingMessageKey: "window",
@@ -345,23 +391,14 @@ describe("running a command on the computer", () => {
 
         expect(attempts).toBe(2)
         expect(result.success).toBe(true)
-        expect(sandbox.runCommand).toHaveBeenCalledTimes(1)
+        expect(userCommands()).toHaveLength(1)
         expect(
             ctx.mutations.filter((name) => name.endsWith("reserveCreditForMessage"))
         ).toHaveLength(0)
     })
 
     it("reuses a sibling's VM recovery when joining a crashed session", async () => {
-        const crashed = createSandbox({
-            fs: {
-                mkdir: vi.fn(async () => {
-                    throw SERVER_ERROR
-                }),
-                rm: vi.fn(async () => undefined)
-            }
-        })
-        const recovered = createSandbox()
-        sandboxGet.mockResolvedValueOnce(crashed).mockResolvedValueOnce(recovered)
+        stubComputer({ crashedSessions: 1 })
         const record = createRecord({
             sessionState: "running",
             billingMessageKey: "window",
@@ -375,6 +412,13 @@ describe("running a command on the computer", () => {
                 return { ok: true, mode: "join", record }
             }
             if (name.endsWith("claimComputerRecovery")) {
+                // The sibling restarts the VM while this command waits.
+                await fetch(
+                    new URL("https://api.vercel.com/v2/sandboxes/sessions/session-1/stop"),
+                    {
+                        method: "POST"
+                    }
+                )
                 return { status: "recovered" }
             }
             return baseMutation?.(reference)
@@ -382,50 +426,57 @@ describe("running a command on the computer", () => {
 
         const result = await execute(ctx, "pwd")
 
-        expect(crashed.stop).not.toHaveBeenCalled()
-        expect(recovered.runCommand).toHaveBeenCalledTimes(1)
+        expect(stops()).toHaveLength(1)
+        expect(userCommands()).toHaveLength(1)
         expect(result.success).toBe(true)
     })
 })
 
 describe("rebuilding a computer on its Drive", () => {
     const rebuild = async (record: Record<string, unknown>) => {
-        sandboxCreate.mockResolvedValue(createSandbox())
-        await execute(createCtx(createRecord({ status: "archived", ...record })))
+        const ctx = createCtx(createRecord({ status: "archived", ...record }))
+        await execute(ctx)
+        return ctx
     }
+    const driveRequests = () => sent.filter(({ path }) => path.startsWith("/v2/sandboxes/drives/"))
+    const created = () => sent.find(({ path }) => path === "/v3/sandboxes")
+
+    beforeEach(() => {
+        stubComputer({ exists: false })
+    })
 
     it("asks for a sized Drive only when the computer recorded one", async () => {
-        driveGetOrCreate.mockResolvedValue({})
         await rebuild({ driveMaxBytes: 5_000_000_000 })
-        expect(driveGetOrCreate).toHaveBeenCalledWith(
-            expect.objectContaining({ maxSize: 5_000_000_000 })
-        )
+
+        expect(driveRequests().map(({ body }) => body.maxSizeBytes)).toEqual([5_000_000_000])
+        expect(created()?.body.mounts).toEqual({
+            "/vercel/workspace": { drive: "drive", mode: "read-write" }
+        })
     })
 
     it("doesn't state a size for a Drive that predates plan limits", async () => {
-        driveGet.mockResolvedValue({})
         await rebuild({})
-        expect(driveGet).toHaveBeenCalled()
-        expect(driveGetOrCreate).not.toHaveBeenCalled()
+
+        expect(driveRequests()).toHaveLength(0)
+        expect(created()?.body.mounts["/vercel/workspace"].drive).toBe("drive")
     })
 
     it("stops calling the computer archived even when setup fails after the rebuild", async () => {
-        driveGet.mockResolvedValue({})
-        sandboxCreate.mockResolvedValue(
-            createSandbox({
-                fs: {
-                    mkdir: vi.fn(async () => {
-                        throw new Error("disk full")
-                    }),
-                    rm: vi.fn(async () => undefined)
-                }
-            })
-        )
-        const ctx = createCtx(createRecord({ status: "archived" }))
+        stubComputer({ exists: false, crashedSessions: 2 })
 
-        const result = await execute(ctx)
+        const ctx = await rebuild({})
 
-        expect(result.success).toBe(false)
+        expect(userCommands()).toHaveLength(0)
+        expect(ctx.mutations.some((name) => name.endsWith("markComputerRebuilt"))).toBe(true)
+    })
+
+    it("uses the sandbox an earlier rebuild made if its reply was lost", async () => {
+        stubComputer()
+
+        const ctx = await rebuild({})
+
+        expect(created()).toBeUndefined()
+        expect(userCommands()).toHaveLength(1)
         expect(ctx.mutations.some((name) => name.endsWith("markComputerRebuilt"))).toBe(true)
     })
 })
@@ -438,13 +489,7 @@ describe("putting the computer to sleep", () => {
         })
 
     it("records the Drive and snapshot size as it stops", async () => {
-        const sandbox = createSandbox({
-            runCommand: vi.fn(async () =>
-                finishedCommand({ stdout: async () => "     Used\n1234567\n" })
-            ),
-            stop: vi.fn(async () => ({ snapshot: { sizeBytes: 800 } }))
-        })
-        sandboxGet.mockResolvedValue(sandbox)
+        stubComputer({ driveUsedBytes: 1_234_567, snapshotBytes: 800 })
         const ctx = createCtx(createRecord())
 
         await suspend(ctx)
@@ -455,32 +500,37 @@ describe("putting the computer to sleep", () => {
         )
     })
 
+    it("keeps the last reading when the new one can't be read", async () => {
+        stubComputer({ driveUsedBytes: "" })
+        const ctx = createCtx(createRecord())
+
+        await suspend(ctx)
+
+        expect(ctx.runMutation).toHaveBeenCalledWith(
+            expect.anything(),
+            expect.objectContaining({ driveUsedBytes: undefined })
+        )
+    })
+
     it("doesn't wake a computer that is already asleep just to measure it", async () => {
-        const sandbox = createSandbox({ status: "stopped" })
-        sandboxGet.mockResolvedValue(sandbox)
+        stubComputer({ status: "stopped" })
 
         await suspend(createCtx(createRecord()))
 
-        expect(sandbox.runCommand).not.toHaveBeenCalled()
+        expect(sent.filter(isCommand)).toHaveLength(0)
+        expect(sent[0].url.searchParams.get("resume")).toBe("false")
     })
 
     it("drops a snapshot past the plan limit and keeps the Drive", async () => {
-        const sandbox = createSandbox()
-        sandboxGet.mockResolvedValue(sandbox)
-
         await suspend(createCtx(createRecord({ snapshotBytes: 50_000_000_000 })))
 
-        expect(sandbox.delete).toHaveBeenCalled()
-        expect(driveGet).not.toHaveBeenCalled()
+        expect(deletes()).toEqual(["/v2/sandboxes/sandbox"])
     })
 
     it("keeps a snapshot within the plan limit", async () => {
-        const sandbox = createSandbox()
-        sandboxGet.mockResolvedValue(sandbox)
-
         await suspend(createCtx(createRecord({ snapshotBytes: 900_000_000 })))
 
-        expect(sandbox.delete).not.toHaveBeenCalled()
+        expect(deletes()).toEqual([])
     })
 })
 
@@ -499,8 +549,7 @@ describe("purging a computer that stayed over its storage limit", () => {
         ctx.mutations.some((name) => name.endsWith("removeComputerRecord"))
 
     beforeEach(() => {
-        sandboxGet.mockResolvedValue(createSandbox({ status: "stopped" }))
-        driveGet.mockResolvedValue({ delete: vi.fn(async () => undefined) })
+        stubComputer({ status: "stopped" })
     })
 
     it("emails the user first, and doesn't purge", async () => {
@@ -508,7 +557,8 @@ describe("purging a computer that stayed over its storage limit", () => {
 
         await run(ctx)
 
-        expect(sendEmail).toHaveBeenCalledWith(
+        expect(ctx.runAction).toHaveBeenCalledWith(
+            expect.anything(),
             expect.objectContaining({ daysLeft: 35, reason: "storage" })
         )
         expect(ctx.mutations.some((name) => name.endsWith("recordComputerOverLimitWarning"))).toBe(
@@ -534,13 +584,13 @@ describe("purging a computer that stayed over its storage limit", () => {
     })
 
     it("keeps going when one computer's step fails", async () => {
-        sendEmail.mockRejectedValueOnce(new Error("mail is down"))
         const failing = overLimit(0, { overLimitWarningsSent: 0 })
         const next = overLimit(36, { _id: "computer-2" })
         const ctx = createCtx(next, {
             listComputersForRetention: [],
             listComputersOverLimit: [failing, next]
         })
+        ctx.runAction.mockRejectedValueOnce(new Error("mail is down"))
 
         await run(ctx)
 
@@ -548,18 +598,33 @@ describe("purging a computer that stayed over its storage limit", () => {
     })
 })
 
+describe("the 15-minute reconcile", () => {
+    it("still repairs a stuck computer when settling code executions fails", async () => {
+        const record = createRecord({ sessionState: "stuck" })
+        const ctx = createCtx(record, {
+            listComputersNeedingReconcile: { stale: [record], abandoned: [] }
+        })
+        settleFinishedCodeExecutions.mockRejectedValue(new Error("Vercel is unavailable"))
+
+        await (reconcileComputers as unknown as Handler).handler(ctx, {})
+
+        expect(stops()).toHaveLength(1)
+        expect(ctx.mutations.some((name) => name.endsWith("markComputerStopped"))).toBe(true)
+    })
+})
+
 describe("deleting an account's computer", () => {
-    it("removes the sandbox, the Drive, and the keys", async () => {
-        const sandbox = createSandbox({ status: "stopped" })
-        const drive = { delete: vi.fn(async () => undefined) }
-        sandboxGet.mockResolvedValue(sandbox)
-        driveGet.mockResolvedValue(drive)
+    it.each([
+        ["", undefined],
+        [" even when Vercel already lost them", 404]
+    ])("removes the sandbox, the Drive, and the keys%s", async (_case, status) => {
+        stubComputer({ status: "stopped" })
+        if (status) sent = stubVercelApi(() => new Response("", { status }))
         const ctx = createCtx(createRecord())
 
         await (deleteComputerForUser as unknown as Handler).handler(ctx, { userId: "user-1" })
 
-        expect(sandbox.delete).toHaveBeenCalled()
-        expect(drive.delete).toHaveBeenCalled()
+        expect(deletes()).toEqual(["/v2/sandboxes/sandbox", "/v2/sandboxes/drives/drive"])
         expect(ctx.mutations.some((name) => name.endsWith("removeComputerRecord"))).toBe(true)
         expect(ctx.mutations.some((name) => name.endsWith("deleteComputerKeysForUser"))).toBe(true)
     })

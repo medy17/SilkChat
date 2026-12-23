@@ -21,7 +21,7 @@ import {
     getComputerKeyPreset,
     normalizeComputerKeyHost,
     validateCustomComputerKey
-} from "./lib/computer_keys"
+} from "./lib/sandbox/computer_keys"
 import { encryptKey } from "./lib/encryption"
 import { getUserIdentity } from "./lib/identity"
 
@@ -62,7 +62,9 @@ const applyToComputer = async (ctx: MutationCtx, userId: string) => {
         .first()
     if (!computer) return
     await ctx.db.patch(computer._id, { keysChangedAt: Date.now() })
-    await ctx.scheduler.runAfter(0, internal.computers_node.applyComputerNetworkPolicy, { userId })
+    await ctx.scheduler.runAfter(0, internal.computer_actions.applyComputerNetworkPolicy, {
+        userId
+    })
 }
 
 /** Everything the settings page shows. The value itself never leaves the server. */

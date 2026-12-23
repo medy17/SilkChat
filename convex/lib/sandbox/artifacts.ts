@@ -52,6 +52,8 @@ const ZIP_MEDIA_TYPES = new Map<string, string>([
     [".pptx", "application/vnd.openxmlformats-officedocument.presentationml.presentation"]
 ])
 
+const UTF8_CHECK_CHUNK_BYTES = 256 * 1024
+
 const getExtension = (filename: string) => filename.toLowerCase().match(/\.[^.]+$/)?.[0] ?? ""
 
 const startsWithBytes = (bytes: Uint8Array, signature: readonly number[]) =>
@@ -64,8 +66,13 @@ const hasZipSignature = (bytes: Uint8Array) =>
 
 const isUtf8Text = (bytes: Uint8Array) => {
     if (bytes.includes(0)) return false
+    const decoder = new TextDecoder("utf-8", { fatal: true })
     try {
-        new TextDecoder("utf-8", { fatal: true }).decode(bytes)
+        // In pieces, because decoding a large file whole can need twice its size again in memory.
+        for (let start = 0; start < bytes.length; start += UTF8_CHECK_CHUNK_BYTES) {
+            decoder.decode(bytes.subarray(start, start + UTF8_CHECK_CHUNK_BYTES), { stream: true })
+        }
+        decoder.decode()
         return true
     } catch {
         return false

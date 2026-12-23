@@ -36,16 +36,19 @@ export type ConditionalToolParams = {
 }
 
 export type ToolCallBudgetController = {
-    consumeToolCall: (params: {
-        toolName: string
-        toolCallId: string
-    }) => Promise<{ allowed: boolean; remainingCalls?: number | null }>
-    settleToolCall?: (params: {
-        toolName: string
-        toolCallId: string
-        settledMicrousd: number
-        pricingSource: "sandbox_reported"
-    }) => Promise<unknown>
+    consumeToolCall: (params: { toolName: string; toolCallId: string }) => Promise<{
+        allowed: boolean
+        remainingCalls?: number | null
+        creditEventId?: string
+    }>
+}
+
+/** What a metered tool's `execute` receives alongside its input. */
+export type MeteredToolOptions = {
+    toolCallId?: string
+    /** The call's flat charge, for tools whose measured cost is settled later. */
+    creditEventId?: string
+    abortSignal?: AbortSignal
 }
 
 const toToolExecutionError = (error: unknown) =>
@@ -70,6 +73,7 @@ export const wrapToolsWithExecutionLimits = (
                 execute: async (input: unknown, options: { toolCallId?: string } = {}) => {
                     const toolCallId =
                         typeof options.toolCallId === "string" ? options.toolCallId : toolName
+                    let creditEventId: string | undefined
                     if (!BUDGET_EXEMPT_TOOLS.has(toolName)) {
                         const reservation = await controller.consumeToolCall({
                             toolName,
@@ -84,43 +88,14 @@ export const wrapToolsWithExecutionLimits = (
                                 remainingToolCalls: 0
                             }
                         }
+                        creditEventId = reservation.creditEventId
                     }
 
                     try {
-                        const result = await toolDefinition.execute?.(input, options as never)
-                        if (result && typeof result === "object" && "__toolBilling" in result) {
-                            const { __toolBilling, ...publicResult } = result as Record<
-                                string,
-                                unknown
-                            >
-                            if (
-                                __toolBilling &&
-                                typeof __toolBilling === "object" &&
-                                controller.settleToolCall
-                            ) {
-                                const billing = __toolBilling as {
-                                    settledMicrousd?: unknown
-                                    pricingSource?: unknown
-                                }
-                                if (
-                                    typeof billing.settledMicrousd === "number" &&
-                                    billing.pricingSource === "sandbox_reported"
-                                ) {
-                                    await controller
-                                        .settleToolCall({
-                                            toolName,
-                                            toolCallId,
-                                            settledMicrousd: billing.settledMicrousd,
-                                            pricingSource: billing.pricingSource
-                                        })
-                                        .catch((error) =>
-                                            console.error("Failed to settle tool call usage", error)
-                                        )
-                                }
-                            }
-                            return publicResult
-                        }
-                        return result
+                        return await toolDefinition.execute?.(input, {
+                            ...options,
+                            creditEventId
+                        } as never)
                     } catch (error) {
                         return {
                             success: false,

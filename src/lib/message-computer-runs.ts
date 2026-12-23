@@ -7,7 +7,10 @@ export type MessageComputerRun = {
     command?: string
     status: "running" | "succeeded" | "failed"
     exitCode?: number
+    /** The command alone. */
     durationMs?: number
+    /** The whole step, including waking the computer. Older messages don't have it. */
+    elapsedMs?: number
     stdout?: string
     stderr?: string
     error?: string
@@ -64,6 +67,7 @@ export const getMessageComputerRuns = (message: Pick<UIMessage, "role" | "parts"
                   : "failed",
             exitCode: asNumber(output?.exitCode),
             durationMs: asNumber(output?.durationMs),
+            elapsedMs: asNumber(output?.elapsedMs),
             stdout: asString(output?.stdout),
             stderr: asString(output?.stderr),
             error

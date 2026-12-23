@@ -29,13 +29,13 @@ import {
     getComputerViewState,
     hasPendingComputerKeyChange,
     isComputerBillingWindowDue
-} from "./lib/computer_policy"
+} from "./lib/sandbox/computer_policy"
 import { getUserIdentity } from "./lib/identity"
 import {
     accrueComputerStorageMicrousd,
     estimateComputerStorageMonthlyMicrousd,
     getComputerStorageLimits
-} from "./lib/sandbox_billing"
+} from "./lib/sandbox/billing"
 import { getConfiguredHostedUsageLimits } from "./lib/usage_metering"
 import { ComputerOperation } from "./schema/computer"
 
@@ -383,15 +383,17 @@ export const recordComputerStorage = internalMutation({
     }
 })
 
+/**
+ * Returns whether the keys changed again meanwhile. An older update can land after a newer one and
+ * undo it, so this records whichever landed last, and that one's caller sends the keys again.
+ */
 export const markComputerKeysApplied = internalMutation({
     args: { computerId: v.id("computers"), appliedAt: v.number() },
     handler: async (ctx, { computerId, appliedAt }) => {
         const computer = await ctx.db.get(computerId)
-        if (computer) {
-            await ctx.db.patch(computerId, {
-                keysAppliedAt: Math.max(computer.keysAppliedAt ?? 0, appliedAt)
-            })
-        }
+        if (!computer) return false
+        await ctx.db.patch(computerId, { keysAppliedAt: appliedAt })
+        return hasPendingComputerKeyChange({ ...computer, keysAppliedAt: appliedAt })
     }
 })
 
@@ -579,7 +581,7 @@ export const finishComputerExecution = internalMutation({
             shouldScheduleIdleSleep && idleLeaseId
                 ? await ctx.scheduler.runAfter(
                       COMPUTER_IDLE_SLEEP_MS,
-                      internal.computers_node.suspendIdleComputer,
+                      internal.computer_actions.suspendIdleComputer,
                       { computerId: computer._id, activityLeaseId: idleLeaseId }
                   )
                 : undefined
@@ -733,10 +735,11 @@ export const recordComputerDeletionWarning = internalMutation({
 })
 
 export const claimComputerDeletion = internalMutation({
-    args: { userId: v.string() },
-    handler: async (ctx, { userId }) => {
+    args: { userId: v.string(), lastUsedAt: v.optional(v.number()) },
+    handler: async (ctx, { userId, lastUsedAt }) => {
         const computer = await getComputer(ctx, userId)
         if (!computer) return null
+        if (lastUsedAt !== undefined && lastUsedAt !== computer.lastUsedAt) return null
         await ctx.db.patch(computer._id, {
             status: "deleting",
             activityLeaseId: crypto.randomUUID(),

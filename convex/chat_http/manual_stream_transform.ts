@@ -6,7 +6,7 @@ import { internal } from "../_generated/api"
 import type { DataModel } from "../_generated/dataModel"
 import { r2 } from "../attachments"
 import { createPersistedToolError } from "../lib/persisted_tool_error"
-import { getCodeExecutionArtifactsFromToolOutput } from "../lib/tools/code_execution_artifacts"
+import { getCodeExecutionArtifactsFromToolOutput } from "../lib/sandbox/artifacts"
 import type { ErrorUIPart } from "../schema/parts"
 import { getPublicSkillLoadResult } from "./skills"
 
