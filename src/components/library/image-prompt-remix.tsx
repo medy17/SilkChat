@@ -8,6 +8,7 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { api } from "@/convex/_generated/api"
 import type { PromptHighlightSpan } from "@/convex/lib/image_prompt_highlights"
+import { appendPromptTurn, type PromptTurn } from "@/convex/lib/image_prompt_history"
 import {
     buildKeepIssueInstruction,
     buildResolveIssuesInstruction
@@ -188,6 +189,7 @@ const showUndoToast = (message: string, editorRef: EditorRef, remixedText: strin
 }
 
 type RemixRequest = {
+    history?: PromptTurn[]
     op: ImagePromptRemixOp
     prompt: string
     spans?: ImagePromptSpanInput[]
@@ -203,6 +205,10 @@ const useRemixImagePrompt = () => {
 
 type RecomposeOutcome = "applied" | "unchanged" | "failed"
 
+// Kept for the life of the page, not the sidebar: visiting Settings remounts the sidebar with the
+// same prompt still in the box.
+let promptHistory: PromptTurn[] = []
+
 // Runs an instruction against the prompt as it is now and applies the result as one undo step.
 // Every path that changes the prompt by instruction (Keep this, Resolve, Describe a change)
 // goes through here.
@@ -217,12 +223,13 @@ const useRecompose = (editorRef: EditorRef) => {
             shouldApply?: () => boolean
         }
     ): Promise<RecomposeOutcome> => {
-        const result = await runRemix({
-            op: "recompose",
+        const history = promptHistory
+        const current = {
             prompt: request.prompt,
             instruction: request.instruction,
             ...(request.selection ? { selection: request.selection } : {})
-        })
+        }
+        const result = await runRemix({ op: "recompose", ...current, history })
         if (result?.op !== "recompose") return "failed"
         if (finish.shouldApply && !finish.shouldApply()) return "failed"
         const editor = editorRef.current
@@ -235,7 +242,10 @@ const useRecompose = (editorRef: EditorRef) => {
             toast.error(PROMPT_CHANGED)
             return "failed"
         }
-        showUndoToast(finish.done, editorRef, editor.getText())
+        const text = editor.getText()
+        const previous = result.resetHistory ? [] : history
+        promptHistory = appendPromptTurn(previous, { ...current, result: text })
+        showUndoToast(finish.done, editorRef, text)
         return "applied"
     }
 }

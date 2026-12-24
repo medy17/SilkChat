@@ -43,7 +43,7 @@ export type ImagePromptRemixResult =
     | { op: "riff"; options: string[] }
     | { op: "detail"; text: string }
     | { op: "soften"; replacements: string[] }
-    | { op: "recompose"; edits: ImagePromptEdit[] }
+    | { op: "recompose"; edits: ImagePromptEdit[]; resetHistory?: boolean }
 
 // Whole-prompt rewrites think briefly; the tagger and span rewrites stay on minimal reasoning.
 // Their tags come from the separate tagging pass: tagging inside the rewrite call (tested at low
@@ -113,6 +113,8 @@ ${SPAN_RULES}
 
 Each marked span is likely to make an image provider's safety filter refuse or blur the image. Rewrite each one so the image it describes is genuinely tamer and would pass a mainstream filter, while keeping as much of the intended look, mood, and composition as possible. Change what is depicted; never hide the same content behind euphemisms, misspellings, or coded wording. Return one replacement per span as replacements, each with the span's number as id.`,
     recompose: `${SHARED_RULES}
+
+Each turn edits the latest prompt. A supplied Prompt replaces the previous version, including any manual changes. If omitted, edit your last complete result. Use history to understand references and follow-ups, but never reapply old instructions or undo manual changes unless asked. Only a selection in the current message limits this edit.
 
 The user describes what they want changed about their prompt or the images it produces. Revise the prompt to achieve it. Change whatever serves that goal, anywhere in the prompt: reword, add, remove, reorder, or redescribe other parts when they contribute to the problem or the fix. Parts unrelated to the goal stay exactly as written. When the instruction names one part of the image, that part is the scope.
 
