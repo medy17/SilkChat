@@ -91,6 +91,7 @@
     --prompt-mark-risky: oklch(0.86 0.11 25);
     --prompt-mark-conflict: oklch(0.87 0.12 60);
     --prompt-mark-repeat: oklch(0.88 0.08 235);
+    --prompt-mark-change: oklch(0.88 0.14 145);
     --sidebar: oklch(0.99 0 0);
     --sidebar-foreground: oklch(0 0 0);
     --sidebar-primary: oklch(0 0 0);
@@ -171,6 +172,7 @@ html {
     --prompt-mark-risky: oklch(0.47 0.16 25);
     --prompt-mark-conflict: oklch(0.48 0.13 55);
     --prompt-mark-repeat: oklch(0.46 0.1 235);
+    --prompt-mark-change: oklch(0.46 0.12 145);
     --sidebar: oklch(0.16 0 0);
     --sidebar-foreground: oklch(0.94 0 0);
     --sidebar-primary: oklch(0.94 0 0);
@@ -841,7 +843,8 @@ html {
    fill while the editor's data-hl-flash names it; when that clears, the fill fades out slowly.
    The spread shadow widens the fill past the glyphs without moving any text. */
 .cm-prompt-hl,
-.cm-prompt-issue {
+.cm-prompt-issue,
+.cm-prompt-change {
     border-radius: var(--radius-sm);
     -webkit-box-decoration-break: clone;
     box-decoration-break: clone;
@@ -896,6 +899,11 @@ html {
     --prompt-mark: var(--prompt-mark-repeat);
 }
 
+/* What the last prompt tool changed, lit and faded by the editor's data-changes-lit. */
+.cm-prompt-change {
+    --prompt-mark: var(--prompt-mark-change);
+}
+
 [data-hl-flash="subject"] .cm-prompt-hl-subject,
 [data-hl-flash="clothing"] .cm-prompt-hl-clothing,
 [data-hl-flash="pose"] .cm-prompt-hl-pose,
@@ -906,6 +914,7 @@ html {
 [data-hl-flash="format"] .cm-prompt-hl-format,
 [data-hl-flash="risky"] .cm-prompt-hl-risky,
 [data-hl-flash="issues"] .cm-prompt-issue,
+[data-changes-lit] .cm-prompt-change,
 .cm-prompt-issue-active {
     background-color: var(--prompt-mark);
     box-shadow: 0 0 0 2px var(--prompt-mark);
@@ -914,7 +923,8 @@ html {
 
 @media (prefers-reduced-motion: reduce) {
     .cm-prompt-hl,
-    .cm-prompt-issue {
+    .cm-prompt-issue,
+    .cm-prompt-change {
         transition: none;
     }
 }

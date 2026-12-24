@@ -18,7 +18,8 @@ describe("prompt editing history", () => {
 
     it("trims at the token limit to a self-contained start and a reusable prefix", () => {
         const long = "A boat in heavy fog. ".repeat(150)
-        const turn = { prompt: long, instruction: "Add fog", result: long }
+        const revised = long.replaceAll("heavy", "light")
+        const turn = { prompt: long, instruction: "Thin the fog", result: revised }
         const history = appendPromptTurn(
             Array.from({ length: 400 }, () => turn),
             { ...turn, instruction: "Latest" }
@@ -29,7 +30,7 @@ describe("prompt editing history", () => {
         const current = { prompt: long, instruction: "Add gulls" }
         const messages = recomposeMessages(history, current)
         expect(messages[0].content).toContain(long)
-        const extended = appendPromptTurn(history, { ...current, result: long })
+        const extended = appendPromptTurn(history, { ...current, result: revised })
         expect(recomposeMessages(extended, current).slice(0, messages.length)).toEqual(messages)
     })
 
@@ -38,7 +39,7 @@ describe("prompt editing history", () => {
         expect(messages.slice(0, 1)).toEqual(recomposeMessages([], first))
         expect(messages[1]).toEqual({
             role: "assistant",
-            content: JSON.stringify({ prompt: first.result })
+            content: JSON.stringify({ prompt: first.result, note: "" })
         })
         expect(messages[2].content).toBe("Change: Add fog")
         expect(needsContinuityCheck([], first.prompt)).toBe(false)
@@ -57,7 +58,7 @@ describe("prompt editing history", () => {
         const scoped = { ...first, selection: { from: 0, to: 4 }, result: "Yacht at dawn" }
         const messages = recomposeMessages([scoped], { ...next, prompt: scoped.result })
         expect(messages[0].content).toContain("[[selected: Boat]]")
-        expect(messages[1].content).toBe(JSON.stringify({ prompt: "Yacht" }))
+        expect(messages[1].content).toBe(JSON.stringify({ prompt: "Yacht", note: "" }))
         expect(messages[2].content).toContain(scoped.result)
         expect(messages[2].content).not.toContain("[[selected:")
     })
@@ -66,7 +67,16 @@ describe("prompt editing history", () => {
         const scoped = { ...next, selection: { from: 5, to: 7 }, result: "Boat near dusk" }
         const messages = recomposeMessages([first, scoped], { ...next, prompt: scoped.result })
         expect(messages[2].content).toContain("Boat [[selected: at]] dusk")
-        expect(messages[3].content).toBe(JSON.stringify({ prompt: "near" }))
+        expect(messages[3].content).toBe(JSON.stringify({ prompt: "near", note: "" }))
+    })
+
+    it("replays a question so the answer to it makes sense", () => {
+        const asked = { ...first, result: first.prompt, note: "How late, dusk or midnight?" }
+        const answer = { prompt: first.prompt, instruction: "Midnight" }
+        expect(needsContinuityCheck([asked], answer.prompt)).toBe(false)
+        const messages = recomposeMessages([asked], answer)
+        expect(messages[1].content).toBe(JSON.stringify({ prompt: null, note: asked.note }))
+        expect(messages[2].content).toBe("Change: Midnight")
     })
 
     it("resets on a low continuity answer but preserves history on missing decisions", () => {

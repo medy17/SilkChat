@@ -137,6 +137,33 @@ const riffCache = createPersistedLru(
         Array.isArray(value) && value.every((item) => typeof item === "string")
 )
 
+// Luna's note on the last change, tied to the prompt it was left on, so typing or Undo puts it
+// away. Kept outside the sidebar like the history below.
+type PromptNote = { text: string; prompt: string }
+const usePromptNoteStore = create<{ note: PromptNote | null }>(() => ({ note: null }))
+const setPromptNote = (note: PromptNote | null) => usePromptNoteStore.setState({ note })
+
+export function ImagePromptNote({ prompt }: { prompt: string }) {
+    const note = usePromptNoteStore((state) => state.note)
+    if (note?.prompt !== prompt) return null
+    return (
+        <div
+            role="status"
+            className="flex items-start gap-1 rounded-[var(--radius-md)] bg-black/8 py-1 pr-1 pl-3 text-sidebar-foreground/85 text-xs dark:bg-white/7"
+        >
+            <p className="min-w-0 flex-1 break-words py-1">{note.text}</p>
+            <button
+                type="button"
+                aria-label="Dismiss"
+                onClick={() => setPromptNote(null)}
+                className="flex size-6 shrink-0 items-center justify-center rounded-[var(--radius-sm)] text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-3.5"
+            >
+                <X />
+            </button>
+        </div>
+    )
+}
+
 // 32-bit FNV-1a, to keep the rest of the prompt out of the cache key at a fixed size.
 const hashText = (text: string) => {
     let hash = 0x811c9dc5
@@ -158,11 +185,15 @@ const riffKey = (
 
 // Applies span rewrites and records the result's spans so the new prompt is not re-tagged.
 // Flags judge the prompt as a whole, so a prompt that had any is tagged again instead.
-const applySpanEdits = (editorRef: EditorRef, edits: ImagePromptEditorEdit[]) => {
+const applySpanEdits = (
+    editorRef: EditorRef,
+    edits: ImagePromptEditorEdit[],
+    options?: ImagePromptEditOptions
+) => {
     const editor = editorRef.current
     if (!editor) return false
     const hadFlags = editor.getMappedSpans().some((span) => span.risky)
-    if (!editor.applyEdits(edits)) return false
+    if (!editor.applyEdits(edits, options)) return false
     if (!hadFlags) primeImagePromptHighlightCache(editor.getText(), editor.getMappedSpans())
     return true
 }
@@ -203,7 +234,8 @@ const useRemixImagePrompt = () => {
         callPromptTool(request.op, () => remix(request), REMIX_FAILED)
 }
 
-type RecomposeOutcome = "applied" | "unchanged" | "failed"
+// "asked": nothing changed, and Luna's note says why.
+type RecomposeOutcome = "applied" | "unchanged" | "asked" | "failed"
 
 // Kept for the life of the page, not the sidebar: visiting Settings remounts the sidebar with the
 // same prompt still in the box.
@@ -237,14 +269,32 @@ const useRecompose = (editorRef: EditorRef) => {
             toast.error(PROMPT_CHANGED)
             return "failed"
         }
-        if (result.edits.length === 0) return "unchanged"
-        if (!editor.applyEdits(result.edits, { resolveIssues: finish.resolveIssues })) {
+        const { edits, note } = result
+        const previous = result.resetHistory ? [] : history
+        if (edits.length === 0 && !note) {
+            promptHistory = previous
+            setPromptNote(null)
+            return "unchanged"
+        }
+        if (
+            edits.length > 0 &&
+            !editor.applyEdits(edits, {
+                resolveIssues: finish.resolveIssues,
+                showChanges: true
+            })
+        ) {
             toast.error(PROMPT_CHANGED)
             return "failed"
         }
         const text = editor.getText()
-        const previous = result.resetHistory ? [] : history
-        promptHistory = appendPromptTurn(previous, { ...current, result: text })
+        // A question is a turn too, or the answer to it would mean nothing.
+        promptHistory = appendPromptTurn(previous, {
+            ...current,
+            result: text,
+            ...(note ? { note } : {})
+        })
+        setPromptNote(note ? { text: note, prompt: text } : null)
+        if (edits.length === 0) return "asked"
         showUndoToast(finish.done, editorRef, text)
         return "applied"
     }
@@ -590,6 +640,11 @@ export function ImagePromptRecomposeRow({
             )
             if (outcome === "unchanged") toast("Nothing to change")
             else if (outcome === "applied") onClose()
+            else if (outcome === "asked") {
+                // The field stays open for the answer.
+                setInstruction("")
+                inputRef.current?.focus()
+            }
         })
 
     return (
@@ -779,7 +834,10 @@ export function ImagePromptRemixMenu({
             } else if (result.op === "soften") {
                 applied = applySpanEdits(
                     editorRef,
-                    flagged.map((span, index) => toSpanEdit(span, result.replacements[index] ?? ""))
+                    flagged.map((span, index) =>
+                        toSpanEdit(span, result.replacements[index] ?? "")
+                    ),
+                    { showChanges: true }
                 )
             }
             const current = editorRef.current

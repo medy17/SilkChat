@@ -42,6 +42,7 @@ import {
 } from "./lib/image_prompt_issues"
 import {
     IMAGE_PROMPT_INSTRUCTION_MAX_CHARS,
+    IMAGE_PROMPT_NOTE_MAX_CHARS,
     IMAGE_PROMPT_REMIX_OPS,
     IMAGE_PROMPT_RECOMPOSE_REASONING_EFFORT,
     IMAGE_PROMPT_REMIX_SYSTEM_PROMPTS,
@@ -479,7 +480,8 @@ export const remixImagePrompt = action({
                     prompt: v.string(),
                     instruction: v.string(),
                     selection: v.optional(v.object({ from: v.number(), to: v.number() })),
-                    result: v.string()
+                    result: v.string(),
+                    note: v.optional(v.string())
                 })
             )
         ),
@@ -526,6 +528,7 @@ export const remixImagePrompt = action({
                         turn.prompt.length > IMAGE_PROMPT_HIGHLIGHT_MAX_CHARS ||
                         turn.result.length > IMAGE_PROMPT_HIGHLIGHT_MAX_CHARS ||
                         turn.instruction.length > IMAGE_PROMPT_INSTRUCTION_MAX_CHARS ||
+                        (turn.note ?? "").length > IMAGE_PROMPT_NOTE_MAX_CHARS ||
                         (turn.selection && !isValidPromptRange(turn.prompt, turn.selection))
                 ) ||
                 isPromptHistoryTooLong(history)

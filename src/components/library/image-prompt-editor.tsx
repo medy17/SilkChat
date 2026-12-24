@@ -1,10 +1,12 @@
 import { FloatingSelectionToolbar } from "@/components/selection-toolbar"
+import { ScrollPill } from "@/components/stick-to-bottom-button"
 import type {
     PromptHighlightCategory,
     PromptHighlightJumpTarget,
     PromptHighlightSpan
 } from "@/convex/lib/image_prompt_highlights"
 import type { ImagePromptIssue } from "@/convex/lib/image_prompt_issues"
+import { getChangedRanges } from "@/convex/lib/image_prompt_remix"
 import type { ImagePromptEdit, ImagePromptRange } from "@/convex/lib/image_prompt_spans"
 import {
     SELECTION_TOOLBAR_HEIGHT_PX,
@@ -54,6 +56,8 @@ export type ImagePromptEditOptions = {
     resolveIssues?: number | "all"
     // For a rewrite of the whole prompt: its old highlights no longer apply.
     clearHighlights?: boolean
+    // Lights up the new text. It never scrolls there: a pill leads to changes out of view.
+    showChanges?: boolean
 }
 
 export type ImagePromptEditorHandle = {
@@ -132,6 +136,9 @@ export const getPromptHighlightColor = (category: PromptHighlightCategory) =>
 // Starting size for clamping the toolbar inside the viewport, until its real size is measured.
 const SPAN_TOOLBAR_WIDTH_PX = 288
 
+// How long highlights and changes stay lit before they fade out.
+export const PROMPT_FLASH_HOLD_MS = 10_000
+
 const externalChange = Annotation.define<boolean>()
 
 // While locked, only tool edits and outside replacements change the text.
@@ -161,6 +168,62 @@ const scopeField = StateField.define<DecorationSet>({
     },
     provide: (field) => EditorView.decorations.from(field)
 })
+
+// In new-document positions.
+const setChangesEffect = StateEffect.define<readonly ImagePromptRange[]>()
+
+const changeMark = Decoration.mark({ class: "cm-prompt-change" })
+
+// The text the last prompt tool wrote. The marks stay after they fade, so the fade has something
+// to run on; the next tool edit replaces them.
+const changesField = StateField.define<DecorationSet>({
+    create: () => Decoration.none,
+    update(current, tr) {
+        for (const effect of tr.effects) {
+            if (effect.is(setChangesEffect)) {
+                return Decoration.set(
+                    effect.value.map((range) => changeMark.range(range.from, range.to))
+                )
+            }
+        }
+        return tr.docChanged ? current.map(tr.changes) : current
+    },
+    // Outer marks wrap the highlights, so re-tagging a change never cuts it into pieces.
+    provide: (field) => EditorView.outerDecorations.from(field)
+})
+
+type VerticalBounds = { top: number; bottom: number }
+
+// The part of the prompt box on screen: the sidebar around it scrolls too.
+const readVisibleBounds = (view: EditorView): VerticalBounds => {
+    let { top, bottom } = view.scrollDOM.getBoundingClientRect()
+    top = Math.max(top, 0)
+    bottom = Math.min(bottom, window.innerHeight)
+    for (let parent = view.dom.parentElement; parent; parent = parent.parentElement) {
+        if (getComputedStyle(parent).overflowY === "visible") continue
+        const clip = parent.getBoundingClientRect()
+        top = Math.max(top, clip.top)
+        bottom = Math.min(bottom, clip.bottom)
+    }
+    return { top, bottom }
+}
+
+type ChangePosition = "above" | "visible" | "below"
+
+// Where a change sits against what is on screen. Any part showing counts as visible.
+const readChangePosition = (
+    view: EditorView,
+    range: ImagePromptRange,
+    bounds: VerticalBounds
+): ChangePosition => {
+    // Text far from view has no coordinates; the drawn viewport says which way it is.
+    const start = view.coordsAtPos(range.from, 1)
+    const end = view.coordsAtPos(range.to, -1)
+    const middle = (box: VerticalBounds) => (box.top + box.bottom) / 2
+    if (end ? middle(end) < bounds.top : range.to < view.viewport.from) return "above"
+    if (start ? middle(start) > bounds.bottom : range.from >= view.viewport.to) return "below"
+    return "visible"
+}
 
 // A conflict or duplicate group from the on-demand check, moved along with edits.
 export type ImagePromptEditorIssue = ImagePromptIssue & { id: number }
@@ -465,6 +528,46 @@ export const ImagePromptEditor = forwardRef<ImagePromptEditorHandle, ImagePrompt
             height: SELECTION_TOOLBAR_HEIGHT_PX
         })
         const spanToolbarContentRef = useRef<HTMLDivElement>(null)
+        // The last tool edit's changes: lit until every one has been in view for a while, or
+        // the text changes again.
+        const [changesLit, setChangesLit] = useState(false)
+        const [unseenDirection, setUnseenDirection] = useState<"up" | "down" | null>(null)
+        const unseenChangesRef = useRef<ImagePromptRange[]>([])
+        const changesTimerRef = useRef<number | undefined>(undefined)
+        const measureChangesRef = useRef((view: EditorView) => {
+            if (unseenChangesRef.current.length === 0) return
+            view.requestMeasure({
+                key: "image-prompt-changes",
+                read: (current) => {
+                    const bounds = readVisibleBounds(current)
+                    return unseenChangesRef.current
+                        .map((range) => ({
+                            range,
+                            position: readChangePosition(current, range, bounds)
+                        }))
+                        .filter(({ position }) => position !== "visible")
+                },
+                write: (unseen) => {
+                    if (unseenChangesRef.current.length === 0) return
+                    unseenChangesRef.current = unseen.map(({ range }) => range)
+                    const next = unseen[0]
+                    setUnseenDirection(next ? (next.position === "above" ? "up" : "down") : null)
+                    if (next) return
+                    changesTimerRef.current = window.setTimeout(
+                        () => setChangesLit(false),
+                        PROMPT_FLASH_HOLD_MS
+                    )
+                }
+            })
+        })
+        const showChangesRef = useRef((ranges: ImagePromptRange[]) => {
+            window.clearTimeout(changesTimerRef.current)
+            unseenChangesRef.current = ranges
+            setChangesLit(ranges.length > 0)
+            setUnseenDirection(null)
+            const view = viewRef.current
+            if (view) measureChangesRef.current(view)
+        })
         const measureSpanToolbarRef = useRef((view: EditorView) =>
             view.requestMeasure({
                 key: "image-prompt-span-toolbar",
@@ -565,32 +668,58 @@ export const ImagePromptEditor = forwardRef<ImagePromptEditorHandle, ImagePrompt
                         }
                     }
 
-                    const effects: StateEffect<unknown>[] = []
+                    // A rewrite can hand a phrase back as it was, which is no change to show.
+                    const changes = options?.showChanges
+                        ? getChangedRanges(
+                              sorted.filter(
+                                  (edit) => view.state.sliceDoc(edit.from, edit.to) !== edit.text
+                              )
+                          )
+                        : []
+                    const effects: StateEffect<unknown>[] = [setChangesEffect.of(changes)]
                     if (options?.clearHighlights) effects.push(setHighlightsEffect.of([]))
                     else if (tagged.length > 0) effects.push(upsertHighlightsEffect.of(tagged))
                     const resolve = options?.resolveIssues
                     if (resolve === "all") effects.push(setIssuesEffect.of([]))
                     else if (resolve !== undefined) effects.push(removeIssueEffect.of(resolve))
 
-                    // A single tagged rewrite stays selected so its toolbar can act on it again;
-                    // a whole-prompt rewrite leaves the cursor at the end.
-                    const only = sorted.length === 1 && tagged.length === 1 ? tagged[0] : null
+                    const changeSet = view.state.changes(
+                        sorted.map((edit) => ({
+                            from: edit.from,
+                            to: edit.to,
+                            insert: edit.text
+                        }))
+                    )
+                    // A selection left over a lit change would cover it.
+                    const kept = view.state.selection.map(changeSet).main
+                    const coversChange = changes.some(
+                        (range) => range.from < kept.to && range.to > kept.from
+                    )
+
+                    // A single tagged rewrite stays selected so its toolbar can act on it again,
+                    // unless it is lit instead (a selection would cover that); a whole-prompt
+                    // rewrite leaves the cursor at the end.
+                    const only =
+                        sorted.length === 1 && tagged.length === 1 && !options?.showChanges
+                            ? tagged[0]
+                            : null
                     const selection = only
                         ? EditorSelection.range(only.from, only.to)
                         : options?.clearHighlights
                           ? EditorSelection.cursor(docLength + shift)
-                          : undefined
+                          : coversChange
+                            ? EditorSelection.cursor(kept.to)
+                            : undefined
                     view.dispatch({
-                        changes: sorted.map((edit) => ({
-                            from: edit.from,
-                            to: edit.to,
-                            insert: edit.text
-                        })),
+                        changes: changeSet,
                         effects,
                         ...(selection ? { selection } : {}),
-                        ...(tagged.length > 0 ? { scrollIntoView: true } : {}),
+                        ...(tagged.length > 0 && !options?.showChanges
+                            ? { scrollIntoView: true }
+                            : {}),
                         userEvent: "input.remix"
                     })
+                    showChangesRef.current(changes)
                     return true
                 },
                 setScope: (range) => {
@@ -667,6 +796,7 @@ export const ImagePromptEditor = forwardRef<ImagePromptEditorHandle, ImagePrompt
                     ]),
                     EditorView.lineWrapping,
                     imagePromptEditorTheme,
+                    changesField,
                     highlightStateField,
                     scopeField,
                     issueStateField,
@@ -687,7 +817,8 @@ export const ImagePromptEditor = forwardRef<ImagePromptEditorHandle, ImagePrompt
                         paste: (event) => {
                             callbacksRef.current.onPaste?.(event)
                             return event.defaultPrevented
-                        }
+                        },
+                        scroll: (_event, view) => measureChangesRef.current(view)
                     }),
                     EditorView.updateListener.of((update) => {
                         if (
@@ -695,6 +826,17 @@ export const ImagePromptEditor = forwardRef<ImagePromptEditorHandle, ImagePrompt
                             !update.transactions.some((tr) => tr.annotation(externalChange))
                         ) {
                             callbacksRef.current.onChange(update.state.doc.toString())
+                        }
+                        // Any other edit (typing, Undo) moves on from what the tool changed.
+                        if (
+                            update.docChanged &&
+                            !update.transactions.some((tr) =>
+                                tr.effects.some((effect) => effect.is(setChangesEffect))
+                            )
+                        ) {
+                            showChangesRef.current([])
+                        } else if (update.geometryChanged) {
+                            measureChangesRef.current(update.view)
                         }
                         const highlights = update.state.field(highlightStateField)
                         const highlightsChanged =
@@ -725,6 +867,8 @@ export const ImagePromptEditor = forwardRef<ImagePromptEditorHandle, ImagePrompt
             viewRef.current = view
 
             return () => {
+                window.clearTimeout(changesTimerRef.current)
+                unseenChangesRef.current = []
                 view.destroy()
                 viewRef.current = null
                 setSpanToolbar(null)
@@ -811,6 +955,17 @@ export const ImagePromptEditor = forwardRef<ImagePromptEditorHandle, ImagePrompt
             }
         }, [spanToolbarVisible])
 
+        const seeChanges = () => {
+            const view = viewRef.current
+            const next = unseenChangesRef.current[0]
+            if (!view || !next) return
+            view.dispatch({
+                effects: EditorView.scrollIntoView(EditorSelection.range(next.from, next.to), {
+                    y: "center"
+                })
+            })
+        }
+
         const containerStyle =
             height === null
                 ? undefined
@@ -820,20 +975,33 @@ export const ImagePromptEditor = forwardRef<ImagePromptEditorHandle, ImagePrompt
 
         return (
             <>
-                <div
-                    ref={containerRef}
-                    data-slot="image-prompt-editor"
-                    data-hl-flash={flashTarget ?? undefined}
-                    aria-busy={locked || undefined}
-                    style={containerStyle}
-                    className={cn(
-                        "w-full text-base text-foreground md:text-sm",
-                        "[&_.cm-content]:transition-opacity",
-                        locked && "[&_.cm-content]:opacity-60",
-                        disabled && "cursor-not-allowed opacity-50",
-                        className
-                    )}
-                />
+                <div className="relative">
+                    <div
+                        ref={containerRef}
+                        data-slot="image-prompt-editor"
+                        data-hl-flash={flashTarget ?? undefined}
+                        data-changes-lit={changesLit || undefined}
+                        aria-busy={locked || undefined}
+                        style={containerStyle}
+                        className={cn(
+                            "w-full text-base text-foreground md:text-sm",
+                            "[&_.cm-content]:transition-opacity",
+                            locked && "[&_.cm-content]:opacity-60",
+                            disabled && "cursor-not-allowed opacity-50",
+                            className
+                        )}
+                    />
+                    <div className="pointer-events-none absolute inset-x-0 bottom-2 flex justify-center">
+                        <ScrollPill
+                            isVisible={unseenDirection !== null}
+                            label="See Changes"
+                            direction={unseenDirection ?? "down"}
+                            onClick={seeChanges}
+                            keepsFocus
+                            className="glass-sidebar pointer-events-auto"
+                        />
+                    </div>
+                </div>
                 {spanToolbar && renderSelectionToolbar && !onSelectionTargetChange && (
                     <FloatingSelectionToolbar position={spanToolbar}>
                         <div

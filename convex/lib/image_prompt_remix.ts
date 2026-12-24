@@ -43,7 +43,10 @@ export type ImagePromptRemixResult =
     | { op: "riff"; options: string[] }
     | { op: "detail"; text: string }
     | { op: "soften"; replacements: string[] }
-    | { op: "recompose"; edits: ImagePromptEdit[]; resetHistory?: boolean }
+    | { op: "recompose"; edits: ImagePromptEdit[]; note?: string; resetHistory?: boolean }
+
+// Luna's word to the user about an edit: a sentence or two, usually none.
+export const IMAGE_PROMPT_NOTE_MAX_CHARS = 500
 
 // Whole-prompt rewrites think briefly; the tagger and span rewrites stay on minimal reasoning.
 // Their tags come from the separate tagging pass: tagging inside the rewrite call (tested at low
@@ -62,8 +65,12 @@ export const imagePromptRemixOutputSchemas = {
     soften: z.object({
         replacements: z.array(z.object({ id: z.number(), text: z.string() }))
     }),
+    // A null prompt means no changes, so it isn't written out again for nothing. Empty can't mean
+    // that: it removes a selection. An empty note means none. OpenAI's strict schemas have no
+    // optional fields.
     recompose: z.object({
-        prompt: z.string()
+        prompt: z.string().nullable(),
+        note: z.string()
     })
 } as const
 
@@ -114,7 +121,7 @@ ${SPAN_RULES}
 Each marked span is likely to make an image provider's safety filter refuse or blur the image. Rewrite each one so the image it describes is genuinely tamer and would pass a mainstream filter, while keeping as much of the intended look, mood, and composition as possible. Change what is depicted; never hide the same content behind euphemisms, misspellings, or coded wording. Return one replacement per span as replacements, each with the span's number as id.`,
     recompose: `${SHARED_RULES}
 
-Each turn edits the latest prompt. A supplied Prompt replaces the previous version, including any manual changes. If omitted, edit your last complete result. Use history to understand references and follow-ups, but never reapply old instructions or undo manual changes unless asked. Only a selection in the current message limits this edit.
+Each turn edits the latest prompt. A supplied Prompt replaces the previous version, including any manual changes. If omitted, edit the latest version. A null prompt in your earlier replies means you left it unchanged. Use history to understand references and follow-ups, but never reapply old instructions or undo manual changes unless asked. Only a selection in the current message limits this edit.
 
 The user describes what they want changed about their prompt or the images it produces. Revise the prompt to achieve it. Change whatever serves that goal, anywhere in the prompt: reword, add, remove, reorder, or redescribe other parts when they contribute to the problem or the fix. Parts unrelated to the goal stay exactly as written. When the instruction names one part of the image, that part is the scope.
 
@@ -128,7 +135,9 @@ ${PARAGRAPH_RULE} Follow a different structure only when the instruction asks fo
 
 If the prompt marks a selection as [[selected: text]], revise only that text and return just its new version, not the whole prompt. Never copy the marker syntax.
 
-Return the complete revised prompt as prompt. If the prompt already does what the instruction asks, return it unchanged.`
+Return the complete revised prompt as prompt. If nothing needs to change, return null as prompt instead of repeating it. An empty prompt is only for removing a selection.
+
+note is a message to the user, shown under their prompt. By default it is empty. The user already sees what you changed, so never use it to describe, summarize, or justify the edit. How to carry out an instruction is yours to decide, without a note. What the user meant is theirs: when their words fit more than one thing in the picture and you had to pick, make the edit and say in the note which one you took them to mean, so they can correct you. If a guess would probably be wrong, return null as prompt and ask in the note instead. You see only text: the user can give the generator reference images that you cannot see, so never ask for one. Speak plainly in the first person, in one or two short sentences, in the language of the user's instruction.`
 }
 
 // Riff and Detail take exactly one span; Soften takes every flagged span.
@@ -254,6 +263,25 @@ export const diffToEdits = (original: string, revised: string, offset = 0): Imag
     }))
 }
 
+const LETTER_OR_SYMBOL = /[^\s\p{P}]/u
+
+// Where the edits' new text sits once they are applied, for showing what changed. Edits must be
+// in order. Deletions, and edits that only touch spaces or punctuation, leave nothing to show.
+export const getChangedRanges = (edits: readonly ImagePromptEdit[]): ImagePromptRange[] => {
+    const ranges: ImagePromptRange[] = []
+    let shift = 0
+    for (const { from, to, text } of edits) {
+        const start = from + shift
+        shift += text.length - (to - from)
+        if (!LETTER_OR_SYMBOL.test(text)) continue
+        ranges.push({
+            from: start + (text.length - text.trimStart().length),
+            to: start + text.trimEnd().length
+        })
+    }
+    return ranges
+}
+
 // Turns the model's revision into exact, ordered, non-overlapping changes in prompt positions,
 // limited to the selection when there is one. Returns null for unusable output and an empty
 // list when nothing needs to change.
@@ -262,13 +290,15 @@ export const resolveRecomposeEdits = (
     output: unknown,
     selection: ImagePromptRange | null
 ): ImagePromptEdit[] | null => {
-    const parsed = imagePromptRemixOutputSchemas.recompose.safeParse(output)
+    // A missing note never costs the user the edit.
+    const parsed = imagePromptRemixOutputSchemas.recompose.pick({ prompt: true }).safeParse(output)
     if (!parsed.success) return null
+    if (parsed.data.prompt === null) return []
     const bounds = selection ?? { from: 0, to: prompt.length }
     const original = prompt.slice(bounds.from, bounds.to)
     const revised = stripSelectionMarker(parsed.data.prompt).trim()
-    // An empty revision only makes sense for a selection the user asked to remove.
-    if (!revised && !selection) return null
+    // Empty removes a selection. For the whole prompt it can only mean no changes.
+    if (!revised && !selection) return []
     if (prompt.length - original.length + revised.length > IMAGE_PROMPT_HIGHLIGHT_MAX_CHARS) {
         return null
     }
@@ -368,7 +398,14 @@ export const finalizeRemixOutput = (
         }
         case "recompose": {
             const edits = resolveRecomposeEdits(context.prompt, output, context.selection ?? null)
-            return edits ? { op, edits } : null
+            if (!edits) return null
+            const parsed = imagePromptRemixOutputSchemas.recompose
+                .pick({ note: true })
+                .safeParse(output)
+            const note = parsed.success
+                ? parsed.data.note.trim().slice(0, IMAGE_PROMPT_NOTE_MAX_CHARS)
+                : ""
+            return { op, edits, ...(note ? { note } : {}) }
         }
     }
 }

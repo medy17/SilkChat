@@ -88,12 +88,14 @@ import { toast } from "sonner"
 import { useGenerationStore } from "./generation-store"
 import {
     ImagePromptEditor,
+    PROMPT_FLASH_HOLD_MS,
     getPromptHighlightColor,
     type ImagePromptEditorHandle,
     type ImagePromptEditorIssue,
     type ImagePromptSelectionTarget
 } from "./image-prompt-editor"
 import {
+    ImagePromptNote,
     ImagePromptRecomposeRow,
     ImagePromptRemixMenu,
     ImagePromptSelectionToolbar,
@@ -245,9 +247,6 @@ const getFileSha256 = async (file: File) => {
         .map((byte) => byte.toString(16).padStart(2, "0"))
         .join("")
 }
-
-// How long a chip keeps its phrases lit before they fade out.
-const PROMPT_FLASH_HOLD_MS = 10_000
 
 export const ImageGenerationSidebar = memo(function ImageGenerationSidebar({
     disabled = false
@@ -1764,6 +1763,8 @@ export const ImageGenerationSidebar = memo(function ImageGenerationSidebar({
                                         )}
                                     </div>
                                 </div>
+
+                                {canUsePromptTools && <ImagePromptNote prompt={prompt} />}
 
                                 {highlightJumpChips.length > 0 && (
                                     <div

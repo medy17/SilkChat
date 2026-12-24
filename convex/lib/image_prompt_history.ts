@@ -11,7 +11,8 @@ export type PromptChange = {
     instruction: string
     selection?: ImagePromptRange
 }
-export type PromptTurn = PromptChange & { result: string }
+// A turn that only left a note (a question) has the prompt itself as its result.
+export type PromptTurn = PromptChange & { result: string; note?: string }
 
 export const isPromptHistoryTooLong = (history: PromptTurn[]) =>
     estimateModelMessagesTokens(recomposeMessages(history)) >
@@ -46,12 +47,15 @@ export const recomposeMessages = (history: PromptTurn[], current?: PromptChange)
     }
     for (const turn of history) {
         addRequest(turn)
-        const { prompt, selection, result } = turn
+        const { prompt, selection, result, note = "" } = turn
         // Scoped replies contain only the replacement. Supply the full document next turn.
-        const reply = selection
-            ? result.slice(selection.from, result.length - (prompt.length - selection.to))
-            : result
-        messages.push({ role: "assistant", content: JSON.stringify({ prompt: reply }) })
+        const reply =
+            result === prompt
+                ? null
+                : selection
+                  ? result.slice(selection.from, result.length - (prompt.length - selection.to))
+                  : result
+        messages.push({ role: "assistant", content: JSON.stringify({ prompt: reply, note }) })
         completeResult = selection ? undefined : result
     }
     if (current) addRequest(current)

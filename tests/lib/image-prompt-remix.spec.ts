@@ -4,6 +4,7 @@ import {
     cleanRemixPhrase,
     diffToEdits,
     finalizeRemixOutput,
+    getChangedRanges,
     resolveRecomposeEdits,
     validateRemixSpans
 } from "@/convex/lib/image_prompt_remix"
@@ -177,6 +178,13 @@ describe("resolveRecomposeEdits", () => {
         )
     })
 
+    it("removes a selection on an empty answer and leaves it on null", () => {
+        const selection = { from: scene.indexOf(", soft"), to: scene.indexOf(", shot") }
+        const edits = resolveRecomposeEdits(scene, { prompt: "" }, selection) ?? []
+        expect(apply(scene, edits)).toBe("A baker at a wooden counter, shot on 35mm film.")
+        expect(resolveRecomposeEdits(scene, { prompt: null }, selection)).toEqual([])
+    })
+
     it("takes the answer from inside an echoed selection marker", () => {
         const selection = { from: scene.indexOf("soft"), to: scene.indexOf(", shot") }
         const echoed = `A baker at a wooden counter, [[selected: warm lamplight]], shot on 35mm film.`
@@ -198,9 +206,41 @@ describe("resolveRecomposeEdits", () => {
         expect(apply(original, edits)).toBe(revised)
     })
 
-    it("returns no edits for an unchanged prompt and null for an empty one", () => {
+    it("returns no edits for an unchanged, null, or empty prompt, and null for unusable output", () => {
         expect(resolveRecomposeEdits(scene, { prompt: ` ${scene}\n` }, null)).toEqual([])
-        expect(resolveRecomposeEdits(scene, { prompt: "  " }, null)).toBeNull()
+        expect(resolveRecomposeEdits(scene, { prompt: null }, null)).toEqual([])
+        expect(resolveRecomposeEdits(scene, { prompt: "  " }, null)).toEqual([])
         expect(resolveRecomposeEdits(scene, { edits: [] }, null)).toBeNull()
+    })
+
+    it("keeps an edit with a missing or blank note, and a note without an edit", () => {
+        const finalize = (output: unknown) =>
+            finalizeRemixOutput("recompose", output, { prompt: scene, spanTexts: [] })
+        const revised = scene.replace("wooden", "oak")
+        expect(finalize({ prompt: revised })).toEqual(finalize({ prompt: revised, note: " " }))
+        expect(finalize({ prompt: revised })).not.toHaveProperty("note")
+        expect(finalize({ prompt: null, note: "Which counter?" })).toEqual({
+            op: "recompose",
+            edits: [],
+            note: "Which counter?"
+        })
+    })
+})
+
+describe("getChangedRanges", () => {
+    const changed = (original: string, revised: string) =>
+        getChangedRanges(diffToEdits(original, revised)).map(({ from, to }) =>
+            revised.slice(from, to)
+        )
+
+    it("finds the new text after earlier edits have moved it", () => {
+        expect(
+            changed("A red boat in the bay at noon", "A boat in the old harbor at dusk")
+        ).toEqual(["old harbor", "dusk"])
+    })
+
+    it("shows nothing for deletions or punctuation", () => {
+        expect(changed("A man in a brown hat, waiting", "A man, waiting")).toEqual([])
+        expect(changed("A man, waiting", "A man. waiting")).toEqual([])
     })
 })

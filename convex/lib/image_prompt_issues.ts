@@ -64,6 +64,9 @@ export const finalizeImagePromptIssues = (
     return issues
 }
 
+// These come from a button with no field open to answer in, so a question would go nowhere.
+const NO_QUESTIONS = "Change nothing else. If anything is unclear, make your best guess."
+
 // The instruction that resolves an issue around the span the user keeps. It goes through
 // recompose, so the other spans are reworded rather than cut ("Redhead woman" keeps "woman").
 export const buildKeepIssueInstruction = (
@@ -73,8 +76,8 @@ export const buildKeepIssueInstruction = (
 ) => {
     const quoted = others.map((text) => `"${text}"`).join(", ")
     return kind === "duplicate"
-        ? `Keep "${keep}" exactly as written. ${quoted} repeat${others.length === 1 ? "s" : ""} it: remove the repeated part, keeping anything else those words say. Change nothing else.`
-        : `Keep "${keep}" exactly as written. ${quoted} contradict${others.length === 1 ? "s" : ""} it: remove or reword only the contradicting part so the prompt agrees with "${keep}". Change nothing else.`
+        ? `Keep "${keep}" exactly as written. ${quoted} repeat${others.length === 1 ? "s" : ""} it: remove the repeated part, keeping anything else those words say. ${NO_QUESTIONS}`
+        : `Keep "${keep}" exactly as written. ${quoted} contradict${others.length === 1 ? "s" : ""} it: remove or reword only the contradicting part so the prompt agrees with "${keep}". ${NO_QUESTIONS}`
 }
 
 // One instruction that resolves every issue from the last check in a single recompose call.
@@ -88,5 +91,5 @@ export const buildResolveIssuesInstruction = (
             ? `${index + 1}. Repeat: ${quoted}. Keep one mention, the most specific wording, and remove the repeated part from the others while keeping anything else they say.`
             : `${index + 1}. Conflict: ${quoted}. Keep the side that agrees with more of the rest of the prompt, and remove or reword only the contradicting part of the others.`
     })
-    return `Resolve every one of these issues. Each needs its own edit, and afterwards none of them may still be in the prompt:\n${lines.join("\n")}\nChange nothing else.`
+    return `Resolve every one of these issues. Each needs its own edit, and afterwards none of them may still be in the prompt:\n${lines.join("\n")}\n${NO_QUESTIONS}`
 }
