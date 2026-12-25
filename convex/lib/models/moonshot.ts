@@ -4,6 +4,22 @@ const openRouterTextAdapters = (modelId: string): RegistryKey[] => [`openrouter:
 
 export const MOONSHOT_MODELS: SharedModel[] = [
     {
+        id: "kimi-k3.2-flash",
+        name: "Kimi K3.2 Flash",
+        addedOn: "2026-12-25",
+        shortName: "K3.2 Flash",
+        shortDescription:
+            "Moonshot's first Flash model, a small multimodal reasoner made for speed and low cost",
+        description:
+            "Kimi K3.2 Flash is Moonshot's first Flash model, a smaller multimodal reasoner built for speed and low cost, with native image understanding and a million-token context. It reasons before every answer and can be generous with explanation. It suits high-volume document processing, data extraction, classification, everyday coding, and live assistants where quick replies matter.",
+        releaseOrder: 20261221,
+        adapters: openRouterTextAdapters("moonshotai/kimi-k3.2-flash"),
+        abilities: ["reasoning", "vision", "function_calling", "effort_control"],
+        reasoningEfforts: ["low", "high"],
+        defaultReasoningEffort: "high",
+        developer: "Moonshot AI"
+    },
+    {
         id: "kimi-k3.1-pro",
         name: "Kimi K3.1 Pro",
         addedOn: "2026-10-26",
