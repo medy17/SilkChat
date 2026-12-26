@@ -1,6 +1,7 @@
 import { EmptyStateArtwork } from "@/components/empty-state-artwork"
 import { GlassSettings } from "@/components/settings/glass-settings"
 import { InteractionSettings } from "@/components/settings/interaction-settings"
+import { PandaSettings } from "@/components/settings/panda-settings"
 import { SettingsLayout } from "@/components/settings/settings-layout"
 import { ThemeGridSkeleton } from "@/components/settings/settings-skeletons"
 import { ImportThemeDialog } from "@/components/themes/import-theme-dialog"
@@ -469,6 +470,8 @@ function AppearanceSettings() {
                 <GlassSettings />
 
                 <InteractionSettings />
+
+                <PandaSettings />
 
                 {/* Themes Section */}
                 <div className="space-y-4">

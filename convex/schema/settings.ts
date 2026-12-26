@@ -128,6 +128,8 @@ export const NonSensitiveUserSettings = v.object({
     favoriteModelIds: v.optional(v.array(v.string())),
     favoritePersonaKeys: v.optional(v.array(v.string())),
     invertSendNewlineBehavior: v.optional(v.boolean()),
+    // Undefined counts as on.
+    showCommemorativeDays: v.optional(v.boolean()),
     telemetryEnabled: v.optional(v.boolean()),
     modelRouting: v.optional(ModelRoutingMode),
     customization: v.optional(UserCustomization),

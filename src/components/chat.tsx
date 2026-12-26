@@ -19,8 +19,9 @@ import {
     resolveAvailableModelReplacement,
     useSelectedModelLifecycleMigration
 } from "@/hooks/use-model-lifecycle-migration"
-import { useGreetingName } from "@/hooks/use-greeting-name"
+import { useGreetingSettings } from "@/hooks/use-greeting-settings"
 import { useMediaQuery } from "@/hooks/use-media-query"
+import { usePandaGreeting } from "@/hooks/use-panda-greeting"
 import { useThreadComposerHydration } from "@/hooks/use-thread-composer-hydration"
 import { useThreadSync } from "@/hooks/use-thread-sync"
 import { hasPdfAttachmentInMessages } from "@/lib/attachment-support"
@@ -35,6 +36,7 @@ import { type ThreadPersonaInfo, usePublishThreadDiagnostics } from "@/lib/dev-t
 import { canUseDevTools } from "@/lib/dev-tools"
 import { useModelStore } from "@/lib/model-store"
 import { useAvailableModels, useDefaultModelId } from "@/lib/models-providers-shared"
+import type { PandaCostume, PandaLook } from "@/lib/panda-calendar"
 import {
     clearPersonaOnboardingHandoff,
     peekPersonaOnboardingHandoff
@@ -85,13 +87,17 @@ function EmptyChatPandaMascot({
     isIncognito,
     isPhotographing,
     isListening,
-    cheerCount
+    cheerCount,
+    look,
+    costume
 }: {
     isCurious: boolean
     isIncognito: boolean
     isPhotographing: boolean
     isListening: boolean
     cheerCount: number
+    look: PandaLook | undefined
+    costume: PandaCostume | undefined
 }) {
     // Short screens, such as a phone with its keyboard up, show only the panda's head.
     const isShortViewport = useMediaQuery("(max-height: 620px)", { initializeWithValue: false })
@@ -105,6 +111,8 @@ function EmptyChatPandaMascot({
             isPhotographing={isPhotographing}
             isListening={isListening}
             cheerCount={cheerCount}
+            look={look}
+            costume={costume}
             className={
                 isShortViewport
                     ? "mb-1 h-14 w-20"
@@ -467,7 +475,13 @@ const ChatContent = ({ threadId: routeThreadId, folderId, isActiveRoute = true }
         session?.user?.id ? {} : "skip"
     )
 
-    const greetingName = useGreetingName(session?.user?.id, session?.user?.name, isPending)
+    const greetingSettings = useGreetingSettings(session?.user?.id, session?.user?.name, isPending)
+    const greetingName = greetingSettings?.name
+    const pandaGreeting = usePandaGreeting({
+        settings: greetingSettings,
+        accountCreatedAt: session?.user?.createdAt,
+        isEnabled: isEmpty
+    })
 
     // Handoff from /personas/start. Re-applied (not one-shot) because resetChat
     // wipes selectedPersona on any ChatContent remount; it stays active until a
@@ -732,6 +746,14 @@ const ChatContent = ({ threadId: routeThreadId, folderId, isActiveRoute = true }
                                         isPhotographing={composerIntent === "image"}
                                         isListening={isRecordingVoice}
                                         cheerCount={filesAddedCount}
+                                        look={
+                                            selectedPersonaOption ? undefined : pandaGreeting?.look
+                                        }
+                                        costume={
+                                            selectedPersonaOption
+                                                ? undefined
+                                                : pandaGreeting?.costume
+                                        }
                                     />
                                 )}
                                 <EmptyChatGreeting>
@@ -741,7 +763,7 @@ const ChatContent = ({ threadId: routeThreadId, folderId, isActiveRoute = true }
                                                 keeps its height but stays blank. */}
                                             <h1
                                                 className={cn(
-                                                    "font-medium text-3xl text-foreground",
+                                                    "text-balance font-medium text-3xl text-foreground",
                                                     !isTemporaryDraft &&
                                                         greetingName === undefined &&
                                                         "invisible"
@@ -751,15 +773,17 @@ const ChatContent = ({ threadId: routeThreadId, folderId, isActiveRoute = true }
                                                     ? "Incognito Chat"
                                                     : greetingName === undefined
                                                       ? " "
-                                                      : greetingName
-                                                        ? `What's up, ${greetingName}?`
-                                                        : "What do you want to explore?"}
+                                                      : (pandaGreeting?.text ??
+                                                        (greetingName
+                                                            ? `What's up, ${greetingName}?`
+                                                            : "What do you want to explore?"))}
                                             </h1>
                                             {/* Held either way, so switching never moves the
                                                 hero or the starter row that was just clicked. */}
                                             <p className="mx-auto min-h-10 max-w-md text-muted-foreground text-sm sm:min-h-5">
-                                                {isTemporaryDraft &&
-                                                    "It won't be saved, and personalization and memory are off."}
+                                                {isTemporaryDraft
+                                                    ? "It won't be saved, and personalization and memory are off."
+                                                    : pandaGreeting?.note}
                                             </p>
                                         </div>
                                     )}

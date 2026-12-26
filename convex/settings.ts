@@ -712,6 +712,7 @@ export const updateUserSettingsPartial = mutation({
         titleGenerationModel: v.optional(v.string()),
         toolCallLimitPerTurn: v.optional(v.number()),
         invertSendNewlineBehavior: v.optional(v.boolean()),
+        showCommemorativeDays: v.optional(v.boolean()),
         telemetryEnabled: v.optional(v.boolean()),
         modelRouting: v.optional(ModelRoutingMode),
         imageGenerationDefaults: v.optional(ImageGenerationDefaults),
@@ -797,6 +798,9 @@ export const updateUserSettingsPartial = mutation({
         }
         if (args.invertSendNewlineBehavior !== undefined) {
             newSettings.invertSendNewlineBehavior = args.invertSendNewlineBehavior
+        }
+        if (args.showCommemorativeDays !== undefined) {
+            newSettings.showCommemorativeDays = args.showCommemorativeDays
         }
         if (args.telemetryEnabled !== undefined) {
             newSettings.telemetryEnabled = args.telemetryEnabled

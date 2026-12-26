@@ -1,5 +1,6 @@
 import { triggerDevCrash } from "@/components/dev/dev-crash-point"
 import { useThemeAuditResultStore } from "@/components/dev/dev-runtime"
+import { PandaDayControls } from "@/components/dev/panda-day-controls"
 import { LogoSymbol } from "@/components/logo"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -694,6 +695,7 @@ export function DevUtilityDock() {
                                             </div>
                                         </div>
                                         <ContextRingDevControls disabled={!overridesActive} />
+                                        <PandaDayControls disabled={!overridesActive} />
                                     </div>
                                     {!overridesActive && (
                                         <p className="text-muted-foreground text-xs">

@@ -138,17 +138,17 @@ visual area. Action lists use responsive grids that collapse to fewer columns on
 Card dimensions and the mascot shrink on short viewports, and the mascot is hidden entirely below the
 smallest height breakpoint.
 
-`src/components/panda-mascot.tsx` is the panda, animated from painted layers. He breathes, blinks, and
-glances around, and dozes off when nobody touches the page for a minute. He reacts to the composer:
+`src/components/panda-mascot.tsx` is the panda, animated from painted layers. She breathes, blinks, and
+glances around, and dozes off when nobody touches the page for a minute. She reacts to the composer:
 
-- Focused with text in it: he looks down at it.
-- The image intent: he raises his camera. `MultimodalInput` reports the intent through
+- Focused with text in it: she looks down at it.
+- The image intent: she raises her camera. `MultimodalInput` reports the intent through
   `onIntentChange`.
-- Voice recording: he puts a paw behind his ear. This wins over the camera.
-- A temporary chat: he covers his eyes, and peeks while there is text. This wins over both.
+- Voice recording: she puts a paw behind her ear. This wins over the camera.
+- A temporary chat: she covers her eyes, and peeks while there is text. This wins over both.
 
-Attaching a file or clicking him makes him smile, and five quick clicks make him dizzy. Asleep in a
-window that isn't focused, his breathing animation pauses so the page has nothing to redraw. The poses still change under `prefers-reduced-motion`, without the
+Attaching a file or clicking her makes her smile, and five quick clicks make her dizzy. Asleep in a
+window that isn't focused, her breathing animation pauses so the page has nothing to redraw. The poses still change under `prefers-reduced-motion`, without the
 movement between them or the breathing, blinking, and glancing. [ARTWORK.md](./ARTWORK.md) covers the
 layers and how to add a pose.
 
@@ -159,7 +159,7 @@ layers and how to add a pose.
 - Decorative imagery and icons are hidden from assistive technology where appropriate.
 - Loading state is expressed with both an animation and the text “Finding what’s trending…”.
 - The mascot has an accessible name.
-- The mascot's colors are painted, so he is the same in every theme.
+- The mascot's colors are painted, so she is the same in every theme.
 - Colors, borders, and radii use theme variables. New intent UI must not introduce hardcoded color
   or radius values.
 - Motion is brief and positional continuity is preferred over resizing the hero between stages.

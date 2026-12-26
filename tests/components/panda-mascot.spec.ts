@@ -117,12 +117,75 @@ describe("PandaMascot", () => {
         }
         expect(panda.isIn("dizzy")).toBe(true)
 
-        // It has to wear off; more poking neither cheers him up nor prolongs it.
+        // It has to wear off; more poking neither cheers her up nor prolongs it.
         wait(2_000)
         fireEvent.pointerDown(panda.svg)
         expect(panda.isIn("dizzy")).toBe(true)
         wait(700)
         expect(panda.isIn("dizzy")).toBe(false)
+    })
+
+    it("sleeps in on New Year's Day until a click or a key, then dozes as usual", () => {
+        const panda = renderPanda({ look: "hungover" })
+        fireEvent.pointerMove(window)
+        expect(panda.isIn("dozing")).toBe(true)
+
+        fireEvent.keyDown(window)
+        expect(panda.isIn("dozing")).toBe(false)
+
+        wait(60_100)
+        expect(panda.isIn("dozing")).toBe(true)
+        fireEvent.pointerMove(window)
+        expect(panda.isIn("dozing")).toBe(false)
+    })
+
+    it("takes a second to notice a poke on 4/20", () => {
+        const panda = renderPanda({ look: "high" })
+        fireEvent.pointerDown(panda.svg)
+        wait(900)
+        expect(panda.isIn("happy")).toBe(false)
+        wait(200)
+        expect(panda.isIn("happy")).toBe(true)
+    })
+
+    it("still gets dizzy on 4/20 when the pokes don't stop", () => {
+        const panda = renderPanda({ look: "high" })
+        for (let i = 0; i < 8; i++) {
+            fireEvent.pointerDown(panda.svg)
+            wait(200)
+        }
+        wait(600)
+        expect(panda.isIn("dizzy")).toBe(true)
+    })
+
+    it("puts a costume on once it has loaded, and keeps only hats on in other poses", async () => {
+        const panda = renderPanda({ costume: "hood" })
+        expect(panda.isIn("dressed")).toBe(false)
+        await panda.loadLayers()
+        expect(panda.isIn("dressed")).toBe(true)
+
+        panda.update({ costume: "hood", isListening: true })
+        expect(panda.isIn("dressed")).toBe(false)
+        expect(panda.isIn("in-hood")).toBe(false)
+
+        panda.update({ costume: "santa-hat", isListening: true })
+        expect(panda.isIn("in-santa-hat")).toBe(false)
+        await panda.loadLayers()
+        expect(panda.isIn("in-santa-hat")).toBe(true)
+
+        panda.update({ costume: "santa-hat", isIncognito: true })
+        expect(panda.isIn("in-santa-hat")).toBe(false)
+    })
+
+    it("stays awake and calm on a day of remembrance", () => {
+        const panda = renderPanda({ look: "solemn" })
+        fireEvent.pointerDown(panda.svg)
+        expect(panda.isIn("happy")).toBe(false)
+        for (let i = 0; i < 600; i++) {
+            wait(200)
+            expect(panda.isIn("glance-left") || panda.isIn("glance-right")).toBe(false)
+        }
+        expect(panda.isIn("dozing")).toBe(false)
     })
 
     it("appears and changes pose only once its layers have loaded, one pose at a time", async () => {

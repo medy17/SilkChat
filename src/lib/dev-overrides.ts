@@ -33,6 +33,11 @@ export type DevOverridesState = {
     contextRingVisibility: ContextRingVisibility
     contextRingShowFromPercent: number | null
     contextRingLevels: ContextRingLevel[] | null
+    // The new chat panda's calendar. The date is local, as "YYYY-MM-DDTHH:mm". null = the real
+    // date and country.
+    pandaDate: string | null
+    pandaCountry: string | null
+    pandaReroll: number
     setDisableAnimations: (value: boolean) => void
     setRawMarkdown: (value: boolean) => void
     setThemeAudit: (value: boolean) => void
@@ -49,6 +54,9 @@ export type DevOverridesState = {
     setContextRingVisibility: (value: ContextRingVisibility) => void
     setContextRingShowFromPercent: (value: number | null) => void
     setContextRingLevels: (value: ContextRingLevel[] | null) => void
+    setPandaDate: (value: string | null) => void
+    setPandaCountry: (value: string | null) => void
+    rerollPanda: () => void
     resetOverrides: () => void
 }
 
@@ -69,7 +77,10 @@ const OVERRIDE_DEFAULTS = {
     modelContextLimitOverride: null,
     contextRingVisibility: "auto",
     contextRingShowFromPercent: null,
-    contextRingLevels: null
+    contextRingLevels: null,
+    pandaDate: null,
+    pandaCountry: null,
+    pandaReroll: 0
 } satisfies Omit<
     DevOverridesState,
     | "setDisableAnimations"
@@ -88,6 +99,9 @@ const OVERRIDE_DEFAULTS = {
     | "setContextRingVisibility"
     | "setContextRingShowFromPercent"
     | "setContextRingLevels"
+    | "setPandaDate"
+    | "setPandaCountry"
+    | "rerollPanda"
     | "resetOverrides"
 >
 
@@ -125,6 +139,9 @@ export const useDevOverridesStore = create<DevOverridesState>()(
             setContextRingShowFromPercent: (contextRingShowFromPercent) =>
                 set({ contextRingShowFromPercent }),
             setContextRingLevels: (contextRingLevels) => set({ contextRingLevels }),
+            setPandaDate: (pandaDate) => set({ pandaDate }),
+            setPandaCountry: (pandaCountry) => set({ pandaCountry }),
+            rerollPanda: () => set((state) => ({ pandaReroll: state.pandaReroll + 1 })),
             resetOverrides: () => set({ ...OVERRIDE_DEFAULTS })
         }),
         {
@@ -217,6 +234,22 @@ export const useActiveDevContextOverride = (): DevContextOverride | undefined =>
             ...(model != null ? { modelInputLimit: model } : {})
         }
     }, [active, hosted, model])
+}
+
+/** The day and country the new chat panda pretends it is, or null to use the real ones. */
+export const useDevPandaPreview = () => {
+    const active = useAreDevOverridesActive()
+    const date = useDevOverridesStore((state) => state.pandaDate)
+    const country = useDevOverridesStore((state) => state.pandaCountry)
+    const reroll = useDevOverridesStore((state) => state.pandaReroll)
+    return useMemo(() => {
+        if (!active || (!date && !country)) return null
+        return {
+            date: date ? new Date(date) : undefined,
+            country: country ?? undefined,
+            reroll
+        }
+    }, [active, date, country, reroll])
 }
 
 /** Ring overrides while dev mode is on; null means the product behaviour. */
