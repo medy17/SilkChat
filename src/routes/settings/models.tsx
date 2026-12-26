@@ -3,6 +3,7 @@ import { ModelCostIndicator } from "@/components/model-cost-indicator"
 import { ModelExpiryBadge } from "@/components/model-expiry-badge"
 import { getProviderIcon } from "@/components/model-picker-icons"
 import { CustomModelForm, EMPTY_CUSTOM_MODEL } from "@/components/settings/custom-model-form"
+import { ModelDetailView } from "@/components/settings/model-detail-view"
 import {
     type ReorderableFavoriteItem,
     ReorderableFavoritesList,
@@ -54,8 +55,18 @@ import { cn } from "@/lib/utils"
 import { useConvexQuery } from "@convex-dev/react-query"
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router"
 import { useMutation } from "convex/react"
-import { Boxes, CircleOff, Image, Pencil, Plus, Puzzle, Star, Trash2 } from "lucide-react"
-import { type ReactNode, useEffect, useLayoutEffect, useMemo, useState } from "react"
+import {
+    Boxes,
+    ChevronRight,
+    CircleOff,
+    Image,
+    Pencil,
+    Plus,
+    Puzzle,
+    Star,
+    Trash2
+} from "lucide-react"
+import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { toast } from "sonner"
 
 export const Route = createFileRoute("/settings/models")({
@@ -103,7 +114,8 @@ function ModelRow({
     imageGeneration = false,
     meta,
     actions,
-    dimmed = false
+    dimmed = false,
+    openModelId
 }: {
     name: string
     badges?: ReactNode
@@ -112,13 +124,45 @@ function ModelRow({
     meta?: ReactNode
     actions?: ReactNode
     dimmed?: boolean
+    // Makes the whole row open this built-in model's page.
+    openModelId?: string
 }) {
     return (
-        <Card className={cn("gap-0 px-4 py-3 shadow-xs", dimmed && "bg-muted/20 opacity-60")}>
-            <div className="flex flex-col items-start justify-between gap-2 sm:flex-row sm:items-center">
+        <Card
+            className={cn(
+                "gap-0 px-4 py-3 shadow-xs",
+                dimmed && "bg-muted/20 opacity-60",
+                openModelId &&
+                    "relative transition-colors hover:bg-muted/40 has-[a:focus-visible]:bg-muted/40"
+            )}
+        >
+            <div
+                className={cn(
+                    "flex justify-between gap-2",
+                    openModelId
+                        ? "items-center"
+                        : "flex-col items-start sm:flex-row sm:items-center"
+                )}
+            >
                 <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
-                        <h4 className="font-semibold text-sm">{name}</h4>
+                        <h4 className="font-semibold text-sm">
+                            {openModelId ? (
+                                <Link
+                                    to="/settings/ai-setup"
+                                    search={{
+                                        tab: "models",
+                                        section: "built-in",
+                                        model: openModelId
+                                    }}
+                                    className="outline-none after:absolute after:inset-0"
+                                >
+                                    {name}
+                                </Link>
+                            ) : (
+                                name
+                            )}
+                        </h4>
                         {badges}
                     </div>
                     {(imageGeneration || abilities.length > 0) && (
@@ -145,10 +189,11 @@ function ModelRow({
                         </div>
                     )}
                 </div>
-                {(meta || actions) && (
+                {(meta || actions || openModelId) && (
                     <div className="flex shrink-0 items-center gap-1">
                         {meta && <span className="mr-2">{meta}</span>}
-                        {actions}
+                        {openModelId ? <div className="relative z-10">{actions}</div> : actions}
+                        {openModelId && <ChevronRight className="size-4 text-muted-foreground" />}
                     </div>
                 )}
             </div>
@@ -160,12 +205,14 @@ function SharedModelRow({
     model,
     meta,
     actions,
-    dimmed = false
+    dimmed = false,
+    openModelId
 }: {
     model: DisplayModel
     meta?: ReactNode
     actions?: ReactNode
     dimmed?: boolean
+    openModelId?: string
 }) {
     return (
         <ModelRow
@@ -175,7 +222,32 @@ function SharedModelRow({
             meta={meta}
             actions={actions}
             dimmed={dimmed}
+            openModelId={openModelId}
         />
+    )
+}
+
+// Leaving a model's page returns to its row instead of the top of a long list.
+function BuiltInModelRow({
+    model,
+    actions,
+    wasOpen
+}: {
+    model: DisplayModel
+    actions?: ReactNode
+    wasOpen: boolean
+}) {
+    const rowRef = useRef<HTMLDivElement>(null)
+
+    // biome-ignore lint/correctness/useExhaustiveDependencies: only when the list appears.
+    useLayoutEffect(() => {
+        if (wasOpen) rowRef.current?.scrollIntoView({ block: "center" })
+    }, [])
+
+    return (
+        <div ref={rowRef}>
+            <SharedModelRow model={model} actions={actions} openModelId={model.id} />
+        </div>
     )
 }
 
@@ -183,9 +255,12 @@ const countModels = (count: number) => `${count} ${count === 1 ? "model" : "mode
 
 export function ModelsSettingsContent({
     section,
+    modelId,
     onSectionChange
 }: {
     section: ModelSettingsSection | undefined
+    // The built-in model whose page is open.
+    modelId: string | undefined
     onSectionChange: (section: ModelSettingsSection | undefined) => void
 }) {
     const session = useSession()
@@ -262,11 +337,24 @@ export function ModelsSettingsContent({
         setEditingId(null)
     }, [section])
 
+    const lastOpenedModelRef = useRef<string>(undefined)
+    useEffect(() => {
+        if (modelId || section !== "built-in") lastOpenedModelRef.current = modelId
+    }, [modelId, section])
+
     // The favorites list resolves against the catalogue, so it waits for both.
     if (!userSettings || "error" in userSettings || sharedModelsPending) {
         return (
             <ModelListSkeleton
-                view={!section ? "overview" : section === "favorites" ? "favorites" : "list"}
+                view={
+                    modelId
+                        ? "model"
+                        : !section
+                          ? "overview"
+                          : section === "favorites"
+                            ? "favorites"
+                            : "list"
+                }
             />
         )
     }
@@ -389,6 +477,8 @@ export function ModelsSettingsContent({
 
     // Unavailable only exists while something is; a stale link lands on the overview.
     const view = section === "unavailable" && unavailableBuiltIns.length === 0 ? undefined : section
+    // A link to a model that's gone lands on the list.
+    const openModel = modelId ? builtInModels.find((model) => model.id === modelId) : undefined
     const openSection = onSectionChange
     const toOverview = () => onSectionChange(undefined)
 
@@ -635,7 +725,26 @@ export function ModelsSettingsContent({
         </SectionView>
     )
 
-    const builtInSection = (
+    const builtInFavoriteButton = (model: DisplayModel) =>
+        isChatModel(model) ? (
+            <SettingsFavoriteStarButton
+                name={model.name}
+                isFavorite={favoriteModelIdSet.has(model.id)}
+                canAddFavorite={canAddFavorite}
+                maxFavorites={MAX_FAVORITES.model}
+                onToggle={() => toggleFavorite(model.id)}
+            />
+        ) : undefined
+
+    const builtInSection = openModel ? (
+        <ModelDetailView
+            model={openModel as SharedModel}
+            currentProviders={currentProviders}
+            favoriteButton={builtInFavoriteButton(openModel)}
+            backLabel="Built-In"
+            onBack={() => openSection("built-in")}
+        />
+    ) : (
         <SectionView
             title="Built-In"
             description={builtInDescription}
@@ -643,20 +752,11 @@ export function ModelsSettingsContent({
             onBack={toOverview}
         >
             {builtInModels.map((model) => (
-                <SharedModelRow
+                <BuiltInModelRow
                     key={model.id}
                     model={model}
-                    actions={
-                        isChatModel(model) ? (
-                            <SettingsFavoriteStarButton
-                                name={model.name}
-                                isFavorite={favoriteModelIdSet.has(model.id)}
-                                canAddFavorite={canAddFavorite}
-                                maxFavorites={MAX_FAVORITES.model}
-                                onToggle={() => toggleFavorite(model.id)}
-                            />
-                        ) : undefined
-                    }
+                    actions={builtInFavoriteButton(model)}
+                    wasOpen={model.id === lastOpenedModelRef.current}
                 />
             ))}
         </SectionView>
@@ -687,7 +787,7 @@ export function ModelsSettingsContent({
     )
 
     return (
-        <SectionSwitcher view={view ?? "overview"}>
+        <SectionSwitcher view={openModel ? `built-in:${openModel.id}` : (view ?? "overview")}>
             {view === "favorites"
                 ? favoritesSection
                 : view === "custom"

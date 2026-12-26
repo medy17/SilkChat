@@ -112,6 +112,21 @@ export function SectionSwitcher({ view, children }: { view: string; children: Re
     )
 }
 
+export function SectionBackButton({ label, onClick }: { label: string; onClick: () => void }) {
+    return (
+        <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="gap-2 text-muted-foreground hover:text-foreground"
+            onClick={onClick}
+        >
+            <ArrowLeft className="size-4" />
+            {label}
+        </Button>
+    )
+}
+
 export function SectionView({
     title,
     description,
@@ -131,16 +146,7 @@ export function SectionView({
 }) {
     return (
         <section className="space-y-3">
-            <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className="gap-2 text-muted-foreground hover:text-foreground"
-                onClick={onBack}
-            >
-                <ArrowLeft className="size-4" />
-                {backLabel}
-            </Button>
+            <SectionBackButton label={backLabel} onClick={onBack} />
             <SettingsSectionHeader
                 title={title}
                 description={description}

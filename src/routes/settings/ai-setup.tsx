@@ -13,6 +13,7 @@ type AISetupTab = "providers" | "models" | "compare"
 type AISetupSearch = {
     tab: AISetupTab
     section?: ModelSettingsSection
+    model?: string
 } & ModelComparison
 
 export const Route = createFileRoute("/settings/ai-setup")({
@@ -26,10 +27,11 @@ export const Route = createFileRoute("/settings/ai-setup")({
             }
         }
         const tab: AISetupTab = search.tab === "models" ? "models" : "providers"
-        // Sections only belong to the Models tab.
-        return tab === "models" && isModelSettingsSection(search.section)
-            ? { tab, section: search.section }
-            : { tab }
+        // Sections only belong to the Models tab, and an open model to its Built-In list.
+        if (tab !== "models" || !isModelSettingsSection(search.section)) return { tab }
+        return search.section === "built-in" && typeof search.model === "string"
+            ? { tab, section: search.section, model: search.model }
+            : { tab, section: search.section }
     },
     component: AISetupSettingsRoute
 })
@@ -71,6 +73,7 @@ function AISetupSettingsRoute() {
                 <TabsContent value="models">
                     <ModelsSettingsContent
                         section={search.section}
+                        modelId={search.model}
                         // Pushed like moderation's open account, so the browser's Back
                         // returns to the overview.
                         onSectionChange={(section) =>

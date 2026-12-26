@@ -365,7 +365,7 @@ export function ModelComparisonSkeleton() {
 export function ModelListSkeleton({
     view = "overview"
 }: {
-    view?: "overview" | "favorites" | "list"
+    view?: "overview" | "favorites" | "list" | "model"
 }) {
     if (view === "overview") {
         return (
@@ -385,6 +385,23 @@ export function ModelListSkeleton({
                         </div>
                     ))}
                 </Card>
+            </SettingsSkeleton>
+        )
+    }
+
+    if (view === "model") {
+        return (
+            <SettingsSkeleton label="Loading model" className="space-y-5">
+                <Skeleton className="h-8 w-24" />
+                <div className="flex items-center gap-4">
+                    <Skeleton className="size-12 shrink-0" />
+                    <div className="min-w-0 flex-1 space-y-2">
+                        <Skeleton className="h-6 w-48 max-w-full" />
+                        <Skeleton className="h-4 w-64 max-w-full" />
+                    </div>
+                </div>
+                <Skeleton className="h-16 w-full" />
+                <Skeleton className="h-24 w-full" />
             </SettingsSkeleton>
         )
     }
