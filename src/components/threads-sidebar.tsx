@@ -19,6 +19,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton"
 import { api } from "@/convex/_generated/api"
 import type { Id } from "@/convex/_generated/dataModel"
+import { afterOverlayBack } from "@/hooks/use-overlay-back-dismiss"
 import { useSession } from "@/hooks/auth-hooks"
 import { useChatLayoutLocationSelect } from "@/hooks/use-layout-location"
 import { useFunction } from "@/hooks/use-function"
@@ -824,25 +825,7 @@ export const ThreadsSidebar = memo(function ThreadsSidebar({
         document.dispatchEvent(new CustomEvent("new_chat"))
         setOpenMobile(false)
 
-        let didNavigate = false
-        let fallbackTimeoutId: number | null = null
-        const doNavigate = () => {
-            if (didNavigate) return
-            didNavigate = true
-            window.removeEventListener("popstate", doNavigate)
-            if (fallbackTimeoutId !== null) {
-                window.clearTimeout(fallbackTimeoutId)
-                fallbackTimeoutId = null
-            }
-            void navigate({ to: "/" })
-        }
-
-        if (isMobile) {
-            window.addEventListener("popstate", doNavigate, { once: true })
-            fallbackTimeoutId = window.setTimeout(doNavigate, 150)
-        } else {
-            doNavigate()
-        }
+        afterOverlayBack(() => navigate({ to: "/" }))
     })
 
     const handleImportClick = useFunction(() => {

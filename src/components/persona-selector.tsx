@@ -22,6 +22,7 @@ import { api } from "@/convex/_generated/api"
 import type { Id } from "@/convex/_generated/dataModel"
 import { useSession } from "@/hooks/auth-hooks"
 import { useIsMobile } from "@/hooks/use-mobile"
+import { afterOverlayBack } from "@/hooks/use-overlay-back-dismiss"
 import { useAvatarAccent } from "@/hooks/use-avatar-accent"
 import { usePersonaFavorites } from "@/hooks/use-persona-favorites"
 import {
@@ -1074,26 +1075,8 @@ export function PersonaSelector({
     const navigateToPersonaSettings = useCallback(() => {
         setIsPickerOpen(false)
 
-        let didNavigate = false
-        let fallbackTimeoutId: number | null = null
-        const doNavigate = () => {
-            if (didNavigate) return
-            didNavigate = true
-            window.removeEventListener("popstate", doNavigate)
-            if (fallbackTimeoutId !== null) {
-                window.clearTimeout(fallbackTimeoutId)
-                fallbackTimeoutId = null
-            }
-            void navigate({ to: "/settings/personas" })
-        }
-
-        if (isMobile) {
-            window.addEventListener("popstate", doNavigate, { once: true })
-            fallbackTimeoutId = window.setTimeout(doNavigate, 150)
-        } else {
-            doNavigate()
-        }
-    }, [isMobile, navigate, setIsPickerOpen])
+        afterOverlayBack(() => navigate({ to: "/settings/personas" }))
+    }, [navigate, setIsPickerOpen])
 
     const reorderFavoritesButton = (
         <Button

@@ -1,8 +1,8 @@
 import { api } from "@/convex/_generated/api"
 import type { Id } from "@/convex/_generated/dataModel"
 import { MAX_SKILLS_PER_CHAT } from "@/convex/lib/skill_bundle"
+import { afterOverlayBack } from "@/hooks/use-overlay-back-dismiss"
 import { useSession } from "@/hooks/auth-hooks"
-import { useIsMobile } from "@/hooks/use-mobile"
 import { useSkillDraftStore } from "@/lib/skill-draft-store"
 import { useDiskCachedQuery } from "@/lib/convex-cached-query"
 import { useNavigate } from "@tanstack/react-router"
@@ -60,7 +60,6 @@ function useLastLoaded<T>(key: string, value: T | undefined) {
 export function useChatSkillPicker(threadId: string | undefined, options?: { enabled?: boolean }) {
     const enabled = options?.enabled ?? true
     const session = useSession()
-    const isMobile = useIsMobile()
     const navigate = useNavigate()
     const userId = session.user?.id
     // Served from the disk cache while closed, so the Skills line is there on the first
@@ -127,20 +126,10 @@ export function useChatSkillPicker(threadId: string | undefined, options?: { ena
                     : selectedNames.filter((name) => name !== slug)
             )
         },
-        // Closes the surface it was opened from first. A mobile drawer closes through a
-        // history entry, so leaving has to wait for that entry to pop.
+        // Closes the surface it was opened from first.
         browse: (close: () => void) => {
             close()
-            let left = false
-            const leave = () => {
-                if (left) return
-                left = true
-                window.removeEventListener("popstate", leave)
-                void navigate({ to: "/settings/skills", search: { tab: "browse" } })
-            }
-            if (!isMobile) return leave()
-            window.addEventListener("popstate", leave, { once: true })
-            window.setTimeout(leave, 150)
+            afterOverlayBack(() => navigate({ to: "/settings/skills", search: { tab: "browse" } }))
         }
     }
 }

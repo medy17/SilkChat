@@ -159,6 +159,14 @@ it never grants access and must not contain secrets.
 - Use `useIsMobile` only when behavior or component structure changes.
 - Use `useIsTouchDevice` for pointer capability, not screen size.
 - Reuse `ResponsivePopover` for the existing popover-on-desktop, drawer-on-mobile pattern.
+- Closing a drawer, sheet or mobile sidebar and navigating from the same tap needs
+  `afterOverlayBack` (`src/hooks/use-overlay-back-dismiss.ts`). On phones each of them adds a
+  history entry so Back closes it, and closing it goes back over that entry, which undoes a
+  navigation made at the same moment. This covers search param changes and `Link`s with an
+  `onClick` that closes the drawer. Sidebar rows can use `closeMobileThen` instead, which also
+  waits for the slide to finish.
+- Check those flows on a phone viewport with a real tap. A mouse click or Enter can win the race
+  and hide the bug.
 - Preserve labels, keyboard controls, visible focus, native semantics, and reduced motion.
 - Design loading, empty, error, success, and retry states for every async view.
 - Settings sections load with layout-shaped skeletons and keep content mounted across changes;

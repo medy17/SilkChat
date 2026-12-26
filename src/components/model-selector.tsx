@@ -7,6 +7,7 @@ import {
     getProviderSectionLabel
 } from "@/lib/model-picker-data"
 import { useModelFavorites } from "@/hooks/use-model-favorites"
+import { afterOverlayBack } from "@/hooks/use-overlay-back-dismiss"
 import { getProviderIcon, getProviderSectionIcon } from "./model-picker-icons"
 export { getProviderIcon, getProviderSectionIcon } from "./model-picker-icons"
 import { ComposerMorph } from "@/components/composer/morph"
@@ -1642,29 +1643,13 @@ export const ModelSelector = React.memo(function ModelSelector({
     const handleOpenReorderFavorites = React.useCallback(() => {
         setOpen(false)
 
-        let didNavigate = false
-        let fallbackTimeoutId: number | null = null
-        const doNavigate = () => {
-            if (didNavigate) return
-            didNavigate = true
-            window.removeEventListener("popstate", doNavigate)
-            if (fallbackTimeoutId !== null) {
-                window.clearTimeout(fallbackTimeoutId)
-                fallbackTimeoutId = null
-            }
-            void navigate({
+        afterOverlayBack(() =>
+            navigate({
                 to: "/settings/ai-setup",
                 search: { tab: "models", section: "favorites" }
             })
-        }
-
-        if (isMobile) {
-            window.addEventListener("popstate", doNavigate, { once: true })
-            fallbackTimeoutId = window.setTimeout(doNavigate, 150)
-        } else {
-            doNavigate()
-        }
-    }, [isMobile, navigate, setOpen])
+        )
+    }, [navigate, setOpen])
 
     const reorderFavoritesButton = (
         <Button
@@ -1693,7 +1678,15 @@ export const ModelSelector = React.memo(function ModelSelector({
                         <p className="font-medium text-primary text-xs">$8.99/month</p>
                     </div>
                     <Button asChild size="sm" className="shrink-0 rounded-[var(--radius-md)]">
-                        <Link to="/settings/billing" onClick={() => setOpen(false)}>
+                        <Link
+                            to="/settings/billing"
+                            onClick={(event) => {
+                                setOpen(false)
+                                if (!isMobile) return
+                                event.preventDefault()
+                                afterOverlayBack(() => navigate({ to: "/settings/billing" }))
+                            }}
+                        >
                             Upgrade
                         </Link>
                     </Button>

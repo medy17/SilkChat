@@ -19,6 +19,34 @@ const createOverlayEntryId = () => {
     return `${Date.now()}-${Math.random().toString(36).slice(2)}`
 }
 
+/**
+ * Navigates once a closing drawer, sheet or mobile sidebar has given back its history entry.
+ *
+ * On phones each of those adds an entry so Back closes it, and closing it any other way goes back
+ * over that entry. A navigation made at the same moment is undone by it. So close the overlay,
+ * then navigate in here:
+ *
+ *     setOpen(false)
+ *     afterOverlayBack(() => navigate({ to: "/settings/billing" }))
+ *
+ * With no such entry on top, as on desktop, it navigates right away.
+ */
+export const afterOverlayBack = (navigate: () => void) => {
+    if (!(OVERLAY_HISTORY_KEY in getHistoryState())) {
+        navigate()
+        return
+    }
+
+    const run = () => {
+        window.removeEventListener("popstate", run)
+        window.clearTimeout(fallbackId)
+        navigate()
+    }
+    window.addEventListener("popstate", run)
+    // The overlay on top may be another one that stays open, and then nothing pops.
+    const fallbackId = window.setTimeout(run, 150)
+}
+
 export const useOverlayBackDismiss = ({
     open,
     onClose,

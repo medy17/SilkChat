@@ -45,6 +45,7 @@ import {
     useSidebarActions
 } from "@/components/ui/sidebar"
 import { api } from "@/convex/_generated/api"
+import { afterOverlayBack } from "@/hooks/use-overlay-back-dismiss"
 import { useThreadDraftCleanup } from "@/hooks/use-thread-draft-cleanup"
 import { useDiskCachedPaginatedQuery } from "@/lib/convex-cached-query"
 import {
@@ -338,24 +339,9 @@ export const FolderItem = memo(function FolderItem({
         event.preventDefault()
         setOpenMobile(false)
 
-        let didNavigate = false
-        let fallbackTimeoutId: number | null = null
-        const doNavigate = () => {
-            if (didNavigate) return
-            didNavigate = true
-            window.removeEventListener("popstate", doNavigate)
-            if (fallbackTimeoutId !== null) {
-                window.clearTimeout(fallbackTimeoutId)
-                fallbackTimeoutId = null
-            }
-            void navigate({
-                to: "/folder/$folderId",
-                params: { folderId: project._id }
-            })
-        }
-
-        window.addEventListener("popstate", doNavigate, { once: true })
-        fallbackTimeoutId = window.setTimeout(doNavigate, 150)
+        afterOverlayBack(() =>
+            navigate({ to: "/folder/$folderId", params: { folderId: project._id } })
+        )
     }
 
     const folderMenuItems = (
