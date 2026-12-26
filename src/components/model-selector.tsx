@@ -2,9 +2,7 @@ import {
     buildModelPickerSections,
     isLegacyModel,
     isOpenRouterOnlySharedModel,
-    getModelProviderId,
-    getModelSectionId,
-    getProviderSectionLabel
+    getModelSectionId
 } from "@/lib/model-picker-data"
 import { useModelFavorites } from "@/hooks/use-model-favorites"
 import { afterOverlayBack } from "@/hooks/use-overlay-back-dismiss"
@@ -13,8 +11,13 @@ export { getProviderIcon, getProviderSectionIcon } from "./model-picker-icons"
 import { ComposerMorph } from "@/components/composer/morph"
 import { ModelCostIndicator } from "@/components/model-cost-indicator"
 import {
+    ModelDetailSections,
+    getBenchmarkSlug,
+    getModelAbilities,
+    useModelBenchmarks
+} from "@/components/model-details"
+import {
     FEATURE_COLORS,
-    TintedChip,
     getAbilityTooltip,
     renderAbilityIcon
 } from "@/components/model-feature-chip"
@@ -29,21 +32,15 @@ import {
     ResponsivePopoverContent,
     ResponsivePopoverTrigger
 } from "@/components/ui/responsive-popover"
-import { SPOTLIGHT_CARD_CLASS } from "@/components/renderers/spotlight-frame"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Skeleton } from "@/components/ui/skeleton"
-import { api } from "@/convex/_generated/api"
-import { type SharedModel, getOpenRouterProviderModelId } from "@/convex/lib/models"
+import type { SharedModel } from "@/convex/lib/models"
 import { useSession } from "@/hooks/auth-hooks"
 import { useIsMobile } from "@/hooks/use-mobile"
 import { modelSupportsNativePdf } from "@/lib/attachment-support"
 import { DefaultSettings } from "@/lib/default-user-settings"
 import { OPEN_MODEL_PICKER_SHORTCUT_EVENT } from "@/lib/keyboard-shortcuts"
-import {
-    BENCHMARK_SOURCE,
-    type ModelBenchmarkCard,
-    buildBenchmarkCards
-} from "@/lib/model-benchmarks"
+import { type ModelBenchmarkCard, buildBenchmarkCards } from "@/lib/model-benchmarks"
 import { FAVORITES_SECTION_ID, getFavoriteToggleAction } from "@/lib/model-favorites"
 import { isNewModelRelease } from "@/lib/model-release"
 import type { ReasoningEffort } from "@/lib/model-store"
@@ -59,7 +56,6 @@ import {
     getRequiredPlanToPickModel,
     hasBuiltInOpenRouterProvider,
     isAdminOnlyModel,
-    isImageGenerationCapableModel,
     isSupportedCustomModelCoreProvider,
     useAvailableModels
 } from "@/lib/models-providers-shared"
@@ -69,28 +65,18 @@ import { captureBrowserEvent } from "@/lib/telemetry/browser"
 import { TELEMETRY_EVENTS } from "@/lib/telemetry/events"
 import { cn } from "@/lib/utils"
 import { useConvexAuth } from "@convex-dev/react-query"
-import { useQuery } from "convex/react"
 import { Link, useNavigate } from "@tanstack/react-router"
 import {
     Archive,
     ArrowUpDown,
-    Bot,
-    Building2,
-    CalendarPlus,
     CheckCircle,
     ChevronDown,
     ChevronUp,
     CircleHelp,
-    ExternalLink,
-    GraduationCap,
-    History,
     Key,
-    type LucideIcon,
     Search,
-    Server,
     Sparkle,
-    Star,
-    Terminal
+    Star
 } from "lucide-react"
 import * as React from "react"
 import { LayoutGroup, motion } from "motion/react"
@@ -224,127 +210,6 @@ const CapabilityPill = ({ ability }: { ability: string }) => {
     )
 }
 
-// Scores are stored per OpenRouter model, so only models served through OpenRouter have
-// them: built-ins by their OpenRouter adapter, custom models by the slug they were added
-// with.
-const getBenchmarkSlug = (model: DisplayModel): string | null => {
-    if (!("isCustom" in model && model.isCustom)) {
-        return getOpenRouterProviderModelId(model as SharedModel) ?? null
-    }
-
-    return model.providerId === "openrouter" && model.modelId && model.mode !== "image"
-        ? model.modelId
-        : null
-}
-
-const getAbilityDisplayRank = (ability: string) => {
-    switch (ability) {
-        case "vision":
-            return 0
-        case "reasoning":
-            return 1
-        case "function_calling":
-            return 2
-        case "native_pdf":
-            return 4
-        default:
-            return 3
-    }
-}
-
-const getModelAbilities = (model: DisplayModel) => {
-    const abilities = isImageGenerationCapableModel(model)
-        ? ["image_generation", ...model.abilities]
-        : model.abilities.filter((ability) => ability !== "effort_control")
-
-    return abilities
-        .map((ability, index) => ({ ability, index }))
-        .sort(
-            (left, right) =>
-                getAbilityDisplayRank(left.ability) - getAbilityDisplayRank(right.ability) ||
-                left.index - right.index
-        )
-        .map(({ ability }) => ability)
-}
-
-const FeatureBadge = ({ ability }: { ability: string }) => (
-    <TintedChip
-        color={FEATURE_COLORS[ability] ?? "var(--primary)"}
-        icon={renderAbilityIcon(ability, "size-4")}
-    >
-        {getAbilityTooltip(ability)}
-    </TintedChip>
-)
-
-const monthYearFormat = new Intl.DateTimeFormat("en-US", {
-    month: "short",
-    year: "numeric",
-    timeZone: "UTC"
-})
-
-const formatMonthYear = (isoDate?: string) => {
-    if (!isoDate) return null
-    const date = new Date(isoDate)
-    return Number.isNaN(date.getTime()) ? null : monthYearFormat.format(date)
-}
-
-type ModelDetail = {
-    key: string
-    icon: LucideIcon
-    title: string
-    prefix?: string
-    value: string
-}
-
-// Provider only appears when it differs from the developer: OpenRouter for open-weight
-// models. Missing dates are left out rather than shown as placeholders.
-const getModelDetails = ({
-    developer,
-    provider,
-    knowledgeCutoff,
-    addedOn
-}: {
-    developer: string
-    provider: string
-    knowledgeCutoff?: string
-    addedOn?: string
-}): ModelDetail[] => {
-    const cutoff = formatMonthYear(knowledgeCutoff)
-    const added = formatMonthYear(addedOn)
-
-    return [
-        { key: "developer", icon: Building2, title: "Developer", value: developer },
-        ...(provider !== developer
-            ? [{ key: "provider", icon: Server, title: "Provider", value: provider }]
-            : []),
-        ...(cutoff
-            ? [
-                  {
-                      key: "cutoff",
-                      icon: History,
-                      title: "Knowledge Cutoff",
-                      prefix: "Cutoff",
-                      value: cutoff
-                  }
-              ]
-            : []),
-        ...(added
-            ? [{ key: "added", icon: CalendarPlus, title: "Added", prefix: "Added", value: added }]
-            : [])
-    ]
-}
-
-const DetailChip = ({ detail }: { detail: ModelDetail }) => (
-    <TintedChip
-        color="var(--muted-foreground)"
-        icon={<detail.icon className="size-4" />}
-        title={detail.title}
-    >
-        {detail.prefix && <span className="opacity-70">{detail.prefix} </span>}
-        {detail.value}
-    </TintedChip>
-)
-
 const AdminOnlyModelBadge = ({ className }: { className?: string }) => (
     <Badge
         variant="secondary"
@@ -363,133 +228,6 @@ const NewModelBadge = () => (
     </Badge>
 )
 
-const BENCHMARK_CATEGORY_COLORS: Record<ModelBenchmarkCard["key"], string> = {
-    intelligence: "var(--chart-2)",
-    coding: "var(--chart-1)",
-    agentic: "var(--chart-3)"
-}
-
-const BenchmarkProgress = ({ value, label }: { value: number; label: string }) => {
-    const normalizedValue = Math.max(0, Math.min(value, 100))
-    const radius = 26
-    const circumference = 2 * Math.PI * radius
-    const strokeOffset = circumference * (1 - normalizedValue / 100)
-
-    return (
-        <div className="relative size-14 shrink-0 text-[var(--benchmark-color)]">
-            <svg className="size-full -rotate-90" viewBox="0 0 64 64" aria-hidden="true">
-                <circle
-                    cx="32"
-                    cy="32"
-                    r={radius}
-                    fill="none"
-                    stroke="currentColor"
-                    strokeOpacity="0.12"
-                    strokeWidth="5"
-                />
-                <circle
-                    cx="32"
-                    cy="32"
-                    r={radius}
-                    fill="none"
-                    stroke="currentColor"
-                    strokeLinecap="round"
-                    strokeWidth="5"
-                    strokeDasharray={circumference}
-                    strokeDashoffset={strokeOffset}
-                />
-            </svg>
-            <div className="absolute inset-0 flex items-center justify-center font-semibold text-[0.725rem]">
-                {label}
-            </div>
-        </div>
-    )
-}
-
-const BENCHMARK_ICONS: Record<ModelBenchmarkCard["key"], LucideIcon> = {
-    intelligence: GraduationCap,
-    coding: Terminal,
-    agentic: Bot
-}
-
-// One row of the benchmark card: the headline score, what it measures and who measured
-// it, and the single benchmark listed under it.
-const BenchmarkRow = ({ card }: { card: ModelBenchmarkCard }) => {
-    const Icon = BENCHMARK_ICONS[card.key]
-    const showRing = card.value >= 0 && card.value <= 100
-
-    return (
-        <div
-            className="flex items-center gap-3"
-            style={
-                { "--benchmark-color": BENCHMARK_CATEGORY_COLORS[card.key] } as React.CSSProperties
-            }
-        >
-            {showRing ? (
-                <BenchmarkProgress value={card.value} label={card.displayValue} />
-            ) : (
-                <div className="flex size-14 shrink-0 items-center justify-center font-semibold text-[var(--benchmark-color)] text-sm">
-                    {card.displayValue}
-                </div>
-            )}
-            <div className="min-w-0 flex-1">
-                <p className="flex items-center gap-1.5 font-medium text-sm">
-                    <Icon className="size-4 shrink-0 text-[var(--benchmark-color)]" />
-                    {card.title}
-                </p>
-                <p className="mt-0.5 text-muted-foreground text-xs">{card.subtitle}</p>
-            </div>
-            {card.breakdownLabel && (
-                <div className="min-w-0 text-right">
-                    <p className="font-medium text-[var(--benchmark-color)] text-sm">
-                        {card.breakdownValue}
-                    </p>
-                    <p className="mt-0.5 text-muted-foreground text-xs">{card.breakdownLabel}</p>
-                </div>
-            )}
-        </div>
-    )
-}
-
-// `cards` is undefined until the scores have loaded.
-const BenchmarkSection = ({ cards }: { cards?: ModelBenchmarkCard[] }) => {
-    if (!cards) {
-        return (
-            <div className={cn("space-y-4 p-4", SPOTLIGHT_CARD_CLASS)}>
-                {(["intelligence", "coding", "agentic"] as const).map((key) => (
-                    <div key={key} className="flex items-center gap-3">
-                        <Skeleton className="size-14 shrink-0 rounded-full" />
-                        <div className="flex-1 space-y-2">
-                            <Skeleton className="h-4 w-24 rounded-[var(--radius-sm)]" />
-                            <Skeleton className="h-3 w-28 rounded-[var(--radius-sm)]" />
-                        </div>
-                        <div className="flex flex-col items-end gap-2">
-                            <Skeleton className="h-4 w-12 rounded-[var(--radius-sm)]" />
-                            <Skeleton className="h-3 w-24 rounded-[var(--radius-sm)]" />
-                        </div>
-                    </div>
-                ))}
-            </div>
-        )
-    }
-
-    if (cards.length === 0) {
-        return (
-            <div className={cn("p-4 text-muted-foreground text-sm", SPOTLIGHT_CARD_CLASS)}>
-                Benchmarks unavailable for this model
-            </div>
-        )
-    }
-
-    return (
-        <div className={cn("space-y-4 p-4", SPOTLIGHT_CARD_CLASS)}>
-            {cards.map((card) => (
-                <BenchmarkRow key={card.key} card={card} />
-            ))}
-        </div>
-    )
-}
-
 const ModelDetailPanel = ({
     model,
     currentProviders,
@@ -502,20 +240,7 @@ const ModelDetailPanel = ({
     benchmarkCards?: ModelBenchmarkCard[]
 }) => {
     const isMobile = useIsMobile()
-    const isCustom = "isCustom" in model && model.isCustom
-    const modelAbilities = getModelAbilities(model)
-    const sharedModel = !isCustom ? (model as SharedModel) : null
-    const providerLabel = getProviderSectionLabel(getModelProviderId(model), currentProviders)
-    const developerLabel =
-        sharedModel?.developer?.trim() ||
-        (isCustom ? getProviderDisplayName(model.providerId, currentProviders) : providerLabel)
     const headerIcon = getProviderSectionIcon(getModelSectionId(model), [model], "size-12")
-    const details = getModelDetails({
-        developer: developerLabel,
-        provider: providerLabel,
-        knowledgeCutoff: sharedModel?.knowledgeCutoff,
-        addedOn: sharedModel?.addedOn
-    })
 
     return (
         <div className="flex h-full min-h-0 flex-col bg-background">
@@ -551,57 +276,12 @@ const ModelDetailPanel = ({
 
             <ScrollArea className="min-h-0 flex-1">
                 <div className={cn("space-y-6", isMobile ? "px-4 pt-5 pb-4" : "px-4 pb-2 md:px-5")}>
-                    <section>
-                        <h4 className="font-semibold text-base">Description</h4>
-                        <p className="mt-2 text-muted-foreground text-sm leading-7">
-                            {getModelDescription(model)}
-                        </p>
-                    </section>
-
-                    {modelAbilities.length > 0 && (
-                        <section>
-                            <h4 className="font-semibold text-base">Features</h4>
-                            <div className="mt-3 flex flex-wrap gap-2">
-                                {modelAbilities.map((ability) => (
-                                    <FeatureBadge
-                                        key={`${model.id}-feature-${ability}`}
-                                        ability={ability}
-                                    />
-                                ))}
-                            </div>
-                        </section>
-                    )}
-
-                    <section>
-                        <h4 className="font-semibold text-base">Details</h4>
-                        <div className="mt-3 flex flex-wrap gap-2">
-                            {details.map((detail) => (
-                                <DetailChip key={detail.key} detail={detail} />
-                            ))}
-                        </div>
-                    </section>
-
-                    {showBenchmarks && (
-                        <section>
-                            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-                                <h4 className="font-semibold text-base">Benchmark Performance</h4>
-                                {benchmarkCards && benchmarkCards.length > 0 && (
-                                    <a
-                                        href={BENCHMARK_SOURCE.url}
-                                        target="_blank"
-                                        rel="noreferrer"
-                                        className="inline-flex items-center gap-1 text-muted-foreground text-xs transition-colors hover:text-foreground"
-                                    >
-                                        via {BENCHMARK_SOURCE.label}
-                                        <ExternalLink className="size-3" />
-                                    </a>
-                                )}
-                            </div>
-                            <div className="mt-3">
-                                <BenchmarkSection cards={benchmarkCards} />
-                            </div>
-                        </section>
-                    )}
+                    <ModelDetailSections
+                        model={model}
+                        currentProviders={currentProviders}
+                        showBenchmarks={showBenchmarks}
+                        benchmarkCards={benchmarkCards}
+                    />
                 </div>
             </ScrollArea>
         </div>
@@ -622,13 +302,13 @@ const ModelInfoFlyout = ({
     const benchmarkSlug = React.useMemo(() => getBenchmarkSlug(model), [model])
     // Scores load once the panel is about to open, not for every row in the picker.
     const [benchmarksPrimed, setBenchmarksPrimed] = React.useState(false)
-    const benchmarks = useQuery(
-        api.model_provider_metadata.getOpenRouterModelBenchmarks,
-        benchmarkSlug && benchmarksPrimed ? { providerModelId: benchmarkSlug } : "skip"
+    const { benchmarks, isLoading: isLoadingBenchmarks } = useModelBenchmarks(
+        model,
+        benchmarksPrimed
     )
     const benchmarkCards = React.useMemo(
-        () => (benchmarks === undefined ? undefined : buildBenchmarkCards(benchmarks)),
-        [benchmarks]
+        () => (isLoadingBenchmarks ? undefined : buildBenchmarkCards(benchmarks)),
+        [benchmarks, isLoadingBenchmarks]
     )
     const primeBenchmarks = React.useCallback(() => setBenchmarksPrimed(true), [])
 

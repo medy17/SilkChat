@@ -53,3 +53,14 @@ export const getModelCostLevel = (model: PricedModel): ModelCostLevel | null => 
 
     return closestLevel
 }
+
+export const formatPrice = (price: number) =>
+    new Intl.NumberFormat("en-US", {
+        style: "currency",
+        currency: "USD",
+        minimumFractionDigits: price < 1 ? 2 : 0,
+        maximumFractionDigits: price < 1 ? 3 : 2
+    }).format(price)
+
+export const formatTokenPrices = (inputPrice: number, outputPrice: number) =>
+    `${formatPrice(inputPrice)} input · ${formatPrice(outputPrice)} output / 1M tokens`

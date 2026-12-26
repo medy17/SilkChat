@@ -6,18 +6,10 @@ import {
 } from "@/components/ui/tooltip"
 import type { SharedModel } from "@/convex/lib/models"
 import { useMessageFooterStore } from "@/lib/message-footer-store"
-import { getModelCostLevel } from "@/lib/model-cost"
+import { formatPrice, formatTokenPrices, getModelCostLevel } from "@/lib/model-cost"
 import { cn } from "@/lib/utils"
 
 const COST_LABELS = ["Very low", "Low", "Moderate", "High", "Very high"] as const
-
-const formatPrice = (price: number) =>
-    new Intl.NumberFormat("en-US", {
-        style: "currency",
-        currency: "USD",
-        minimumFractionDigits: price < 1 ? 2 : 0,
-        maximumFractionDigits: price < 1 ? 3 : 2
-    }).format(price)
 
 export function ModelCostIndicator({
     model,
@@ -69,8 +61,7 @@ export function ModelCostIndicator({
                     <p>{COST_LABELS[level]} estimated model cost</p>
                     {showDetailedPricing && (
                         <p className="text-xs opacity-80">
-                            {formatPrice(inputPrice)} input · {formatPrice(outputPrice)} output / 1M
-                            tokens
+                            {formatTokenPrices(inputPrice, outputPrice)}
                         </p>
                     )}
                 </div>

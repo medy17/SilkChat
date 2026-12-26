@@ -1,6 +1,7 @@
 import { ErrorHeading } from "@/components/error-heading"
 import { CHIP_CLASS, CHIP_TINT_CLASS, FEATURE_COLORS } from "@/components/model-feature-chip"
 import { getProviderSectionIcon } from "@/components/model-picker-icons"
+import { REASONING_LEVEL_LABELS, ReasoningRing } from "@/components/reasoning-ring"
 import { SPOTLIGHT_CARD_CLASS } from "@/components/renderers/spotlight-frame"
 import { SettingsFormActions } from "@/components/settings/settings-section"
 import { AnimatedCollapsible } from "@/components/ui/animated-collapsible"
@@ -8,7 +9,7 @@ import { Select, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Skeleton } from "@/components/ui/skeleton"
 import { sortReasoningEfforts } from "@/convex/lib/models/reasoning"
 import type { ReasoningEffort } from "@/lib/model-store"
-import { type CustomModelFormData, getReasoningEffortIcon } from "@/lib/models-providers-shared"
+import type { CustomModelFormData } from "@/lib/models-providers-shared"
 import { cn } from "@/lib/utils"
 import { BookOpen, type LucideIcon, MessageSquareText, Pencil, Server, Unplug } from "lucide-react"
 import { LayoutGroup, motion } from "motion/react"
@@ -41,29 +42,7 @@ const DETAIL_CHIP_CLASS = cn(
     "transition-shadow focus-within:ring-[3px] focus-within:ring-ring/50"
 )
 
-const REASONING_LEVEL_LABELS: Record<ReasoningEffort, string> = {
-    off: "Off",
-    minimal: "Minimal",
-    low: "Low",
-    medium: "Medium",
-    high: "High",
-    xhigh: "Extra High",
-    max: "Max"
-}
 const REASONING_LEVELS = Object.keys(REASONING_LEVEL_LABELS) as ReasoningEffort[]
-
-// How much of the ring each level fills, so the levels read as a scale.
-const REASONING_FILL: Record<ReasoningEffort, number> = {
-    off: 0,
-    minimal: 0.1,
-    low: 0.2,
-    medium: 0.5,
-    high: 0.8,
-    xhigh: 0.95,
-    max: 1
-}
-const DIAL_RADIUS = 26
-const DIAL_CIRCUMFERENCE = 2 * Math.PI * DIAL_RADIUS
 
 function Section({
     title,
@@ -98,8 +77,6 @@ function ReasoningDial({
     disabled: boolean
     onToggle: () => void
 }) {
-    const Icon = getReasoningEffortIcon(level)
-
     return (
         <button
             type="button"
@@ -113,43 +90,13 @@ function ReasoningDial({
         >
             <span
                 className={cn(
-                    "relative flex size-14 items-center justify-center transition-[color,opacity]",
+                    "transition-[color,opacity]",
                     pressed
                         ? "text-[var(--feature-color)]"
                         : "opacity-50 group-enabled:group-hover:opacity-80"
                 )}
             >
-                <svg
-                    className="absolute inset-0 size-full -rotate-90"
-                    viewBox="0 0 64 64"
-                    aria-hidden="true"
-                >
-                    <circle
-                        cx="32"
-                        cy="32"
-                        r={DIAL_RADIUS}
-                        fill="currentColor"
-                        fillOpacity={isDefault ? 0.2 : 0}
-                        className="transition-[fill-opacity] duration-200"
-                        stroke="currentColor"
-                        strokeOpacity={pressed && REASONING_FILL[level] > 0 ? 0.2 : 0.4}
-                        strokeWidth="5"
-                    />
-                    {pressed && REASONING_FILL[level] > 0 && (
-                        <circle
-                            cx="32"
-                            cy="32"
-                            r={DIAL_RADIUS}
-                            fill="none"
-                            stroke="currentColor"
-                            strokeLinecap="round"
-                            strokeWidth="5"
-                            strokeDasharray={DIAL_CIRCUMFERENCE}
-                            strokeDashoffset={DIAL_CIRCUMFERENCE * (1 - REASONING_FILL[level])}
-                        />
-                    )}
-                </svg>
-                <Icon className="size-5" />
+                <ReasoningRing level={level} filled={pressed} isDefault={isDefault} />
             </span>
             <span className="whitespace-nowrap font-medium text-xs">
                 {REASONING_LEVEL_LABELS[level]}
