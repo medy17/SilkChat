@@ -68,6 +68,7 @@ import {
 } from "@/lib/library-grid-sizes"
 import { getLightboxLongEdge, getWindowLightboxViewport } from "@/lib/lightbox-image-size"
 import { useIsMobile } from "@/hooks/use-mobile"
+import { afterOverlayBack } from "@/hooks/use-overlay-back-dismiss"
 import { useDiskCachedQuery } from "@/lib/convex-cached-query"
 import { useLibraryImagePage } from "@/hooks/use-library-image-page"
 import { useHeaderToolbarSlotStore } from "@/lib/header-toolbar-slot"
@@ -1900,21 +1901,23 @@ export const LibraryView = memo(function LibraryView({
         const didPageSizeChange = draftPageSize !== pageSize
         const didFiltersChange = !areLibraryFiltersEqual(draftFilters, filters)
 
-        if (didSortChange || didPageSizeChange || didFiltersChange) {
-            navigate({
-                replace: true,
-                search: (prev) => ({
-                    ...prev,
-                    ...cloneLibraryFilters(draftFilters),
-                    pageSize: draftPageSize,
-                    sort: draftSortBy,
-                    page: DEFAULT_LIBRARY_SEARCH.page
-                })
-            })
-        }
-
         setIsFiltersDrawerOpen(false)
         setIsDesktopFiltersOpen(false)
+
+        if (didSortChange || didPageSizeChange || didFiltersChange) {
+            afterOverlayBack(() =>
+                navigate({
+                    replace: true,
+                    search: (prev) => ({
+                        ...prev,
+                        ...cloneLibraryFilters(draftFilters),
+                        pageSize: draftPageSize,
+                        sort: draftSortBy,
+                        page: DEFAULT_LIBRARY_SEARCH.page
+                    })
+                })
+            )
+        }
     }, [draftFilters, draftPageSize, draftSortBy, filters, navigate, pageSize, sortBy])
 
     const appliedFilterChips = useMemo(() => {

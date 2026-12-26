@@ -1,3 +1,4 @@
+import { useRouter } from "@tanstack/react-router"
 import * as React from "react"
 
 const OVERLAY_HISTORY_KEY = "__silkchatOverlayBackDismiss"
@@ -56,6 +57,8 @@ export const useOverlayBackDismiss = ({
     onClose: () => void
     enabled: boolean
 }) => {
+    // Undefined, despite its type, in a test that renders a drawer without the app.
+    const router = useRouter({ warn: false })
     const entryIdRef = React.useRef<string | null>(null)
     const suppressNextPopCloseRef = React.useRef(false)
     const onCloseRef = React.useRef(onClose)
@@ -118,13 +121,29 @@ export const useOverlayBackDismiss = ({
 
         if (!open && entryIdRef.current) {
             const entryId = entryIdRef.current
-            const currentState = window.history.state as Record<string, unknown> | null
             entryIdRef.current = null
 
-            if (currentState?.[OVERLAY_HISTORY_KEY] === entryId) {
-                suppressNextPopCloseRef.current = true
-                window.history.back()
+            if (getHistoryState()[OVERLAY_HISTORY_KEY] !== entryId) return
+
+            // A navigation reaches the router's location at once and the browser's a moment later.
+            // When only the browser is still on this overlay's entry, one is on its way, and going
+            // back would undo it. Leaving the entry costs an extra Back press later instead.
+            // This misses a navigation that a blocker, such as the message editor's, is still
+            // checking, so callers can't rely on it.
+            const routerState = router?.history.location.state as unknown as
+                | Record<string, unknown>
+                | undefined
+            if (routerState && routerState[OVERLAY_HISTORY_KEY] !== entryId) {
+                if (import.meta.env.DEV) {
+                    console.error(
+                        "An overlay closed while a navigation was starting. Navigate inside afterOverlayBack instead, or Back needs an extra press."
+                    )
+                }
+                return
             }
+
+            suppressNextPopCloseRef.current = true
+            window.history.back()
         }
-    }, [enabled, open])
+    }, [enabled, open, router])
 }
