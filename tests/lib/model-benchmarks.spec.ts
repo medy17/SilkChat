@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import { parseOpenRouterBenchmarks } from "@/convex/lib/openrouter_benchmarks"
-import { buildBenchmarkCards } from "@/lib/model-benchmarks"
+import { buildBenchmarkCards, compareBenchmarks } from "@/lib/model-benchmarks"
 
 const FETCHED_AT = Date.parse("2026-11-13T00:00:00Z")
 
@@ -114,5 +114,28 @@ describe("buildBenchmarkCards", () => {
 
     it("has no cards for a model the feed doesn't cover", () => {
         expect(buildBenchmarkCards(null)).toEqual([])
+    })
+})
+
+describe("compareBenchmarks", () => {
+    const rows = (...args: Parameters<typeof compareBenchmarks>) =>
+        compareBenchmarks(...args).map(({ key, label, scores }) => [
+            key,
+            label,
+            ...scores.map((score) => score?.displayValue ?? null)
+        ])
+
+    it("gives different tests their own rows instead of setting them against each other", () => {
+        expect(rows({ intelligenceIndex: 65, asOf: 0 }, { gpqaDiamond: 0.956, asOf: 0 })).toEqual([
+            ["intelligence", "Artificial Analysis", "65.0%", null],
+            ["intelligence", "GPQA Diamond", null, "95.6%"]
+        ])
+    })
+
+    it("lists only the shared tests when the models have some in common", () => {
+        expect(
+            rows({ codingIndex: 50, codeElo: 1500, asOf: 0 }, { codeElo: 1345, asOf: 0 })
+        ).toEqual([["coding", "Design Arena Code Elo", "1500", "1345"]])
+        expect(rows(null, null)).toEqual([])
     })
 })

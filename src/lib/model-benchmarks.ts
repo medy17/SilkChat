@@ -28,17 +28,17 @@ const accuracy = (label: string, value: number | undefined) =>
 const elo = (label: string, value: number | undefined): Score | undefined =>
     value === undefined ? undefined : { label, value, displayValue: `${Math.round(value)}` }
 
-// Each slot leads with its Artificial Analysis index and lists a single benchmark under
-// it. A model without the index leads with that benchmark instead.
-export const buildBenchmarkCards = (benchmarks: ModelBenchmarks | null): ModelBenchmarkCard[] => {
+type BenchmarkSlot = {
+    key: ModelBenchmarkCard["key"]
+    title: string
+    index: Score | undefined
+    benchmark: Score | undefined
+}
+
+const buildBenchmarkSlots = (benchmarks: ModelBenchmarks | null): BenchmarkSlot[] => {
     if (!benchmarks) return []
 
-    const slots: {
-        key: ModelBenchmarkCard["key"]
-        title: string
-        index: Score | undefined
-        benchmark: Score | undefined
-    }[] = [
+    return [
         {
             key: "intelligence",
             title: "Intelligence",
@@ -58,8 +58,12 @@ export const buildBenchmarkCards = (benchmarks: ModelBenchmarks | null): ModelBe
             benchmark: accuracy("τ²-Bench Airline", benchmarks.tauBenchAirline)
         }
     ]
+}
 
-    return slots.flatMap(({ key, title, index, benchmark }) => {
+// Each slot leads with its Artificial Analysis index and lists a single benchmark under
+// it. A model without the index leads with that benchmark instead.
+export const buildBenchmarkCards = (benchmarks: ModelBenchmarks | null): ModelBenchmarkCard[] =>
+    buildBenchmarkSlots(benchmarks).flatMap(({ key, title, index, benchmark }) => {
         const headline = index ?? benchmark
         if (!headline) return []
 
@@ -75,5 +79,34 @@ export const buildBenchmarkCards = (benchmarks: ModelBenchmarks | null): ModelBe
                     : {})
             }
         ]
+    })
+
+export type BenchmarkComparison = {
+    key: ModelBenchmarkCard["key"]
+    title: string
+    label: string
+    scores: [Score | undefined, Score | undefined]
+}
+
+// Two models' scores, one row per test so a row never sets different tests against each other.
+// A test only one model has taken is listed when the pair has none in common for that slot.
+export const compareBenchmarks = (
+    left: ModelBenchmarks | null,
+    right: ModelBenchmarks | null
+): BenchmarkComparison[] => {
+    const leftSlots = buildBenchmarkSlots(left)
+    const rightSlots = buildBenchmarkSlots(right)
+
+    return (["intelligence", "coding", "agentic"] as const).flatMap((key) => {
+        const a = leftSlots.find((slot) => slot.key === key)
+        const b = rightSlots.find((slot) => slot.key === key)
+        const rows = (["index", "benchmark"] as const).flatMap((test) => {
+            const scores: BenchmarkComparison["scores"] = [a?.[test], b?.[test]]
+            const score = scores[0] ?? scores[1]
+            const title = (a ?? b)?.title
+            return score && title ? [{ key, title, label: score.label, scores }] : []
+        })
+        const shared = rows.filter(({ scores }) => scores[0] && scores[1])
+        return shared.length > 0 ? shared : rows
     })
 }

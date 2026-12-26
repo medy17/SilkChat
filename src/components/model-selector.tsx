@@ -1,3 +1,4 @@
+import { CompareIcon } from "@/components/brand-icons"
 import {
     buildModelPickerSections,
     isLegacyModel,
@@ -228,6 +229,17 @@ const NewModelBadge = () => (
     </Badge>
 )
 
+// Opens in its own tab, like comparing images does, so the chat and its draft stay where they are.
+const CompareModelButton = ({ model }: { model: DisplayModel }) => (
+    <Button asChild variant="outline" size="sm" className="ml-auto shrink-0">
+        <Link to="/settings/ai-setup" search={{ tab: "compare", a: model.id }} target="_blank">
+            <CompareIcon />
+            {/* Only the icon on narrow phones, where the label would cut off the model's name. */}
+            <span className="max-[400px]:sr-only">Compare</span>
+        </Link>
+    </Button>
+)
+
 const ModelDetailPanel = ({
     model,
     currentProviders,
@@ -256,6 +268,7 @@ const ModelDetailPanel = ({
                                 {getModelShortDescription(model)}
                             </p>
                         </div>
+                        <CompareModelButton model={model} />
                     </div>
                 </DrawerHeader>
             ) : (
@@ -270,6 +283,7 @@ const ModelDetailPanel = ({
                                 {getModelShortDescription(model)}
                             </p>
                         </div>
+                        <CompareModelButton model={model} />
                     </div>
                 </div>
             )}

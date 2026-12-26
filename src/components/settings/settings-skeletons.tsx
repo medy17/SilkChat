@@ -346,6 +346,18 @@ function SkeletonFavoritesSection({ leading }: { leading: "icon" | "avatar" }) {
     )
 }
 
+export function ModelComparisonSkeleton() {
+    return (
+        <SettingsSkeleton label="Loading models" className="space-y-8">
+            <div className="grid grid-cols-2 gap-3 sm:gap-14">
+                <Skeleton className="h-20 rounded-[var(--radius-lg)] sm:h-16" />
+                <Skeleton className="h-20 rounded-[var(--radius-lg)] sm:h-16" />
+            </div>
+            <Skeleton className="h-72 rounded-[var(--radius-lg)]" />
+        </SettingsSkeleton>
+    )
+}
+
 /**
  * The Models tab shows one view at a time: the section overview, Favorites, or a list section.
  * Each skeleton mirrors the view the URL is about to show.

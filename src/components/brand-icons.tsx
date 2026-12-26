@@ -360,6 +360,31 @@ export function ReasoningHighIcon({ className, ...rest }: React.SVGProps<SVGSVGE
     )
 }
 
+// Lucide's Scale with its pans swapped for a circle and a triangle, kept to their design
+// guide: 1px clear of the edge, 2px between shapes, rounded corners.
+export function CompareIcon({ className, ...rest }: React.SVGProps<SVGSVGElement>) {
+    return (
+        <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            xmlns="http://www.w3.org/2000/svg"
+            {...rest}
+            className={cn("line-height-1 size-4 flex-none", className)}
+        >
+            <path d="M12 3v18" />
+            <path d="M7 21h10" />
+            <path d="M3 7h1a17 17 0 0 0 8-2 17 17 0 0 0 8 2h1" />
+            <path d="M5 7v4" />
+            <circle cx="5" cy="14" r="3" />
+            <path d="M19 7v1l2.56 7.68a1 1 0 0 1-.95 1.32h-3.22a1 1 0 0 1-.95-1.32L19 8" />
+        </svg>
+    )
+}
+
 export function ZAIIcon(props: SVGProps<SVGSVGElement>) {
     return (
         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 56 46" fill="none" {...props}>

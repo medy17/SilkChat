@@ -54,7 +54,7 @@ skeleton back.
 | Section | Skeleton | Waits on |
 | --- | --- | --- |
 | Account | `AccountSettingsSkeleton`, `SessionListSkeleton` | Auth session, session list |
-| AI Setup | `ProviderListSkeleton`, `ModelListSkeleton` | User settings |
+| AI Setup | `ProviderListSkeleton`, `ModelListSkeleton`, `ModelComparisonSkeleton` | User settings; model list for Compare |
 | Personalization | `PersonalizationSettingsSkeleton` | User settings |
 | Memory | `MemoryListSkeleton` | Tool availability, first list page |
 | Personas | `PersonasSettingsSkeleton` | Built-in and user personas |
