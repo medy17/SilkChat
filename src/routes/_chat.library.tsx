@@ -1884,6 +1884,9 @@ export const LibraryView = memo(function LibraryView({
         setDraftPageSize(DEFAULT_LIBRARY_SEARCH.pageSize)
         setDraftFilters(cloneLibraryFilters(DEFAULT_LIBRARY_FILTERS))
 
+        // The phone drawer has Cancel beside Apply, so there a reset waits for Apply too.
+        if (isMobile) return
+
         navigate({
             replace: true,
             search: (prev) => ({
@@ -1894,7 +1897,7 @@ export const LibraryView = memo(function LibraryView({
                 page: DEFAULT_LIBRARY_SEARCH.page
             })
         })
-    }, [hasSearchQuery, navigate])
+    }, [hasSearchQuery, isMobile, navigate])
 
     const handleApplyFilters = useCallback(() => {
         const didSortChange = draftSortBy !== sortBy
