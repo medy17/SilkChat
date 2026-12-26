@@ -1,7 +1,5 @@
-import { internal } from "./_generated/api"
-import { type ActionCtx, httpAction } from "./_generated/server"
+import { httpAction } from "./_generated/server"
 import { getAccountDeletionBlockerForAction } from "./lib/account_deletion_gate"
-import { decryptKey } from "./lib/encryption"
 import { getUserIdentity } from "./lib/identity"
 import { COMPOSER_TRANSCRIPTION_MODEL } from "./lib/models/microsoft"
 import { getTranscriptionAudioFormat } from "./lib/models/transcription"
@@ -28,45 +26,10 @@ const resolveComposerTranscriptionConfig = () => {
 const { modelId: OPENROUTER_STT_MODEL, config: TRANSCRIPTION_CONFIG } =
     resolveComposerTranscriptionConfig()
 
-async function getOpenRouterApiKey(
-    ctx: Pick<ActionCtx, "runQuery">,
-    userId: string
-): Promise<string> {
-    const settings = await ctx.runQuery(internal.settings.getUserSettingsInternal, { userId })
-    const openRouterProvider = settings.coreAIProviders?.openrouter
-
-    if (openRouterProvider?.enabled && openRouterProvider.encryptedKey) {
-        try {
-            const decryptedKey = await decryptKey(openRouterProvider.encryptedKey)
-            if (decryptedKey.trim()) {
-                console.log("Using user's OpenRouter credentials for speech-to-text")
-                return decryptedKey.trim()
-            }
-        } catch (error) {
-            console.warn(
-                "Failed to get user's OpenRouter credentials, falling back to internal configuration:",
-                error
-            )
-        }
-    }
-
-    const internalKey = process.env.OPENROUTER_API_KEY?.trim()
-    if (internalKey) {
-        console.log("Using internal OpenRouter credentials for speech-to-text")
-        return internalKey
-    }
-
-    throw new Error(
-        "Voice input service not configured. Configure OpenRouter in AI Options or set OPENROUTER_API_KEY in Convex."
-    )
-}
-
-async function transcribeWithOpenRouter(
-    ctx: Pick<ActionCtx, "runQuery">,
-    userId: string,
-    audioFile: Blob
-) {
-    const apiKey = await getOpenRouterApiKey(ctx, userId)
+// Always the app's key: a user's OpenRouter key only pays for chat replies.
+async function transcribeWithOpenRouter(audioFile: Blob) {
+    const apiKey = process.env.OPENROUTER_API_KEY?.trim()
+    if (!apiKey) throw new Error("Voice input service not configured.")
     const attribution = getOpenRouterAttribution()
     const audioFormat = getTranscriptionAudioFormat(audioFile.type)
     if (!audioFormat) throw new Error("Unknown transcription audio format")
@@ -130,7 +93,7 @@ export const transcribeAudio = httpAction(async (ctx, request) => {
 
         let response: Response
         try {
-            response = await transcribeWithOpenRouter(ctx, user.id, audioFile)
+            response = await transcribeWithOpenRouter(audioFile)
         } catch (error) {
             return jsonResponse(
                 {
@@ -147,26 +110,6 @@ export const transcribeAudio = httpAction(async (ctx, request) => {
             const errorText = await response.text()
             console.error("OpenRouter speech-to-text API error:", response.status, errorText)
 
-            if (response.status === 401) {
-                return jsonResponse(
-                    { error: "Invalid OpenRouter credentials. Please check your configuration." },
-                    500
-                )
-            }
-            if (response.status === 402) {
-                return jsonResponse(
-                    { error: "OpenRouter credits are required to use voice input." },
-                    402
-                )
-            }
-            if (response.status === 403) {
-                return jsonResponse(
-                    {
-                        error: "OpenRouter speech-to-text access was denied. Check your key permissions."
-                    },
-                    500
-                )
-            }
             if (response.status === 429) {
                 return jsonResponse({ error: "Rate limit exceeded. Please try again later." }, 429)
             }

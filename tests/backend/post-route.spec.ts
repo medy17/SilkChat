@@ -43,6 +43,14 @@ vi.mock("../../convex/lib/supermemory_chat", async (importOriginal) => ({
     getSupermemoryTurnContext: getSupermemoryTurnContextMock
 }))
 
+// Hands the switch to the streamText mock, which decides when hosted has given up.
+vi.mock("../../convex/chat_http/hosted_failover", () => ({
+    withHostedFailover: (hosted: object, switchToUserKey: unknown) => ({
+        ...hosted,
+        switchToUserKey
+    })
+}))
+
 vi.mock("ai", () => ({
     smoothStream: smoothStreamMock,
     isStepCount: isStepCountMock,
@@ -1157,6 +1165,229 @@ describe("chatPOST", () => {
                 })
             })
         )
+    })
+
+    describe("whose key pays for a chat reply", () => {
+        /** Runs a turn for a user with their own key, and reports what was billed and recorded. */
+        const runKeyedTurn = async ({
+            admittedAs = "internal",
+            finish = async () => "stop",
+            reserveModel = () => ({ allowed: true }),
+            reserveTools = () => ({ allowed: true }),
+            enabledTools = [],
+            text = "hello"
+        }: {
+            /** Who pays when the message is sent. By the time it runs, settings say hosted. */
+            admittedAs?: "internal" | "openrouter" | "custom"
+            finish?: (switchToUserKey: () => Promise<unknown>) => Promise<string>
+            reserveModel?: (modelSource: string) => object
+            reserveTools?: (modelSource: string) => object
+            enabledTools?: string[]
+            text?: string
+        }) => {
+            process.env.PERPLEXITY_API_KEY = "server-perplexity-key"
+            const abilities = ["function_calling"]
+            const ctx = createCtx()
+            const credit: string[] = []
+            let modelSource = ""
+            let metadata: Record<string, unknown> | undefined
+            ctx.runMutation.mockImplementation(
+                async (name: string, args: Record<string, unknown>) => {
+                    switch (name) {
+                        case "createThreadOrInsertMessages":
+                            return {
+                                threadId: "thread-1",
+                                assistantMessageId: "assistant-1",
+                                assistantMessageConvexId: 42
+                            }
+                        case "appendStreamId":
+                            return "stream-1"
+                        case "reserveCreditForMessage":
+                            modelSource = String(args.providerSource)
+                            credit.push(`reserve ${modelSource} counted=${args.counted}`)
+                            return reserveModel(modelSource)
+                        case "releaseReservedCreditForMessage":
+                            credit.push("release")
+                            return null
+                        case "commitReservedCreditForMessage":
+                            credit.push("commit")
+                            return { committed: true }
+                        case "reserveToolCallBudget":
+                            return reserveTools(modelSource)
+                        case "finalizeStream":
+                            metadata = args.metadata as Record<string, unknown>
+                            return null
+                        default:
+                            return null
+                    }
+                }
+            )
+            ctx.runQuery.mockImplementation(
+                withReadinessQueries(async (name: string) => {
+                    if (name === "getUserSettingsInternal")
+                        return {
+                            userId: "user-1",
+                            toolCallLimitPerTurn: 3,
+                            generalProviders: {},
+                            responseStyle: { verbosity: "default" }
+                        }
+                    if (name === "getMessagesByThreadId") return []
+                    if (name === "getThreadPersonaSnapshotInternal") return null
+                    throw new Error(`Unexpected query: ${name}`)
+                })
+            )
+            getUserIdentityMock.mockResolvedValueOnce({ id: "user-1" })
+            getModelMock.mockImplementation(
+                async (
+                    _ctx: unknown,
+                    _id: string,
+                    // Only the worker resolves by user ID; admission uses the caller's identity.
+                    options?: { openRouterByokOnly?: boolean; userId?: string }
+                ) => {
+                    const savedSource = options?.userId ? "internal" : admittedAs
+                    return {
+                        model: { modelType: "text" },
+                        modelId: "shared-text",
+                        modelName: "Shared Text",
+                        runtimeProvider: "openrouter",
+                        providerSource: options?.openRouterByokOnly ? "openrouter" : savedSource,
+                        abilities,
+                        registry: {
+                            providers: { openrouter: { key: "user-key", usageMode: "fallback" } },
+                            models: {
+                                "shared-text": {
+                                    abilities,
+                                    contextLength: 100_000,
+                                    maxTokens: 10_000,
+                                    inputUsdPer1MTokens: 200
+                                }
+                            }
+                        }
+                    }
+                }
+            )
+            dbMessagesToCoreMock.mockResolvedValue([{ role: "user", content: text }])
+            // The seventh argument holds the stream callbacks. Visible output makes a turn billable.
+            let callbacks:
+                | { onFirstVisible: () => void; getProviderErrorSource: () => object }
+                | undefined
+            manualStreamTransformMock.mockImplementationOnce((...args: unknown[]) => {
+                callbacks = args[6] as typeof callbacks
+                return new TransformStream()
+            })
+            streamTextMock.mockImplementationOnce(
+                ({ model }: { model: { switchToUserKey: () => Promise<unknown> } }) => ({
+                    stream: createObjectStream([]),
+                    finishReason: finish(model.switchToUserKey).then((reason) => {
+                        callbacks?.onFirstVisible()
+                        return reason
+                    })
+                })
+            )
+
+            const response = await chatPOSTHandler(
+                ctx,
+                createRequest({
+                    model: "shared-text",
+                    proposedNewAssistantId: "assistant-1",
+                    message: { role: "user", parts: [{ type: "text", text }] },
+                    enabledTools,
+                    autoSelectTools: false,
+                    reasoningEffort: "off"
+                })
+            )
+            await response.text()
+            return {
+                status: response.status,
+                credit,
+                metadata,
+                errorSource: callbacks?.getProviderErrorSource()
+            }
+        }
+
+        const HOSTED = "reserve internal counted=true"
+        const USER = "reserve openrouter counted=false"
+
+        it("bills hosted in Fallback while hosted answers", async () => {
+            const turn = await runKeyedTurn({})
+            expect(turn.credit).toEqual([HOSTED, "commit"])
+            expect(turn.metadata).toMatchObject({
+                creditProviderSource: "internal",
+                creditCounted: true
+            })
+        })
+
+        it("moves the bill and the label when hosted gives up", async () => {
+            const turn = await runKeyedTurn({
+                finish: async (switchToUserKey) => {
+                    await switchToUserKey()
+                    return "stop"
+                }
+            })
+            expect(turn.credit).toEqual([HOSTED, "release", USER, "commit"])
+            expect(turn.metadata).toMatchObject({
+                creditProviderSource: "openrouter",
+                creditCounted: false
+            })
+        })
+
+        it("still labels the user's key when it fails after taking over", async () => {
+            const turn = await runKeyedTurn({
+                finish: async (switchToUserKey) => {
+                    await switchToUserKey()
+                    throw new Error("invalid key")
+                }
+            })
+            expect(turn.credit).toEqual([HOSTED, "release", USER, "release"])
+            expect(turn.metadata).toMatchObject({ creditProviderSource: "openrouter" })
+            expect(turn.errorSource).toMatchObject({ keySource: "byok" })
+        })
+
+        it("stays on the user's key when the mode changes after sending", async () => {
+            const turn = await runKeyedTurn({ admittedAs: "openrouter" })
+            expect(turn.credit).toEqual([USER, "commit"])
+            expect(turn.metadata).toMatchObject({ creditProviderSource: "openrouter" })
+        })
+
+        it("never runs a custom provider's turn on the app's key", async () => {
+            // Deleting a custom model that shadows a built-in one leaves the hosted model behind.
+            const turn = await runKeyedTurn({ admittedAs: "custom" })
+            expect(streamTextMock).not.toHaveBeenCalled()
+            expect(turn.credit).toEqual(["reserve custom counted=false", "release"])
+        })
+
+        it("runs a long chat on the user's key when included usage has also run out", async () => {
+            const turn = await runKeyedTurn({
+                text: "x".repeat(24_000),
+                reserveModel: (modelSource) =>
+                    modelSource === "internal"
+                        ? { allowed: false, reason: "usage" }
+                        : { allowed: true }
+            })
+            expect(turn.credit).toEqual([HOSTED, USER, "commit"])
+            expect(turn.metadata).toMatchObject({
+                creditProviderSource: "openrouter",
+                contextRouting: { mode: "byok_fallback" }
+            })
+        })
+
+        it("frees included usage for tools by moving the reply to the user's key", async () => {
+            const refused = { allowed: false, reason: "usage", window: "five_hour" }
+            const moved = await runKeyedTurn({
+                enabledTools: ["web_search"],
+                reserveTools: (modelSource) =>
+                    modelSource === "internal" ? refused : { allowed: true }
+            })
+            expect(moved.status).toBe(200)
+            expect(moved.credit).toEqual([HOSTED, "release", USER, "commit"])
+
+            const rejected = await runKeyedTurn({
+                enabledTools: ["web_search"],
+                reserveTools: () => refused
+            })
+            expect(rejected.status).toBe(429)
+            expect(rejected.credit).toEqual([HOSTED, "release", USER, "release"])
+        })
     })
 
     it("allows BYOK requests to bypass hosted context limits", async () => {

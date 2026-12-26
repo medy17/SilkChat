@@ -1,20 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-const { getUserIdentityMock, decryptKeyMock } = vi.hoisted(() => ({
-    getUserIdentityMock: vi.fn(),
-    decryptKeyMock: vi.fn()
+const { getUserIdentityMock } = vi.hoisted(() => ({
+    getUserIdentityMock: vi.fn()
 }))
 
 vi.mock("../../convex/_generated/server", () => ({
     httpAction: (handler: unknown) => handler
-}))
-
-vi.mock("../../convex/_generated/api", () => ({
-    internal: {
-        settings: {
-            getUserSettingsInternal: "getUserSettingsInternal"
-        }
-    }
 }))
 
 vi.mock("../../convex/lib/identity", () => ({
@@ -25,8 +16,13 @@ vi.mock("../../convex/lib/account_deletion_gate", () => ({
     getAccountDeletionBlockerForAction: vi.fn().mockResolvedValue(null)
 }))
 
+// The user's key is readable, so only choosing not to use it keeps it out of the request.
 vi.mock("../../convex/lib/encryption", () => ({
-    decryptKey: decryptKeyMock
+    decryptKey: vi.fn().mockResolvedValue("user-key")
+}))
+
+vi.mock("../../convex/_generated/api", () => ({
+    internal: { settings: { getUserSettingsInternal: "getUserSettingsInternal" } }
 }))
 
 import { transcribeAudio } from "../../convex/speech_to_text"
@@ -60,7 +56,6 @@ const createAudioRequest = (audio?: Blob) => {
 describe("transcribeAudio", () => {
     beforeEach(() => {
         getUserIdentityMock.mockReset()
-        decryptKeyMock.mockReset()
         vi.spyOn(console, "error").mockImplementation(() => {})
         vi.spyOn(console, "warn").mockImplementation(() => {})
         vi.spyOn(console, "log").mockImplementation(() => {})
@@ -121,14 +116,13 @@ describe("transcribeAudio", () => {
 
         expect(response.status).toBe(500)
         await expect(response.json()).resolves.toEqual({
-            error: "Voice input service not configured. Configure OpenRouter in AI Options or set OPENROUTER_API_KEY in Convex."
+            error: "Voice input service not configured."
         })
     })
 
-    it("uses OpenRouter BYOK before the internal key and returns the transcript", async () => {
+    it("transcribes on the app's key even when the user has their own enabled", async () => {
         process.env.OPENROUTER_API_KEY = "internal-key"
         getUserIdentityMock.mockResolvedValueOnce({ id: "user-1" })
-        decryptKeyMock.mockResolvedValueOnce("user-key")
         const fetchMock = vi
             .fn()
             .mockResolvedValue(
@@ -139,7 +133,11 @@ describe("transcribeAudio", () => {
         const response = await transcribeAudioHandler(
             createCtx({
                 coreAIProviders: {
-                    openrouter: { enabled: true, encryptedKey: "encrypted-key" }
+                    openrouter: {
+                        enabled: true,
+                        encryptedKey: "encrypted-key",
+                        usageMode: "priority"
+                    }
                 }
             }),
             createAudioRequest(new Blob(["abc"], { type: "audio/wav" }))
@@ -153,7 +151,7 @@ describe("transcribeAudio", () => {
         expect(url).toBe("https://openrouter.ai/api/v1/audio/transcriptions")
         expect(init.method).toBe("POST")
         expect(init.headers).toMatchObject({
-            Authorization: "Bearer user-key",
+            Authorization: "Bearer internal-key",
             "HTTP-Referer": "https://silkchat.dev",
             "X-OpenRouter-Title": "SilkChat",
             "X-OpenRouter-Categories": "general-chat"
@@ -163,30 +161,8 @@ describe("transcribeAudio", () => {
         expect(providerForm.get("file")).toBeInstanceOf(Blob)
     })
 
-    it("falls back to the internal OpenRouter key", async () => {
-        process.env.OPENROUTER_API_KEY = "internal-key"
-        getUserIdentityMock.mockResolvedValueOnce({ id: "user-1" })
-        const fetchMock = vi
-            .fn()
-            .mockResolvedValue(new Response(JSON.stringify({ text: "hello" }), { status: 200 }))
-        vi.stubGlobal("fetch", fetchMock)
-
-        await transcribeAudioHandler(
-            createCtx(),
-            createAudioRequest(new Blob(["abc"], { type: "audio/ogg" }))
-        )
-
-        expect(fetchMock).toHaveBeenCalledWith(
-            "https://openrouter.ai/api/v1/audio/transcriptions",
-            expect.objectContaining({
-                headers: expect.objectContaining({ Authorization: "Bearer internal-key" })
-            })
-        )
-    })
-
     it.each([
-        [401, 500, "Invalid OpenRouter credentials. Please check your configuration."],
-        [402, 402, "OpenRouter credits are required to use voice input."],
+        [402, 500, "Transcription service temporarily unavailable"],
         [429, 429, "Rate limit exceeded. Please try again later."]
     ])("maps OpenRouter %i errors", async (providerStatus, expectedStatus, expectedError) => {
         process.env.OPENROUTER_API_KEY = "internal-key"

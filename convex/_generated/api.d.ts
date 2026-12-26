@@ -23,6 +23,7 @@ import type * as chat_http_decisions_tools from "../chat_http/decisions/tools.js
 import type * as chat_http_decisions_verbosity from "../chat_http/decisions/verbosity.js";
 import type * as chat_http_generate_thread_name from "../chat_http/generate_thread_name.js";
 import type * as chat_http_get_model from "../chat_http/get_model.js";
+import type * as chat_http_hosted_failover from "../chat_http/hosted_failover.js";
 import type * as chat_http_manual_stream_transform from "../chat_http/manual_stream_transform.js";
 import type * as chat_http_prompt from "../chat_http/prompt.js";
 import type * as chat_http_shared from "../chat_http/shared.js";
@@ -92,6 +93,7 @@ import type * as lib_image_generation_reference_images_node from "../lib/image_g
 import type * as lib_image_generation_save_fal_images from "../lib/image_generation/save_fal_images.js";
 import type * as lib_image_generation_shared from "../lib/image_generation/shared.js";
 import type * as lib_image_prompt_highlights from "../lib/image_prompt_highlights.js";
+import type * as lib_image_prompt_history from "../lib/image_prompt_history.js";
 import type * as lib_image_prompt_issues from "../lib/image_prompt_issues.js";
 import type * as lib_image_prompt_remix from "../lib/image_prompt_remix.js";
 import type * as lib_image_prompt_spans from "../lib/image_prompt_spans.js";
@@ -99,6 +101,7 @@ import type * as lib_impersonation from "../lib/impersonation.js";
 import type * as lib_impersonation_session from "../lib/impersonation_session.js";
 import type * as lib_lemon_squeezy from "../lib/lemon_squeezy.js";
 import type * as lib_model_abilities from "../lib/model_abilities.js";
+import type * as lib_model_provider_metadata_diff from "../lib/model_provider_metadata_diff.js";
 import type * as lib_model_routing from "../lib/model_routing.js";
 import type * as lib_model_routing_metadata from "../lib/model_routing_metadata.js";
 import type * as lib_models from "../lib/models.js";
@@ -276,6 +279,7 @@ declare const fullApi: ApiFromModules<{
   "chat_http/decisions/verbosity": typeof chat_http_decisions_verbosity;
   "chat_http/generate_thread_name": typeof chat_http_generate_thread_name;
   "chat_http/get_model": typeof chat_http_get_model;
+  "chat_http/hosted_failover": typeof chat_http_hosted_failover;
   "chat_http/manual_stream_transform": typeof chat_http_manual_stream_transform;
   "chat_http/prompt": typeof chat_http_prompt;
   "chat_http/shared": typeof chat_http_shared;
@@ -345,6 +349,7 @@ declare const fullApi: ApiFromModules<{
   "lib/image_generation/save_fal_images": typeof lib_image_generation_save_fal_images;
   "lib/image_generation/shared": typeof lib_image_generation_shared;
   "lib/image_prompt_highlights": typeof lib_image_prompt_highlights;
+  "lib/image_prompt_history": typeof lib_image_prompt_history;
   "lib/image_prompt_issues": typeof lib_image_prompt_issues;
   "lib/image_prompt_remix": typeof lib_image_prompt_remix;
   "lib/image_prompt_spans": typeof lib_image_prompt_spans;
@@ -352,6 +357,7 @@ declare const fullApi: ApiFromModules<{
   "lib/impersonation_session": typeof lib_impersonation_session;
   "lib/lemon_squeezy": typeof lib_lemon_squeezy;
   "lib/model_abilities": typeof lib_model_abilities;
+  "lib/model_provider_metadata_diff": typeof lib_model_provider_metadata_diff;
   "lib/model_routing": typeof lib_model_routing;
   "lib/model_routing_metadata": typeof lib_model_routing_metadata;
   "lib/models": typeof lib_models;

@@ -74,8 +74,9 @@ export const manualStreamTransform = (
             toolName: string
             succeeded: boolean
         }) => void
-        /** Whose key served the request. Defaults to hosted, which never leaks upstream wording. */
-        providerErrorSource?: ProviderErrorSource
+        /** Whose key is serving the request, read when an error arrives because it can change
+         * mid-turn. Defaults to hosted, which never leaks upstream wording. */
+        getProviderErrorSource?: () => ProviderErrorSource
     }
 ) => {
     let reasoningStartedAt = -1
@@ -85,7 +86,6 @@ export const manualStreamTransform = (
     const pendingToolInputs: Array<{ id: string; toolName: string }> = []
     const clientToolCallIds = new Map<string, string>()
     const allowReasoning = options?.allowReasoning ?? true
-    const providerErrorSource = options?.providerErrorSource ?? { keySource: "hosted" }
     const REDACTED_REASONING_PATTERN = /^\[REDACTED\]$/i
     const notifyPartsChanged = () => {
         options?.onPartsChanged?.()
@@ -546,7 +546,10 @@ export const manualStreamTransform = (
                     break
                 }
                 case "error": {
-                    const payload = buildProviderErrorPayload(chunk.error, providerErrorSource)
+                    const payload = buildProviderErrorPayload(
+                        chunk.error,
+                        options?.getProviderErrorSource?.() ?? { keySource: "hosted" }
+                    )
                     console.error("[cvx][chat][provider-error]", {
                         category: payload.detail.category,
                         keySource: payload.detail.keySource,

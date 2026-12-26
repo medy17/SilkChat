@@ -324,6 +324,7 @@ export const orderTitleModelCandidates = (
     return [...new Set(candidates)].filter(
         (candidate) =>
             !registryModels[candidate]?.routingUnavailableReason &&
+            !registryModels[candidate]?.customProviderId &&
             registryModels[candidate]?.adapters.some(
                 (adapter) => adapter.startsWith("i3-") || adapter.startsWith("openrouter:")
             )

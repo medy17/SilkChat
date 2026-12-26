@@ -40,12 +40,20 @@ FAL_KEY=
 
 ## How Provider Resolution Works
 
-When a model is selected, the runtime resolves providers in this order:
+A user's OpenRouter key only pays for chat replies. Titles, share questions, prompt tools, voice
+input, read-aloud, and opening decisions always run on `OPENROUTER_API_KEY`, whatever the user's
+settings say. Pass `internalOnly` to `getModel` for any new feature like these.
 
-1. matching user OpenRouter BYOK key
-2. matching internal OpenRouter key
-3. custom OpenAI-compatible provider settings for custom models
-4. failure if no supported runtime is available
+For chat replies on built-in models:
+
+- **Disabled:** the user's key is never used.
+- **Fallback:** the app's key serves the request. The user's key takes over when included usage runs
+  out, when the chat exceeds the hosted context limit, or when hosted OpenRouter returns 402 or
+  429 before the reply starts. Other provider errors are shown as they are.
+- **Priority:** only the user's key is used. If it fails, the request fails.
+
+Custom OpenRouter models always use the user's key. If a deployment has no `OPENROUTER_API_KEY`,
+Fallback uses the user's key directly.
 
 For built-in models, the available adapter list lives in `convex/lib/models.ts`.
 

@@ -167,9 +167,6 @@ function UsageModeTiles({
                     )
                 })}
             </div>
-            <p className="text-muted-foreground text-xs">
-                Voice transcription also tries your key first.
-            </p>
         </div>
     )
 }

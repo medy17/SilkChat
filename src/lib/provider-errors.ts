@@ -36,7 +36,7 @@ const unwrapRetryError = (error: unknown): unknown => {
  * APICallError carries `statusCode`. OpenRouter's mid-stream errors arrive as a
  * plain `{ code, message }` object instead, with the HTTP status as the code.
  */
-const readStatusCode = (error: unknown): number | undefined => {
+export const readStatusCode = (error: unknown): number | undefined => {
     const record = asRecord(error)
     if (!record) return undefined
     if (typeof record.statusCode === "number") return record.statusCode

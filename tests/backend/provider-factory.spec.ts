@@ -8,7 +8,7 @@ vi.mock("@openrouter/ai-sdk-provider", () => ({
     createOpenRouter: createOpenRouterMock
 }))
 
-import { createProvider } from "../../convex/lib/provider_factory"
+import { createOpenRouterProvider } from "../../convex/lib/provider_factory"
 
 describe("provider_factory", () => {
     beforeEach(() => {
@@ -16,25 +16,32 @@ describe("provider_factory", () => {
         vi.unstubAllEnvs()
     })
 
-    it("rejects blank non-internal API keys", async () => {
-        await expect(createProvider("openrouter", "   ")).rejects.toThrow(
-            "API key is required for non-internal providers"
-        )
-    })
+    it("rejects a blank key instead of falling back to the app's", () => {
+        vi.stubEnv("OPENROUTER_API_KEY", "app-key")
+        expect(() => createOpenRouterProvider({ source: "user", apiKey: "   " })).toThrow()
 
-    it("rejects internal OpenRouter usage when no key is configured", async () => {
         vi.stubEnv("OPENROUTER_API_KEY", "")
+        expect(() => createOpenRouterProvider({ source: "internal" })).toThrow()
+    })
 
-        await expect(createProvider("openrouter", "internal")).rejects.toThrow(
-            "OpenRouter API key is required"
+    it("never swaps a user's key for the app's, whatever the user typed", () => {
+        vi.stubEnv("OPENROUTER_API_KEY", "app-key")
+
+        createOpenRouterProvider({ source: "user", apiKey: "internal" })
+
+        expect(createOpenRouterMock).toHaveBeenCalledWith(
+            expect.objectContaining({ apiKey: "internal" })
         )
     })
 
-    it("adds OpenRouter attribution headers and app metadata", async () => {
+    it("adds OpenRouter attribution headers and app metadata", () => {
         vi.stubEnv("VITE_BETTER_AUTH_URL", "https://silkchat.dev")
         createOpenRouterMock.mockReturnValueOnce({ provider: "openrouter" })
 
-        const provider = await createProvider("openrouter", "openrouter-key")
+        const provider = createOpenRouterProvider({
+            source: "user",
+            apiKey: "openrouter-key"
+        })
 
         expect(createOpenRouterMock).toHaveBeenCalledWith({
             apiKey: "openrouter-key",

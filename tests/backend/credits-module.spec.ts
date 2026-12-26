@@ -95,6 +95,7 @@ const createCtx = (options?: {
         db: {
             query: vi.fn().mockImplementation((table: string) => ({
                 withIndex: vi.fn().mockReturnValue({
+                    order: vi.fn().mockReturnThis(),
                     first: vi
                         .fn()
                         .mockResolvedValue(

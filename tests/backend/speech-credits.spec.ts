@@ -62,7 +62,14 @@ function fixture() {
                 apply(q)
                 const selected = () =>
                     rows(table).filter((row) => matches.every(([key, value]) => row[key] === value))
-                return { first: async () => selected()[0] ?? null, collect: async () => selected() }
+                return {
+                    first: async () => selected()[0] ?? null,
+                    collect: async () => selected(),
+                    order: (direction: "asc" | "desc") => ({
+                        first: async () =>
+                            (direction === "desc" ? selected().at(-1) : selected()[0]) ?? null
+                    })
+                }
             }
         })
     }
@@ -182,5 +189,31 @@ describe("speech credit accounting", () => {
         expect(speechCostMicrousd("  Hello.  ")).toBe(132)
         expect(speechCostMicrousd("😀")).toBe(22)
         expect(speechCostMicrousd(`${"a".repeat(1800)}  ${"b".repeat(10)}`)).toBe(1810 * 22)
+    })
+})
+
+describe("moving a chat request to the user's key", () => {
+    it("settles the replacement reservation, not the released hosted one", async () => {
+        const f = fixture()
+        const request = { userId: "user-1", messageId: "message-1", messageKey: "message-1:model" }
+        const reserve = (providerSource: string, counted: boolean) =>
+            invoke(reserveCreditForMessage, f.ctx, {
+                ...request,
+                providerSource,
+                counted,
+                feature: "chat"
+            })
+        await reserve("internal", true)
+        await invoke(releaseReservedCreditForMessage, f.ctx, request)
+        await reserve("openrouter", false)
+        await invoke(commitReservedCreditForMessage, f.ctx, request)
+
+        expect(f.rows("prototypeCreditEvents")).toMatchObject([
+            { providerSource: "openrouter", counted: false }
+        ])
+        expect(f.rows("prototypeCreditReservations").map((row) => row.active)).toEqual([
+            false,
+            false
+        ])
     })
 })

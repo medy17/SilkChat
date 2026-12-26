@@ -29,6 +29,7 @@ import {
     guardSkillTools,
     resolveAvailableSkillIds
 } from "./chat_http/skills"
+import { withHostedFailover } from "./chat_http/hosted_failover"
 import {
     getPreviouslyLoadedCustomSkillSlugs,
     restoreCustomSkillResults
@@ -98,7 +99,8 @@ export type TurnStreamJob = {
     model: string
     requestedReasoningEffort?: ReasoningEffort
     effectiveReasoningEffort: ReasoningEffort
-    useByokFallback: boolean
+    /** Who the turn was admitted and billed as. Settings can change before it runs. */
+    admittedProviderSource: "internal" | "openrouter" | "custom"
     requestedEnabledTools: AbilityId[]
     callableEnabledTools: AbilityId[]
     emitAutoSelectedTools: boolean
@@ -249,6 +251,8 @@ export async function executeTurnStream(ctx: ActionCtx, job: TurnStreamJob) {
 
     let telemetryEnabled = false
     let runtimeProvider: string = "unknown"
+    // Whose key is paying. Hosted requests can move to the user's key before the reply starts.
+    let servedBy: Exclude<Awaited<ReturnType<typeof getModel>>, ChatError> | undefined
     let sendsNativeVerbosity = false
     const getVerbosityTelemetry = () => ({
         verbosity: job.verbosity ?? "default",
@@ -294,11 +298,15 @@ export async function executeTurnStream(ctx: ActionCtx, job: TurnStreamJob) {
         const modelData = await getModel(ctx, job.model, {
             userId: job.userId,
             reasoningEffort: job.requestedReasoningEffort,
-            openRouterByokOnly: job.useByokFallback,
+            openRouterByokOnly: job.admittedProviderSource === "openrouter",
             registry: readiness.registry
         })
         if (modelData instanceof ChatError) {
             throw modelData
+        }
+        // An unmetered admission must never end up on the app's key.
+        if (modelData.providerSource === "internal" && job.admittedProviderSource !== "internal") {
+            throw new ChatError("bad_model:api")
         }
 
         let { model } = modelData
@@ -323,10 +331,38 @@ export async function executeTurnStream(ctx: ActionCtx, job: TurnStreamJob) {
         if (modelData.withReasoningEffort) {
             model = modelData.withReasoningEffort(job.effectiveReasoningEffort)
         }
-        const modelCreditCharge = resolveModelCreditCharge(
-            model.modelType,
-            modelData.providerSource
-        )
+        servedBy = modelData
+        const generationModel =
+            modelData.providerSource === "internal" && modelData.registry.providers?.openrouter
+                ? withHostedFailover(model, async () => {
+                      const userModelData = await getModel(ctx, job.model, {
+                          userId: job.userId,
+                          reasoningEffort: job.requestedReasoningEffort,
+                          openRouterByokOnly: true,
+                          registry: readiness.registry
+                      })
+                      if (userModelData instanceof ChatError) return null
+
+                      await ctx.runMutation(internal.credits.releaseReservedCreditForMessage, {
+                          userId: job.userId,
+                          messageKey: modelCreditMessageKey
+                      })
+                      await ctx.runMutation(internal.credits.reserveCreditForMessage, {
+                          userId: job.userId,
+                          threadId: job.threadId,
+                          messageId: job.assistantRequestMessageId,
+                          messageKey: modelCreditMessageKey,
+                          modelId: job.model,
+                          providerSource: userModelData.providerSource,
+                          ...resolveModelCreditCharge(
+                              userModelData.model.modelType,
+                              userModelData.providerSource
+                          )
+                      })
+                      servedBy = userModelData
+                      return userModelData.model
+                  })
+                : model
         sendsNativeVerbosity =
             modelData.runtimeProvider === "openrouter" &&
             Boolean(job.verbosity && selectedRegistryModel?.supportsVerbosity)
@@ -708,7 +744,7 @@ export async function executeTurnStream(ctx: ActionCtx, job: TurnStreamJob) {
         }
 
         const result = streamText({
-            model,
+            model: generationModel,
             maxOutputTokens: maxTokens,
             stopWhen: isStepCount(100),
             abortSignal: generationAbort.signal,
@@ -778,10 +814,9 @@ export async function executeTurnStream(ctx: ActionCtx, job: TurnStreamJob) {
                 streamMetrics,
                 {
                     allowReasoning: job.effectiveReasoningEffort !== "off",
-                    providerErrorSource:
-                        modelData.providerSource === "openrouter" ||
-                        modelData.providerSource === "custom"
-                            ? { keySource: "byok", providerName: modelData.providerName }
+                    getProviderErrorSource: () =>
+                        servedBy && servedBy.providerSource !== "internal"
+                            ? { keySource: "byok", providerName: servedBy.providerName }
                             : { keySource: "hosted" },
                     onFirstVisible: () => {
                         shouldChargeModelReservation = true
@@ -870,6 +905,10 @@ export async function executeTurnStream(ctx: ActionCtx, job: TurnStreamJob) {
                   }
                 : undefined
 
+        const modelCreditCharge = resolveModelCreditCharge(
+            servedBy.model.modelType,
+            servedBy.providerSource
+        )
         const finalMetadata = {
             modelId: job.model,
             modelName,
@@ -884,7 +923,7 @@ export async function executeTurnStream(ctx: ActionCtx, job: TurnStreamJob) {
             estimatedCostUsd: totalTokenUsage.estimatedCostUsd,
             estimatedPromptCostUsd: totalTokenUsage.estimatedPromptCostUsd,
             estimatedCompletionCostUsd: totalTokenUsage.estimatedCompletionCostUsd,
-            creditProviderSource: modelData.providerSource,
+            creditProviderSource: servedBy.providerSource,
             creditBucket: "none" as const,
             creditFeature: modelCreditCharge.feature,
             creditUnits: 0,
@@ -1060,6 +1099,7 @@ export async function executeTurnStream(ctx: ActionCtx, job: TurnStreamJob) {
                               ],
                     metadata: {
                         modelId: job.model,
+                        ...(servedBy ? { creditProviderSource: servedBy.providerSource } : {}),
                         serverDurationMs: Date.now() - job.streamStartTime
                     }
                 })

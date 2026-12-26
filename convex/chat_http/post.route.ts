@@ -478,15 +478,12 @@ async function handleChatPost(
     })
     if (initialModelData instanceof ChatError) return initialModelData.toResponse()
     let modelData = initialModelData
-    let { model, modelName } = modelData
-    let displayProvider = resolveDisplayProvider(body.model, modelData.runtimeProvider)
-    let useByokFallback = false
     const selectedRegistryModel = modelData.registry.models[body.model]
     const supportsEffortControl =
         modelData.abilities.includes("effort_control") &&
         (!OPENROUTER_ONLY_REASONING_CONTROL_MODEL_IDS.has(body.model) ||
             modelData.runtimeProvider === "openrouter")
-    let maxTokens = resolveMaxOutputTokens(selectedRegistryModel)
+    const maxTokens = resolveMaxOutputTokens(selectedRegistryModel)
     const devContextOverride =
         process.env.DEV_CREDIT_LAB_ENABLED === "1" ? body.devContextOverride : undefined
     const contextLimits = resolveContextLimits(selectedRegistryModel, devContextOverride)
@@ -509,16 +506,14 @@ async function handleChatPost(
         body.reasoningEffort,
         supportsEffortControl
     )
-    if (modelData.withReasoningEffort) {
-        model = modelData.withReasoningEffort(effectiveReasoningEffort)
-    }
     const requiredPlanForModel = resolveRequiredPlanForModelAccess({
         reasoningEffort: effectiveReasoningEffort,
         availableToPickFor: modelData.availableToPickFor,
         availableToPickForReasoningEfforts: modelData.availableToPickForReasoningEfforts
     })
 
-    let modelCreditCharge = resolveModelCreditCharge(model.modelType, modelData.providerSource)
+    const getModelCreditCharge = () =>
+        resolveModelCreditCharge(modelData.model.modelType, modelData.providerSource)
 
     const personaSnapshot = !body.id
         ? await resolvePersonaSnapshotForRequest(ctx, user.id, body.personaSelection)
@@ -564,8 +559,7 @@ async function handleChatPost(
             messageKey: modelCreditMessageKey,
             modelId: body.model,
             providerSource: modelData.providerSource,
-            feature: modelCreditCharge.feature,
-            counted: modelCreditCharge.counted,
+            ...getModelCreditCharge(),
             ...(getUsageReservationMicrousd() !== undefined
                 ? {
                       reservedMicrousd: getUsageReservationMicrousd(),
@@ -866,46 +860,43 @@ async function handleChatPost(
 
     let creditReservation = await reserveModelCredit()
 
+    /** Moves a hosted request to the user's OpenRouter key, if they have one that fits it. */
+    const moveToUserKey = async () => {
+        if (modelData.providerSource !== "internal") return false
+        const userModelData = await getModel(ctx, body.model, {
+            reasoningEffort: body.reasoningEffort,
+            openRouterByokOnly: true,
+            registry: readiness.registry
+        })
+        if (!userModelData || userModelData instanceof ChatError) return false
+        if (
+            getContextLimitViolation({
+                estimatedTokens: estimatedPromptTokens,
+                limits: contextLimits,
+                providerSource: userModelData.providerSource,
+                modelId: body.model
+            })
+        ) {
+            return false
+        }
+
+        if (creditReservation.allowed) await releaseModelCreditReservation()
+        modelData = userModelData
+        creditReservation = await reserveModelCredit()
+        return creditReservation.allowed
+    }
+
     if (!creditReservation.allowed) {
         if (creditReservation.reason === "plan") {
             return new ChatError("forbidden:chat", "Pro plan required for the selected model.", {
                 kind: "plan_required",
                 requiredPlan: creditReservation.requiredPlan ?? "pro",
                 currentPlan: creditReservation.plan,
-                feature: modelCreditCharge.feature
+                feature: getModelCreditCharge().feature
             }).toResponse()
         }
 
-        if (modelData.providerSource === "internal") {
-            const fallbackModelData = await getModel(ctx, body.model, {
-                reasoningEffort: body.reasoningEffort,
-                openRouterByokOnly: true,
-                registry: readiness.registry
-            })
-
-            if (fallbackModelData && !(fallbackModelData instanceof ChatError)) {
-                const fallbackViolation = getContextLimitViolation({
-                    estimatedTokens: estimatedPromptTokens,
-                    limits: contextLimits,
-                    providerSource: fallbackModelData.providerSource,
-                    modelId: body.model
-                })
-
-                if (!fallbackViolation) {
-                    modelData = fallbackModelData
-                    model = modelData.model
-                    modelName = modelData.modelName
-                    displayProvider = resolveDisplayProvider(body.model, modelData.runtimeProvider)
-                    useByokFallback = true
-                    maxTokens = resolveMaxOutputTokens(modelData.registry.models[body.model])
-                    modelCreditCharge = resolveModelCreditCharge(
-                        model.modelType,
-                        modelData.providerSource
-                    )
-                    creditReservation = await reserveModelCredit()
-                }
-            }
-        }
+        await moveToUserKey()
 
         if (!creditReservation.allowed) {
             if (creditReservation.reason === "usage") {
@@ -1086,51 +1077,19 @@ async function handleChatPost(
     }
 
     let contextRouting: ContextRoutingMetadata | undefined
-    if (contextViolation?.limitType === "hosted") {
-        const fallbackModelData = await getModel(ctx, body.model, {
-            reasoningEffort: body.reasoningEffort,
-            openRouterByokOnly: true,
-            registry: readiness.registry
-        })
-
-        if (!(fallbackModelData instanceof ChatError)) {
-            const fallbackViolation = getContextLimitViolation({
-                estimatedTokens: contextViolation.estimatedTokens,
-                limits: contextLimits,
-                providerSource: fallbackModelData.providerSource,
-                modelId: body.model
-            })
-
-            if (!fallbackViolation) {
-                await releaseModelCreditReservation()
-                modelData = fallbackModelData
-                model = modelData.model
-                modelName = modelData.modelName
-                displayProvider = resolveDisplayProvider(body.model, modelData.runtimeProvider)
-                useByokFallback = true
-                maxTokens = resolveMaxOutputTokens(modelData.registry.models[body.model])
-                modelCreditCharge = resolveModelCreditCharge(
-                    model.modelType,
-                    modelData.providerSource
-                )
-                creditReservation = await reserveModelCredit()
-                if (!creditReservation.allowed) {
-                    console.error(
-                        "[cvx][chat] BYOK context fallback credit reservation was refused",
-                        creditReservation
-                    )
-                    throw new Error("Failed to reserve the BYOK context fallback request")
-                }
-                contextRouting = {
-                    mode: "byok_fallback",
-                    reason: contextViolationReason ?? "thread",
-                    limitType: "hosted",
-                    estimatedTokens: contextViolation.estimatedTokens,
-                    limitTokens: contextViolation.limitTokens
-                }
-                contextViolation = null
-            }
+    // Running out of usage may already have moved the request, which lifts this limit too.
+    if (
+        contextViolation?.limitType === "hosted" &&
+        (modelData.providerSource === "openrouter" || (await moveToUserKey()))
+    ) {
+        contextRouting = {
+            mode: "byok_fallback",
+            reason: contextViolationReason ?? "thread",
+            limitType: "hosted",
+            estimatedTokens: contextViolation.estimatedTokens,
+            limitTokens: contextViolation.limitTokens
         }
+        contextViolation = null
     }
 
     if (contextViolation) {
@@ -1161,8 +1120,8 @@ async function handleChatPost(
             parts: [errorPart],
             metadata: {
                 modelId: body.model,
-                modelName,
-                displayProvider,
+                modelName: modelData.modelName,
+                displayProvider: resolveDisplayProvider(body.model, modelData.runtimeProvider),
                 runtimeProvider: modelData.runtimeProvider,
                 reasoningEffort: effectiveReasoningEffort,
                 generationConfig: getGenerationConfig(),
@@ -1209,6 +1168,10 @@ async function handleChatPost(
     if (hasPaidCallableTools && effectiveToolCallLimitPerTurn > 0 && !deferToolBudgetReservation) {
         try {
             toolBudgetReservation = await reserveToolBudget()
+            // Paying for the reply themselves can leave enough included usage for the tools.
+            if (!toolBudgetReservation.allowed && (await moveToUserKey())) {
+                toolBudgetReservation = await reserveToolBudget()
+            }
         } catch (error) {
             console.error("[cvx][chat] Failed to reserve tool budget", error)
             await rollbackRejectedOpening()
@@ -1313,7 +1276,7 @@ async function handleChatPost(
         model: body.model,
         requestedReasoningEffort: body.reasoningEffort,
         effectiveReasoningEffort,
-        useByokFallback,
+        admittedProviderSource: modelData.providerSource,
         requestedEnabledTools,
         callableEnabledTools,
         emitAutoSelectedTools,

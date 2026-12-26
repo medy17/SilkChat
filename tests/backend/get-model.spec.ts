@@ -11,7 +11,7 @@ vi.mock("../../convex/lib/identity", () => ({
 }))
 
 vi.mock("../../convex/lib/provider_factory", () => ({
-    createProvider: createProviderMock
+    createOpenRouterProvider: createProviderMock
 }))
 
 vi.mock("@ai-sdk/openai", () => ({
@@ -24,25 +24,6 @@ vi.mock("../../convex/_generated/api", () => ({
             getUserRegistryInternal: "getUserRegistryInternal"
         }
     }
-}))
-
-vi.mock("../../convex/lib/models", () => ({
-    MODELS_SHARED: [
-        {
-            id: "shared-text",
-            name: "Shared Text",
-            mode: "text",
-            abilities: ["reasoning"],
-            adapters: ["openrouter:or-shared"]
-        },
-        {
-            id: "legacy-internal-text",
-            name: "Legacy Internal Text",
-            mode: "text",
-            abilities: ["reasoning"],
-            adapters: ["i3-openai:legacy-text", "openrouter:or-legacy-text"]
-        }
-    ]
 }))
 
 import { ChatError } from "@/lib/errors"
@@ -68,7 +49,7 @@ describe("getModel", () => {
         "preserves the model's useStrictCharts=%s setting",
         async (useStrictCharts) => {
             process.env.OPENROUTER_API_KEY = "test"
-            createProviderMock.mockResolvedValue({ chat: vi.fn().mockReturnValue({}) })
+            createProviderMock.mockReturnValue({ chat: vi.fn().mockReturnValue({}) })
             const result = await getModel(
                 createCtx({
                     providers: {},
@@ -113,7 +94,7 @@ describe("getModel", () => {
         async (mode) => {
             process.env.OPENROUTER_API_KEY = "test"
             const chat = vi.fn().mockReturnValue({})
-            createProviderMock.mockResolvedValue({ chat })
+            createProviderMock.mockReturnValue({ chat })
             const result = await getModel(
                 createCtx({
                     settings: { modelRouting: mode },
@@ -152,7 +133,7 @@ describe("getModel", () => {
     it("resolves for a given user without auth, as scheduled generation does", async () => {
         process.env.OPENROUTER_API_KEY = "test"
         getUserIdentityMock.mockResolvedValue({ error: "Unauthorized" })
-        createProviderMock.mockResolvedValue({ chat: vi.fn().mockReturnValue({}) })
+        createProviderMock.mockReturnValue({ chat: vi.fn().mockReturnValue({}) })
         const ctx = createCtx({
             providers: {},
             models: {
@@ -171,79 +152,73 @@ describe("getModel", () => {
         expect(ctx.runQuery).toHaveBeenCalledWith("getUserRegistryInternal", { userId: "user-2" })
     })
 
-    it("uses internal OpenRouter for shared models when an internal key is configured", async () => {
-        process.env.OPENROUTER_API_KEY = "internal-openrouter-key"
-        const openRouterModel = { provider: "internal-openrouter" }
-        createProviderMock.mockResolvedValueOnce({
-            chat: vi.fn().mockReturnValue(openRouterModel)
+    describe.each([
+        ["an OpenRouter-only model", ["openrouter:vendor/model"]],
+        ["a model with a hosted adapter", ["i3-openai:model", "openrouter:vendor/model"]]
+    ])("whose key serves %s", (_name, adapters) => {
+        const resolveKey = async (
+            usageMode: "fallback" | "priority" | undefined,
+            options?: Parameters<typeof getModel>[2],
+            hasAppKey = true
+        ) => {
+            if (hasAppKey) process.env.OPENROUTER_API_KEY = "internal-key"
+            const chat = vi.fn().mockReturnValue({})
+            createProviderMock.mockReturnValue({ chat })
+            const result = await getModel(
+                createCtx({
+                    providers: usageMode ? { openrouter: { key: "user-key", usageMode } } : {},
+                    models: { m: { id: "m", abilities: [], adapters: [...adapters] } }
+                }),
+                "m",
+                options
+            )
+            if (result instanceof ChatError) return "error"
+            expect(chat.mock.calls[0][0]).toBe("vendor/model")
+            // The label the footer shows has to match the key that was used.
+            const credentials = createProviderMock.mock.calls[0][0]
+            return [credentials.apiKey ?? credentials.source, result.providerSource]
+        }
+
+        it.each([
+            [undefined, ["internal", "internal"]],
+            ["fallback", ["internal", "internal"]],
+            ["priority", ["user-key", "openrouter"]]
+        ] as const)("chat replies with BYOK %s", async (usageMode, expected) => {
+            expect(await resolveKey(usageMode)).toEqual(expected)
         })
 
-        const result = await getModel(
-            createCtx({
-                providers: {},
-                models: {
-                    "shared-text": {
-                        id: "shared-text",
-                        name: "Shared Text",
-                        mode: "text",
-                        abilities: ["reasoning"],
-                        adapters: ["openrouter:or-shared"]
-                    }
-                }
-            }),
-            "shared-text"
-        )
-
-        expect(createProviderMock).toHaveBeenCalledWith("openrouter", "internal", {
-            modelId: "or-shared"
-        })
-        expect(result).toMatchObject({
-            providerSource: "internal",
-            runtimeProvider: "openrouter",
-            model: {
-                provider: "internal-openrouter",
-                modelType: "text"
-            }
-        })
-    })
-
-    it("uses OpenRouter BYOK first for shared models when OpenRouter is set to priority", async () => {
-        const openRouterModel = { provider: "byok-openrouter" }
-        createProviderMock.mockResolvedValueOnce({
-            chat: vi.fn().mockReturnValue(openRouterModel)
+        it("switches to the user's key once hosted is ruled out", async () => {
+            const options = { openRouterByokOnly: true }
+            expect(await resolveKey("fallback", options)).toEqual(["user-key", "openrouter"])
+            createProviderMock.mockReset()
+            expect(await resolveKey(undefined, options)).toBe("error")
         })
 
-        const result = await getModel(
-            createCtx({
-                providers: {
-                    openrouter: {
-                        key: "user-openrouter-key",
-                        usageMode: "priority"
-                    }
-                },
-                models: {
-                    "shared-text": {
-                        id: "shared-text",
-                        name: "Shared Text",
-                        mode: "text",
-                        abilities: ["reasoning"],
-                        adapters: ["openrouter:or-shared"]
-                    }
-                }
-            }),
-            "shared-text"
-        )
-
-        expect(createProviderMock).toHaveBeenCalledWith("openrouter", "user-openrouter-key", {
-            modelId: "or-shared"
+        it("uses the user's key in Fallback when the deployment has none", async () => {
+            expect(await resolveKey("fallback", undefined, false)).toEqual([
+                "user-key",
+                "openrouter"
+            ])
+            expect(await resolveKey("fallback", { internalOnly: true }, false)).toBe("error")
         })
-        expect(result).toMatchObject({
-            providerSource: "openrouter",
-            runtimeProvider: "openrouter",
-            model: {
-                provider: "byok-openrouter",
-                modelType: "text"
-            }
+
+        it("treats a blank saved key as no key", async () => {
+            const result = await getModel(
+                createCtx({
+                    providers: { openrouter: { key: "  ", usageMode: "priority" } },
+                    models: { m: { id: "m", abilities: [], adapters: [...adapters] } }
+                }),
+                "m"
+            )
+            expect(result).toBeInstanceOf(ChatError)
+            expect(createProviderMock).not.toHaveBeenCalled()
+        })
+
+        it("keeps app features on the app's key in Priority", async () => {
+            expect(await resolveKey("priority", { internalOnly: true })).toEqual([
+                "internal",
+                "internal"
+            ])
         })
     })
 
@@ -346,7 +321,7 @@ describe("getModel", () => {
 
     it("uses OpenRouter BYOK for custom OpenRouter models", async () => {
         const openRouterModel = { provider: "custom-openrouter" }
-        createProviderMock.mockResolvedValueOnce({
+        createProviderMock.mockReturnValueOnce({
             chat: vi.fn().mockReturnValue(openRouterModel)
         })
 
@@ -372,8 +347,9 @@ describe("getModel", () => {
             "custom-openrouter-model"
         )
 
-        expect(createProviderMock).toHaveBeenCalledWith("openrouter", "user-openrouter-key", {
-            modelId: "vendor/custom-model"
+        expect(createProviderMock).toHaveBeenCalledWith({
+            source: "user",
+            apiKey: "user-openrouter-key"
         })
         expect(result).toMatchObject({
             modelId: "vendor/custom-model",
@@ -409,6 +385,31 @@ describe("getModel", () => {
         expect(createProviderMock).not.toHaveBeenCalled()
         expect(result).toBeInstanceOf(ChatError)
         expect((result as ChatError).type).toBe("bad_model")
+    })
+
+    it("never treats a custom provider as hosted, whatever its ID", async () => {
+        process.env.OPENROUTER_API_KEY = "internal-key"
+        createOpenAIMock.mockReturnValueOnce({ chat: vi.fn().mockReturnValue({}) })
+
+        const result = await getModel(
+            createCtx({
+                providers: {
+                    "i3-openai": { key: "custom-key", endpoint: "https://custom.example/v1" }
+                },
+                models: {
+                    m: {
+                        id: "gpt-6-sol",
+                        abilities: [],
+                        customProviderId: "i3-openai",
+                        adapters: ["i3-openai:gpt-6-sol"]
+                    }
+                }
+            }),
+            "m"
+        )
+
+        expect(createProviderMock).not.toHaveBeenCalled()
+        expect(result).toMatchObject({ providerSource: "custom" })
     })
 
     it("returns a bad_model error when internalOnly has no hosted adapter", async () => {

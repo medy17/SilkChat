@@ -18,7 +18,7 @@ Configure an OpenRouter key in Convex:
 bunx convex env set OPENROUTER_API_KEY your-openrouter-api-key
 ```
 
-Voice input uses the shared `mai-transcribe-2` model entry and its `openrouter:microsoft/mai-transcribe-2` adapter through OpenRouter's dedicated `/api/v1/audio/transcriptions` endpoint. A user's enabled OpenRouter BYOK key takes precedence over the internal key. The same model entry declares the preferred and accepted transcription formats used by both browser normalization and backend validation.
+Voice input uses the shared `mai-transcribe-2` model entry and its `openrouter:microsoft/mai-transcribe-2` adapter through OpenRouter's dedicated `/api/v1/audio/transcriptions` endpoint. It always uses the internal key, never a user's OpenRouter key. The same model entry declares the preferred and accepted transcription formats used by both browser normalization and backend validation.
 
 ## User Flow
 
@@ -50,7 +50,7 @@ OpenRouter's dedicated speech-to-text API does not currently document a realtime
 
 - **No microphone button:** Confirm `VITE_ENABLE_VOICE_INPUT=true` in the frontend environment.
 - **Unauthorized:** The user must be signed in and the browser must be able to resolve a current JWT.
-- **Service not configured:** Configure `OPENROUTER_API_KEY` in Convex or enable a user OpenRouter key in Settings → Providers.
+- **Service not configured:** Configure `OPENROUTER_API_KEY` in Convex.
 - **No speech detected:** Check microphone permissions and input level, then record again.
 - **Timeouts on long recordings:** Split the recording. OpenRouter warns that upstream transcription providers can time out after roughly 60 seconds of processing.
 - **iOS Safari:** Use a current Safari version over HTTPS and open the site directly rather than from an older home-screen PWA context.

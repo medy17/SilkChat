@@ -4,45 +4,18 @@ import { type OpenRouterProvider, createOpenRouter } from "@openrouter/ai-sdk-pr
 
 import { getOpenRouterAttribution } from "./openrouter_attribution"
 
-const getInternalOpenRouterApiKey = () => process.env.OPENROUTER_API_KEY?.trim()
+/** Tagged rather than a magic string, so no saved user key can ever select the app's key. */
+export type ProviderCredentials = { source: "internal" } | { source: "user"; apiKey: string }
 
-export const createProvider = (
-    providerId: "openrouter",
-    apiKey: string | "internal",
-    options?: {
-        modelId?: string
-    }
-): Promise<OpenRouterProvider> => {
-    return createProviderInternal(providerId, apiKey, options)
-}
+export const createOpenRouterProvider = (credentials: ProviderCredentials): OpenRouterProvider => {
+    const apiKey = (
+        credentials.source === "internal" ? process.env.OPENROUTER_API_KEY : credentials.apiKey
+    )?.trim()
+    if (!apiKey) throw new Error("OpenRouter API key is required")
 
-const createProviderInternal = async (
-    providerId: "openrouter",
-    apiKey: string | "internal",
-    _options?: {
-        modelId?: string
-    }
-): Promise<OpenRouterProvider> => {
-    if (apiKey !== "internal" && (!apiKey || apiKey.trim() === "")) {
-        throw new Error("API key is required for non-internal providers")
-    }
-
-    switch (providerId) {
-        case "openrouter": {
-            const resolvedApiKey = apiKey === "internal" ? getInternalOpenRouterApiKey() : apiKey
-            if (!resolvedApiKey) {
-                throw new Error("OpenRouter API key is required")
-            }
-
-            return createOpenRouter({
-                apiKey: resolvedApiKey,
-                compatibility: "strict",
-                ...getOpenRouterAttribution()
-            })
-        }
-        default: {
-            const exhaustiveCheck: never = providerId
-            throw new Error(`Unknown provider: ${exhaustiveCheck}`)
-        }
-    }
+    return createOpenRouter({
+        apiKey,
+        compatibility: "strict",
+        ...getOpenRouterAttribution()
+    })
 }

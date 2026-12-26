@@ -133,9 +133,11 @@ const getCreditReservation = async (
     userId: string,
     messageKey: string
 ) => {
+    // Newest first: moving a request to the user's key releases one row and reserves another.
     return await ctx.db
         .query("prototypeCreditReservations")
         .withIndex("byUserMessageKey", (q) => q.eq("userId", userId).eq("messageKey", messageKey))
+        .order("desc")
         .first()
 }
 
