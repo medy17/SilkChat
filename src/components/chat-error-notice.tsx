@@ -1,7 +1,6 @@
 import { api } from "@/convex/_generated/api"
 import type { SharedModel } from "@/convex/lib/models"
 import { resetCoversLimit } from "@/convex/lib/usage_resets"
-import { useCapAlignedIcon } from "@/hooks/use-cap-aligned-icon"
 import { useIsMobile } from "@/hooks/use-mobile"
 import {
     type ParsedChatError,
@@ -32,6 +31,7 @@ import {
     Unplug
 } from "lucide-react"
 import { memo, useCallback, useEffect, useMemo, useState } from "react"
+import { ErrorHeading } from "./error-heading"
 import { getProviderIcon } from "./model-selector"
 import { SPOTLIGHT_CARD_CLASS } from "./renderers/spotlight-frame"
 import { AnimatedCollapsible } from "./ui/animated-collapsible"
@@ -400,31 +400,6 @@ function linkify(message: string) {
         ) : (
             segment
         )
-    )
-}
-
-/** The title, led by an icon hung from the title's cap height. */
-function ErrorHeading({ icon: Icon, title }: { icon: ErrorPresentation["icon"]; title: string }) {
-    const {
-        iconRef,
-        textRef: titleRef,
-        marginTop: iconTop
-    } = useCapAlignedIcon<HTMLHeadingElement>(Icon)
-
-    return (
-        <div className="flex items-start gap-2">
-            <Icon
-                ref={iconRef}
-                className="size-4 shrink-0 text-destructive"
-                style={{ marginTop: iconTop }}
-            />
-            <h3
-                ref={titleRef}
-                className="min-w-0 flex-1 font-semibold text-base leading-6 tracking-tight"
-            >
-                {title}
-            </h3>
-        </div>
     )
 }
 

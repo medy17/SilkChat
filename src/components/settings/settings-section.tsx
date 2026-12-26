@@ -8,14 +8,22 @@ import { type ReactNode, useLayoutEffect, useRef } from "react"
 export function SettingsSectionHeader({
     title,
     description,
-    action
+    action,
+    stackAction = false
 }: {
     title: string
     description?: ReactNode
     action?: ReactNode
+    // Puts the action under the title on phones, for one too wide to share its row.
+    stackAction?: boolean
 }) {
     return (
-        <div className="flex items-center justify-between gap-3">
+        <div
+            className={cn(
+                "flex justify-between gap-3",
+                stackAction ? "flex-col sm:flex-row sm:items-center" : "items-center"
+            )}
+        >
             <div>
                 <h3 className="font-semibold text-foreground">{title}</h3>
                 {description ? (
@@ -108,6 +116,7 @@ export function SectionView({
     title,
     description,
     action,
+    stackAction,
     backLabel,
     onBack,
     children
@@ -115,6 +124,7 @@ export function SectionView({
     title: string
     description?: ReactNode
     action?: ReactNode
+    stackAction?: boolean
     backLabel: string
     onBack: () => void
     children: ReactNode
@@ -131,7 +141,12 @@ export function SectionView({
                 <ArrowLeft className="size-4" />
                 {backLabel}
             </Button>
-            <SettingsSectionHeader title={title} description={description} action={action} />
+            <SettingsSectionHeader
+                title={title}
+                description={description}
+                action={action}
+                stackAction={stackAction}
+            />
             {children}
         </section>
     )

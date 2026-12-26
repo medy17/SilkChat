@@ -11,6 +11,12 @@ import { getProviderIcon, getProviderSectionIcon } from "./model-picker-icons"
 export { getProviderIcon, getProviderSectionIcon } from "./model-picker-icons"
 import { ComposerMorph } from "@/components/composer/morph"
 import { ModelCostIndicator } from "@/components/model-cost-indicator"
+import {
+    FEATURE_COLORS,
+    TintedChip,
+    getAbilityTooltip,
+    renderAbilityIcon
+} from "@/components/model-feature-chip"
 import { useCreditAccess } from "@/components/credits/credit-access-runtime"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -43,8 +49,6 @@ import type { ReasoningEffort } from "@/lib/model-store"
 import { useComposerModelStore as useModelStore } from "@/components/composer/model-context"
 import {
     type DisplayModel,
-    getAbilityIcon,
-    getAbilityLabel,
     getAllowedReasoningEffortsForModel,
     getModelDescription,
     getModelShortDescription,
@@ -77,10 +81,8 @@ import {
     ChevronUp,
     CircleHelp,
     ExternalLink,
-    Globe,
     GraduationCap,
     History,
-    Image,
     Key,
     type LucideIcon,
     Search,
@@ -203,44 +205,6 @@ export const getActiveRuntimeProvider = (
     return null
 }
 
-const getAbilityTooltip = (ability: string) => {
-    switch (ability) {
-        case "reasoning":
-            return "Reasoning"
-        case "vision":
-            return "Vision"
-        case "web_search":
-            return "Web Search"
-        case "image_generation":
-            return "Image Generation"
-        default:
-            return getAbilityLabel(ability as Parameters<typeof getAbilityLabel>[0])
-    }
-}
-
-const renderAbilityIcon = (ability: string, className: string) => {
-    if (ability === "image_generation") {
-        return <Image className={className} />
-    }
-
-    if (ability === "web_search") {
-        return <Globe className={className} />
-    }
-
-    const AbilityIcon = getAbilityIcon(ability as Parameters<typeof getAbilityIcon>[0])
-    return <AbilityIcon className={className} />
-}
-
-const FEATURE_COLORS: Record<string, string> = {
-    vision: "var(--chart-2, var(--primary))",
-    reasoning: "var(--chart-3, var(--primary))",
-    effort_control: "var(--chart-4, var(--primary))",
-    function_calling: "var(--chart-1, var(--primary))",
-    native_pdf: "var(--chart-5, var(--primary))",
-    image_generation: "var(--chart-2, var(--primary))",
-    web_search: "var(--chart-4, var(--primary))"
-}
-
 const CapabilityPill = ({ ability }: { ability: string }) => {
     const featureColor = FEATURE_COLORS[ability] ?? "var(--primary)"
 
@@ -301,27 +265,6 @@ const getModelAbilities = (model: DisplayModel) => {
         )
         .map(({ ability }) => ability)
 }
-
-const TintedChip = ({
-    color,
-    icon,
-    title,
-    children
-}: {
-    color: string
-    icon: React.ReactNode
-    title?: string
-    children: React.ReactNode
-}) => (
-    <div
-        title={title}
-        className="inline-flex items-center gap-2 rounded-full border border-[color-mix(in_oklab,var(--feature-color)_28%,transparent)] bg-[color-mix(in_oklab,var(--feature-color)_12%,transparent)] px-3 py-1.5 text-[color-mix(in_oklab,var(--feature-color)_72%,var(--foreground))] text-sm"
-        style={{ "--feature-color": color } as React.CSSProperties}
-    >
-        {icon}
-        <span>{children}</span>
-    </div>
-)
 
 const FeatureBadge = ({ ability }: { ability: string }) => (
     <TintedChip

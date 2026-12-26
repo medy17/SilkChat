@@ -2,6 +2,7 @@ import { OllamaIcon, OpenRouterIcon } from "@/components/brand-icons"
 import { ModelCostIndicator } from "@/components/model-cost-indicator"
 import { ModelExpiryBadge } from "@/components/model-expiry-badge"
 import { getProviderIcon } from "@/components/model-picker-icons"
+import { CustomModelForm, EMPTY_CUSTOM_MODEL } from "@/components/settings/custom-model-form"
 import {
     type ReorderableFavoriteItem,
     ReorderableFavoritesList,
@@ -11,7 +12,6 @@ import {
     SectionNavRow,
     SectionSwitcher,
     SectionView,
-    SettingsFormActions,
     StatusDot
 } from "@/components/settings/settings-section"
 import { ModelListSkeleton } from "@/components/settings/settings-skeletons"
@@ -29,33 +29,9 @@ import {
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
-import {
-    Command,
-    CommandEmpty,
-    CommandGroup,
-    CommandInput,
-    CommandItem,
-    CommandList
-} from "@/components/ui/command"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue
-} from "@/components/ui/select"
-import { Switch } from "@/components/ui/switch"
-import { Textarea } from "@/components/ui/textarea"
 import { api } from "@/convex/_generated/api"
 import { type SharedModel, isChatModel } from "@/convex/lib/models"
-import {
-    DEFAULT_OLLAMA_CONTEXT_LENGTH,
-    OLLAMA_PROVIDER_ID,
-    type OllamaModelEntry
-} from "@/convex/lib/ollama"
+import { OLLAMA_PROVIDER_ID } from "@/convex/lib/ollama"
 import type { ModelAbility, StoredModelAbility } from "@/convex/schema/settings"
 import { useSession } from "@/hooks/auth-hooks"
 import { useModelFavorites } from "@/hooks/use-model-favorites"
@@ -72,29 +48,14 @@ import {
     isSupportedCustomModelCoreProvider,
     useAvailableModels
 } from "@/lib/models-providers-shared"
-import type { ReasoningEffort } from "@/lib/model-store"
 import { useSharedModels } from "@/lib/shared-models"
 import { MAX_FAVORITES } from "@/lib/synced-favorites"
 import { cn } from "@/lib/utils"
-import { sortReasoningEfforts } from "@/convex/lib/models/reasoning"
 import { useConvexQuery } from "@convex-dev/react-query"
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router"
-import { useAction, useMutation, useQuery } from "convex/react"
-import type { FunctionReturnType } from "convex/server"
-import { ConvexError } from "convex/values"
-import {
-    Boxes,
-    Check,
-    ChevronsUpDown,
-    CircleOff,
-    Image,
-    Pencil,
-    Plus,
-    Puzzle,
-    Star,
-    Trash2
-} from "lucide-react"
-import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
+import { useMutation } from "convex/react"
+import { Boxes, CircleOff, Image, Pencil, Plus, Puzzle, Star, Trash2 } from "lucide-react"
+import { type ReactNode, useEffect, useLayoutEffect, useMemo, useState } from "react"
 import { toast } from "sonner"
 
 export const Route = createFileRoute("/settings/models")({
@@ -109,33 +70,6 @@ export const isModelSettingsSection = (value: unknown): value is ModelSettingsSe
 
 // How many favorite names the overview row spells out before summarizing the rest.
 const FAVORITE_PREVIEW_NAMES = 3
-
-const CUSTOM_MODEL_ABILITIES = [
-    "vision",
-    "reasoning",
-    "function_calling",
-    "native_pdf"
-] as ModelAbility[]
-
-// Defaults for new custom models; OpenRouter picks replace them with catalog values.
-const DEFAULT_CONTEXT_LENGTH = 128_000
-const DEFAULT_MAX_TOKENS = 8192
-
-const EMPTY_CUSTOM_MODEL: CustomModelFormData = {
-    name: "",
-    modelId: "",
-    providerId: "",
-    contextLength: DEFAULT_CONTEXT_LENGTH,
-    maxTokens: DEFAULT_MAX_TOKENS,
-    abilities: [],
-    enabled: true
-}
-
-type OpenRouterCatalogEntry = FunctionReturnType<
-    typeof api.model_provider_metadata.listOpenRouterCatalog
->[number]
-
-type CurrentProviders = ReturnType<typeof useAvailableModels>["currentProviders"]
 
 // Stored custom models may still carry the legacy "pdf" ability.
 const normalizeAbilities = (abilities: readonly (StoredModelAbility | ModelAbility)[]) => [
@@ -247,552 +181,6 @@ function SharedModelRow({
 
 const countModels = (count: number) => `${count} ${count === 1 ? "model" : "models"}`
 
-const formatTokens = (value: number) =>
-    new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 }).format(value)
-
-// OpenRouter names read "Vendor: Model"; the vendor is already in the model ID.
-const cleanCatalogName = (name: string) => name.replace(/^[^:]+:\s*/, "")
-
-type PickerEntry = { id: string; name: string; expirationDate?: string }
-
-function CatalogModelPicker<TEntry extends PickerEntry>({
-    id,
-    value,
-    catalog,
-    placeholder,
-    onSelectEntry
-}: {
-    id: string
-    value: string
-    catalog: TEntry[] | undefined
-    placeholder: string
-    onSelectEntry: (entry: TEntry) => void
-}) {
-    const [open, setOpen] = useState(false)
-
-    return (
-        <Popover open={open} onOpenChange={setOpen}>
-            <PopoverTrigger asChild>
-                <Button
-                    id={id}
-                    variant="outline"
-                    role="combobox"
-                    aria-expanded={open}
-                    className="w-full justify-between font-normal"
-                >
-                    <span className={cn("truncate", value ? "font-mono" : "text-muted-foreground")}>
-                        {value || placeholder}
-                    </span>
-                    <ChevronsUpDown className="size-4 shrink-0 opacity-50" />
-                </Button>
-            </PopoverTrigger>
-            <PopoverContent align="start" className="w-(--radix-popover-trigger-width) p-0">
-                <Command className="bg-transparent">
-                    <CommandInput autoFocus placeholder="Model name or ID" />
-                    <CommandList>
-                        <CommandEmpty>
-                            {catalog === undefined ? "Loading models..." : "No models found"}
-                        </CommandEmpty>
-                        <CommandGroup>
-                            {catalog?.map((entry) => (
-                                <CommandItem
-                                    key={entry.id}
-                                    value={`${entry.name} ${entry.id}`}
-                                    onSelect={() => {
-                                        onSelectEntry(entry)
-                                        setOpen(false)
-                                    }}
-                                >
-                                    <div className="min-w-0 flex-1">
-                                        <div className="flex items-center gap-2">
-                                            <span className="truncate text-sm">{entry.name}</span>
-                                            {entry.expirationDate && (
-                                                <ModelExpiryBadge
-                                                    expirationDate={entry.expirationDate}
-                                                    className="shrink-0 px-1.5 text-[0.625rem]"
-                                                />
-                                            )}
-                                        </div>
-                                        <div className="truncate font-mono text-muted-foreground text-xs">
-                                            {entry.id}
-                                        </div>
-                                    </div>
-                                    {entry.id === value && <Check className="size-4 shrink-0" />}
-                                </CommandItem>
-                            ))}
-                        </CommandGroup>
-                    </CommandList>
-                </Command>
-            </PopoverContent>
-        </Popover>
-    )
-}
-
-const REASONING_LEVEL_LABELS: Record<ReasoningEffort, string> = {
-    off: "Off",
-    minimal: "Minimal",
-    low: "Low",
-    medium: "Medium",
-    high: "High",
-    xhigh: "Extra High",
-    max: "Max"
-}
-const REASONING_LEVELS = Object.keys(REASONING_LEVEL_LABELS) as ReasoningEffort[]
-
-// Levels the composer offers for this model, in a fixed order. OpenRouter's values are
-// prefilled; "Off" lets reasoning be turned off. Fixed levels come from the model's own
-// server (Ollama), so only the default stays editable.
-function ReasoningLevelsEditor({
-    idPrefix,
-    levels,
-    defaultLevel,
-    fixedLevels = false,
-    onChange
-}: {
-    idPrefix: string
-    levels: ReasoningEffort[]
-    defaultLevel?: ReasoningEffort
-    fixedLevels?: boolean
-    onChange: (levels: ReasoningEffort[], defaultLevel?: ReasoningEffort) => void
-}) {
-    const hasEffortLevels = levels.some((level) => level !== "off")
-
-    const toggleLevel = (level: ReasoningEffort) => {
-        const next = sortReasoningEfforts(
-            levels.includes(level) ? levels.filter((item) => item !== level) : [...levels, level]
-        )
-        onChange(next, defaultLevel && next.includes(defaultLevel) ? defaultLevel : undefined)
-    }
-
-    return (
-        <div className="space-y-2">
-            <Label id={`${idPrefix}-reasoning-levels`}>Reasoning Levels</Label>
-            <div
-                className="flex flex-wrap gap-2"
-                role="group"
-                aria-labelledby={`${idPrefix}-reasoning-levels`}
-            >
-                {(fixedLevels ? levels : REASONING_LEVELS).map((level) => {
-                    const isSelected = levels.includes(level)
-                    return (
-                        <Button
-                            key={level}
-                            variant={isSelected ? "default" : "outline"}
-                            size="sm"
-                            aria-pressed={isSelected}
-                            // Fixed levels stay shown as selected but can't be toggled.
-                            disabled={fixedLevels}
-                            className={cn(fixedLevels && "disabled:opacity-100")}
-                            onClick={() => toggleLevel(level)}
-                        >
-                            {REASONING_LEVEL_LABELS[level]}
-                        </Button>
-                    )
-                })}
-            </div>
-
-            {hasEffortLevels ? (
-                <div className="flex items-center gap-3">
-                    <Label htmlFor={`${idPrefix}-default-level`} className="shrink-0">
-                        Default
-                    </Label>
-                    <Select
-                        value={defaultLevel ?? ""}
-                        onValueChange={(value) => onChange(levels, value as ReasoningEffort)}
-                    >
-                        <SelectTrigger id={`${idPrefix}-default-level`} className="w-40">
-                            <SelectValue placeholder="Lowest" />
-                        </SelectTrigger>
-                        <SelectContent>
-                            {levels.map((level) => (
-                                <SelectItem key={level} value={level}>
-                                    {REASONING_LEVEL_LABELS[level]}
-                                </SelectItem>
-                            ))}
-                        </SelectContent>
-                    </Select>
-                </div>
-            ) : (
-                <p className="text-muted-foreground text-xs">
-                    {levels.includes("off")
-                        ? "Reasoning can be turned on or off."
-                        : "Always reasons, with no level picker."}
-                </p>
-            )}
-        </div>
-    )
-}
-
-// The models on the user's Ollama server, loaded once per form. Picker entries need a
-// display name, which for Ollama is the model's tag.
-function useOllamaModels(enabled: boolean) {
-    const listOllamaModels = useAction(api.model_provider_metadata.listOllamaModels)
-    const [entries, setEntries] = useState<(OllamaModelEntry & { name: string })[]>()
-    const [error, setError] = useState<string | null>(null)
-
-    useEffect(() => {
-        if (!enabled) return
-        let cancelled = false
-        setError(null)
-        listOllamaModels({})
-            .then((models) => {
-                if (!cancelled) setEntries(models.map((model) => ({ ...model, name: model.id })))
-            })
-            .catch((caught: unknown) => {
-                if (cancelled) return
-                setError(
-                    caught instanceof ConvexError && typeof caught.data === "string"
-                        ? caught.data
-                        : "Couldn't load models from your Ollama server"
-                )
-            })
-        return () => {
-            cancelled = true
-        }
-    }, [enabled, listOllamaModels])
-
-    return { entries, error }
-}
-
-function CustomModelForm({
-    idPrefix,
-    initial,
-    providerOptions,
-    currentProviders,
-    saveLabel,
-    savingLabel,
-    onSave,
-    onCancel
-}: {
-    idPrefix: string
-    initial: CustomModelFormData
-    providerOptions: string[]
-    currentProviders: CurrentProviders
-    saveLabel?: string
-    savingLabel?: string
-    onSave: (data: CustomModelFormData) => Promise<void>
-    onCancel: () => void
-}) {
-    const [form, setForm] = useState(() => ({
-        ...initial,
-        // A new model with only one provider to choose from starts on it.
-        providerId: initial.providerId || (providerOptions.length === 1 ? providerOptions[0] : "")
-    }))
-    // Kept as text so the fields can be cleared while typing.
-    const [contextLength, setContextLength] = useState(String(initial.contextLength))
-    const [maxTokens, setMaxTokens] = useState(String(initial.maxTokens))
-    const [showDetails, setShowDetails] = useState(false)
-    const [isSaving, setIsSaving] = useState(false)
-    // The last name filled from the catalog, so picking again replaces it but not a
-    // name the user typed.
-    const prefilledNameRef = useRef("")
-    const prefilledDescriptionRef = useRef("")
-
-    const isOpenRouter = form.providerId === "openrouter"
-    const isOllama = currentProviders.custom[form.providerId]?.apiMode === "ollama"
-    const catalog = useQuery(
-        api.model_provider_metadata.listOpenRouterCatalog,
-        isOpenRouter ? {} : "skip"
-    )
-    const ollamaModels = useOllamaModels(isOllama)
-    // Levels the server reported are fixed. A model typed in by hand, or a server that
-    // couldn't be reached, leaves them editable.
-    const hasServerReasoningLevels = Boolean(
-        ollamaModels.entries?.find((entry) => entry.id === form.modelId)?.reasoningEfforts
-    )
-
-    // An edited model keeps its provider as an option even if it's now off or removed.
-    const options =
-        form.providerId && !providerOptions.includes(form.providerId)
-            ? [...providerOptions, form.providerId]
-            : providerOptions
-    const canSave = Boolean(form.name.trim() && form.modelId.trim() && form.providerId)
-    const showOpenRouterHint = !providerOptions.includes("openrouter")
-    const showNumberFields = !isOpenRouter || showDetails
-
-    const toPositiveInt = (value: string, fallback: number) => {
-        const parsed = Number.parseInt(value, 10)
-        return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback
-    }
-
-    const applyCatalogEntry = (entry: OpenRouterCatalogEntry) => {
-        const name = cleanCatalogName(entry.name)
-        const previousPrefilledName = prefilledNameRef.current
-        const previousPrefilledDescription = prefilledDescriptionRef.current
-        setForm((prev) => ({
-            ...prev,
-            modelId: entry.id,
-            name: !prev.name.trim() || prev.name === previousPrefilledName ? name : prev.name,
-            description:
-                !prev.description?.trim() || prev.description === previousPrefilledDescription
-                    ? (entry.description ?? "")
-                    : prev.description,
-            abilities: [
-                ...(entry.supportsImages ? (["vision"] as const) : []),
-                ...(entry.supportsReasoning ? (["reasoning"] as const) : []),
-                ...(entry.supportsTools ? (["function_calling"] as const) : []),
-                ...(entry.supportsFiles ? (["native_pdf"] as const) : [])
-            ],
-            reasoningEfforts: entry.reasoningEfforts,
-            defaultReasoningEffort: entry.defaultReasoningEffort
-        }))
-        prefilledNameRef.current = name
-        prefilledDescriptionRef.current = entry.description ?? ""
-        const context = entry.contextLength ?? DEFAULT_CONTEXT_LENGTH
-        setContextLength(String(context))
-        setMaxTokens(String(entry.maxCompletionTokens ?? Math.min(DEFAULT_MAX_TOKENS, context)))
-    }
-
-    // Ollama models are filled in from what the server reports about them.
-    const applyOllamaEntry = (entry: OllamaModelEntry) => {
-        const previousPrefilledName = prefilledNameRef.current
-        setForm((prev) => ({
-            ...prev,
-            modelId: entry.id,
-            name: !prev.name.trim() || prev.name === previousPrefilledName ? entry.id : prev.name,
-            abilities: entry.abilities,
-            reasoningEfforts: entry.reasoningEfforts,
-            defaultReasoningEffort: entry.defaultReasoningEffort
-        }))
-        prefilledNameRef.current = entry.id
-        const context = Math.min(
-            entry.maxContextLength ?? DEFAULT_OLLAMA_CONTEXT_LENGTH,
-            DEFAULT_OLLAMA_CONTEXT_LENGTH
-        )
-        setContextLength(String(context))
-        setMaxTokens(String(Math.min(DEFAULT_MAX_TOKENS, context)))
-    }
-
-    // Levels only reach OpenRouter and Ollama requests; drop them for other providers.
-    const supportsReasoningLevels = isOpenRouter || isOllama
-
-    const handleSave = async () => {
-        const keepsReasoningLevels =
-            supportsReasoningLevels && form.abilities.includes("reasoning") && form.reasoningEfforts
-        setIsSaving(true)
-        try {
-            await onSave({
-                ...form,
-                reasoningEfforts: keepsReasoningLevels ? form.reasoningEfforts : undefined,
-                defaultReasoningEffort: keepsReasoningLevels
-                    ? form.defaultReasoningEffort
-                    : undefined,
-                name: form.name.trim(),
-                modelId: form.modelId.trim(),
-                description: form.description?.trim() || undefined,
-                contextLength: toPositiveInt(contextLength, DEFAULT_CONTEXT_LENGTH),
-                maxTokens: toPositiveInt(maxTokens, DEFAULT_MAX_TOKENS)
-            })
-        } catch {
-            // The parent reports the error; keep the form open.
-        } finally {
-            setIsSaving(false)
-        }
-    }
-
-    return (
-        <div className="space-y-4">
-            <div className="flex items-center gap-2">
-                <Switch
-                    id={`${idPrefix}-enabled`}
-                    checked={form.enabled}
-                    onCheckedChange={(enabled) => setForm((prev) => ({ ...prev, enabled }))}
-                />
-                <Label htmlFor={`${idPrefix}-enabled`}>Show in Model Picker</Label>
-            </div>
-
-            <div className="grid gap-4 sm:grid-cols-2">
-                <div className="space-y-2">
-                    <Label htmlFor={`${idPrefix}-provider`}>Provider</Label>
-                    <Select
-                        value={form.providerId}
-                        onValueChange={(providerId) => setForm((prev) => ({ ...prev, providerId }))}
-                    >
-                        <SelectTrigger id={`${idPrefix}-provider`} className="w-full">
-                            <SelectValue placeholder="Select a provider" />
-                        </SelectTrigger>
-                        <SelectContent>
-                            {options.map((providerId) => (
-                                <SelectItem key={providerId} value={providerId}>
-                                    {getProviderDisplayName(providerId, currentProviders)}
-                                </SelectItem>
-                            ))}
-                        </SelectContent>
-                    </Select>
-                </div>
-                <div className="space-y-2">
-                    <Label htmlFor={`${idPrefix}-model-id`}>Model</Label>
-                    {isOpenRouter ? (
-                        <CatalogModelPicker
-                            id={`${idPrefix}-model-id`}
-                            value={form.modelId}
-                            catalog={catalog}
-                            placeholder="Search OpenRouter models"
-                            onSelectEntry={applyCatalogEntry}
-                        />
-                    ) : isOllama && !ollamaModels.error ? (
-                        <CatalogModelPicker
-                            id={`${idPrefix}-model-id`}
-                            value={form.modelId}
-                            catalog={ollamaModels.entries}
-                            placeholder="Choose a model on your server"
-                            onSelectEntry={applyOllamaEntry}
-                        />
-                    ) : (
-                        <Input
-                            id={`${idPrefix}-model-id`}
-                            value={form.modelId}
-                            onChange={(event) =>
-                                setForm((prev) => ({ ...prev, modelId: event.target.value }))
-                            }
-                            placeholder="model-name"
-                            className="font-mono"
-                        />
-                    )}
-                </div>
-            </div>
-
-            {isOllama && ollamaModels.error && (
-                <p className="text-muted-foreground text-xs">
-                    {ollamaModels.error}. Enter the model name instead.
-                </p>
-            )}
-
-            {showOpenRouterHint && (
-                <p className="text-muted-foreground text-xs">
-                    To add OpenRouter models,{" "}
-                    <Link
-                        to="/settings/ai-setup"
-                        search={{ tab: "providers" }}
-                        className="font-medium text-foreground underline underline-offset-2 hover:text-primary"
-                    >
-                        set up BYOK
-                    </Link>
-                    .
-                </p>
-            )}
-
-            <div className="space-y-2">
-                <Label htmlFor={`${idPrefix}-name`}>Name</Label>
-                <Input
-                    id={`${idPrefix}-name`}
-                    value={form.name}
-                    onChange={(event) => setForm((prev) => ({ ...prev, name: event.target.value }))}
-                    placeholder="My model"
-                />
-            </div>
-
-            <div className="space-y-2">
-                <Label htmlFor={`${idPrefix}-description`}>Description</Label>
-                <Textarea
-                    id={`${idPrefix}-description`}
-                    value={form.description ?? ""}
-                    onChange={(event) =>
-                        setForm((prev) => ({ ...prev, description: event.target.value }))
-                    }
-                    placeholder="What this model is good at"
-                    maxLength={300}
-                    className="max-h-40"
-                />
-            </div>
-
-            {isOpenRouter && form.modelId && !showDetails && (
-                <div className="flex items-center justify-between gap-3 text-muted-foreground text-sm">
-                    <span>
-                        {formatTokens(toPositiveInt(contextLength, DEFAULT_CONTEXT_LENGTH))} context
-                        {" · "}
-                        {formatTokens(toPositiveInt(maxTokens, DEFAULT_MAX_TOKENS))} max output
-                    </span>
-                    <Button variant="ghost" size="sm" onClick={() => setShowDetails(true)}>
-                        Edit Details
-                    </Button>
-                </div>
-            )}
-
-            {showNumberFields && (
-                <div className="grid gap-4 sm:grid-cols-2">
-                    <div className="space-y-2">
-                        <Label htmlFor={`${idPrefix}-context`}>Context Length</Label>
-                        <Input
-                            id={`${idPrefix}-context`}
-                            type="number"
-                            min={1}
-                            value={contextLength}
-                            onChange={(event) => setContextLength(event.target.value)}
-                        />
-                    </div>
-                    <div className="space-y-2">
-                        <Label htmlFor={`${idPrefix}-max-tokens`}>Max Output Tokens</Label>
-                        <Input
-                            id={`${idPrefix}-max-tokens`}
-                            type="number"
-                            min={1}
-                            value={maxTokens}
-                            onChange={(event) => setMaxTokens(event.target.value)}
-                        />
-                    </div>
-                    {isOllama && (
-                        <p className="text-muted-foreground text-xs sm:col-span-2">
-                            Your server loads the model with this context length. Longer context
-                            needs more memory.
-                        </p>
-                    )}
-                </div>
-            )}
-
-            <div className="space-y-2">
-                <Label>Abilities</Label>
-                <div className="flex flex-wrap gap-2">
-                    {CUSTOM_MODEL_ABILITIES.map((ability) => {
-                        const Icon = getAbilityIcon(ability)
-                        const isSelected = form.abilities.includes(ability)
-                        return (
-                            <Button
-                                key={ability}
-                                variant={isSelected ? "default" : "outline"}
-                                size="sm"
-                                aria-pressed={isSelected}
-                                onClick={() =>
-                                    setForm((prev) => ({
-                                        ...prev,
-                                        abilities: isSelected
-                                            ? prev.abilities.filter((a) => a !== ability)
-                                            : [...prev.abilities, ability]
-                                    }))
-                                }
-                            >
-                                <Icon className="h-4 w-4" />
-                                {getAbilityLabel(ability)}
-                            </Button>
-                        )
-                    })}
-                </div>
-            </div>
-
-            {supportsReasoningLevels && form.abilities.includes("reasoning") && (
-                <ReasoningLevelsEditor
-                    idPrefix={idPrefix}
-                    levels={form.reasoningEfforts ?? []}
-                    defaultLevel={form.defaultReasoningEffort}
-                    fixedLevels={isOllama && hasServerReasoningLevels}
-                    onChange={(reasoningEfforts, defaultReasoningEffort) =>
-                        setForm((prev) => ({ ...prev, reasoningEfforts, defaultReasoningEffort }))
-                    }
-                />
-            )}
-
-            <SettingsFormActions
-                isSaving={isSaving}
-                canSave={canSave}
-                saveLabel={saveLabel}
-                savingLabel={savingLabel}
-                onSave={() => void handleSave()}
-                onCancel={onCancel}
-            />
-        </div>
-    )
-}
-
 export function ModelsSettingsContent({
     section,
     onSectionChange
@@ -886,7 +274,8 @@ export function ModelsSettingsContent({
     const builtInModels = availableModels.filter((model) => !isCustomDisplayModel(model))
     const unavailableBuiltIns = unavailableModels.filter((model) => !isCustomDisplayModel(model))
     // Every stored custom model, including ones switched off, so they can be turned back on.
-    const customModels = Object.entries(userSettings.customModels ?? {})
+    // IDs hold the time each model was added and arrive sorted, so reversing puts the newest first.
+    const customModels = Object.entries(userSettings.customModels ?? {}).reverse()
 
     const providerOptions = [
         ...Object.entries(currentProviders.core)
@@ -948,9 +337,11 @@ export function ModelsSettingsContent({
         setAddingProviderId(providerId)
     }
 
-    // OpenRouter gets its own button since most custom models come from its catalog.
+    // OpenRouter gets its own button since most custom models come from its catalog. Several
+    // buttons take their own row on phones, with shorter labels so they fit on it.
+    const stacksCustomAction = otherProviderIds.length > 0 || hasOllama
     const customAction = isAdding ? null : (
-        <div className="flex flex-wrap justify-end gap-2">
+        <div className="flex flex-wrap gap-2 max-sm:*:flex-1 sm:justify-end">
             {otherProviderIds.length > 0 && (
                 <Button
                     variant="outline"
@@ -962,15 +353,28 @@ export function ModelsSettingsContent({
                 </Button>
             )}
             {hasOllama && (
-                <Button variant="outline" size="sm" onClick={() => startAdding(OLLAMA_PROVIDER_ID)}>
+                <Button
+                    variant="outline"
+                    size="sm"
+                    aria-label="Add Ollama Model"
+                    onClick={() => startAdding(OLLAMA_PROVIDER_ID)}
+                >
                     <OllamaIcon className="size-4" />
-                    Add Ollama Model
+                    <span className="sm:hidden">Ollama</span>
+                    <span className="max-sm:hidden">Add Ollama Model</span>
                 </Button>
             )}
             {hasOpenRouter ? (
-                <Button size="sm" onClick={() => startAdding("openrouter")}>
+                <Button
+                    size="sm"
+                    aria-label="Add OpenRouter Model"
+                    onClick={() => startAdding("openrouter")}
+                >
                     <OpenRouterIcon className="size-4" />
-                    Add OpenRouter Model
+                    {stacksCustomAction && <span className="sm:hidden">OpenRouter</span>}
+                    <span className={cn(stacksCustomAction && "max-sm:hidden")}>
+                        Add OpenRouter Model
+                    </span>
                 </Button>
             ) : (
                 <Button variant="outline" size="sm" asChild>
@@ -1060,7 +464,13 @@ export function ModelsSettingsContent({
     )
 
     const customSection = (
-        <SectionView title="Custom" action={customAction} backLabel="Models" onBack={toOverview}>
+        <SectionView
+            title="Custom"
+            action={customAction}
+            stackAction={stacksCustomAction}
+            backLabel="Models"
+            onBack={toOverview}
+        >
             {customModels.length === 0 && !isAdding && (
                 <p className="text-muted-foreground text-sm">
                     {hasOpenRouter
@@ -1069,36 +479,50 @@ export function ModelsSettingsContent({
                 </p>
             )}
 
+            {isAdding && (
+                <CustomModelForm
+                    idPrefix="new-custom-model"
+                    initial={{ ...EMPTY_CUSTOM_MODEL, providerId: addingProviderId }}
+                    providerOptions={providerOptions}
+                    currentProviders={currentProviders}
+                    saveLabel="Add Model"
+                    savingLabel="Adding..."
+                    onSave={async (data) => {
+                        await saveCustomModel(`custom-${Date.now()}`, data, "added")
+                        setAddingProviderId(null)
+                    }}
+                    onCancel={() => setAddingProviderId(null)}
+                />
+            )}
+
             {customModels.map(([id, model]) => {
                 const name = model.name || model.modelId
 
                 if (editingId === id) {
                     return (
-                        <Card key={id} className="gap-4 p-4 shadow-xs">
-                            <h4 className="font-semibold text-sm">{name}</h4>
-                            <CustomModelForm
-                                idPrefix={id}
-                                initial={{
-                                    name: model.name || "",
-                                    modelId: model.modelId,
-                                    providerId: model.providerId,
-                                    contextLength: model.contextLength,
-                                    maxTokens: model.maxTokens,
-                                    abilities: normalizeAbilities(model.abilities),
-                                    enabled: model.enabled,
-                                    description: model.description,
-                                    reasoningEfforts: model.reasoningEfforts,
-                                    defaultReasoningEffort: model.defaultReasoningEffort
-                                }}
-                                providerOptions={providerOptions}
-                                currentProviders={currentProviders}
-                                onSave={async (data) => {
-                                    await saveCustomModel(id, data, "updated")
-                                    setEditingId(null)
-                                }}
-                                onCancel={() => setEditingId(null)}
-                            />
-                        </Card>
+                        <CustomModelForm
+                            key={id}
+                            idPrefix={id}
+                            initial={{
+                                name: model.name || "",
+                                modelId: model.modelId,
+                                providerId: model.providerId,
+                                contextLength: model.contextLength,
+                                maxTokens: model.maxTokens,
+                                abilities: normalizeAbilities(model.abilities),
+                                enabled: model.enabled,
+                                description: model.description,
+                                reasoningEfforts: model.reasoningEfforts,
+                                defaultReasoningEffort: model.defaultReasoningEffort
+                            }}
+                            providerOptions={providerOptions}
+                            currentProviders={currentProviders}
+                            onSave={async (data) => {
+                                await saveCustomModel(id, data, "updated")
+                                setEditingId(null)
+                            }}
+                            onCancel={() => setEditingId(null)}
+                        />
                     )
                 }
 
@@ -1208,25 +632,6 @@ export function ModelsSettingsContent({
                     />
                 )
             })}
-
-            {isAdding && (
-                <Card className="gap-4 p-4 shadow-xs">
-                    <h4 className="font-semibold text-sm">New Model</h4>
-                    <CustomModelForm
-                        idPrefix="new-custom-model"
-                        initial={{ ...EMPTY_CUSTOM_MODEL, providerId: addingProviderId }}
-                        providerOptions={providerOptions}
-                        currentProviders={currentProviders}
-                        saveLabel="Add Model"
-                        savingLabel="Adding..."
-                        onSave={async (data) => {
-                            await saveCustomModel(`custom-${Date.now()}`, data, "added")
-                            setAddingProviderId(null)
-                        }}
-                        onCancel={() => setAddingProviderId(null)}
-                    />
-                </Card>
-            )}
         </SectionView>
     )
 
