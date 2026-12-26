@@ -240,7 +240,7 @@ export const ThreadsSidebar = memo(function ThreadsSidebar({
     // actual pointer capability, not viewport width. Browser zoom shrinks the CSS
     // width below the mobile breakpoint, which must not disable mouse interactions.
     const isTouchDevice = useIsTouchDevice()
-    const { setOpenMobile } = useSidebarActions()
+    const { closeMobileThen, setOpenMobile } = useSidebarActions()
     const auth = useConvexAuth()
     const convex = useConvex()
     const togglePinMutation = useMutation(api.threads.togglePinThread)
@@ -607,7 +607,7 @@ export const ThreadsSidebar = memo(function ThreadsSidebar({
 
     const handleOpenImportJob = useFunction((jobId: Id<"importJobs">) => {
         setImportDialogJobId(jobId)
-        setImportOpen(true)
+        closeMobileThen(() => setImportOpen(true))
     })
 
     const handleSelectAllThreads = useFunction(() => {
@@ -830,15 +830,12 @@ export const ThreadsSidebar = memo(function ThreadsSidebar({
 
     const handleImportClick = useFunction(() => {
         setImportDialogJobId(activeImportJob?._id ?? null)
-        setImportOpen(true)
+        closeMobileThen(() => setImportOpen(true))
     })
 
     const handleImportedThread = useFunction((threadId: Id<"threads">) => {
-        setOpenMobile(false)
-        navigate({
-            to: "/thread/$threadId",
-            params: { threadId }
-        })
+        setImportOpen(false)
+        afterOverlayBack(() => navigate({ to: "/thread/$threadId", params: { threadId } }))
     })
 
     const handleSearchClick = useFunction(() => {

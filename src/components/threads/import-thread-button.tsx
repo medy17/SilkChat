@@ -1078,8 +1078,9 @@ export const ImportThreadDialog = memo(function ImportThreadDialog({
                 onRemove={() =>
                     setQueue((previous) => previous.filter((current) => current.id !== item.id))
                 }
+                // Opening closes the dialog, which has to stay open while it is busy.
                 onOpen={
-                    item.threadId && onImported
+                    item.threadId && onImported && !isBusy
                         ? () => onImported(item.threadId as Id<"threads">)
                         : undefined
                 }
