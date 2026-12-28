@@ -3,22 +3,9 @@ import { R2 } from "@convex-dev/r2"
 import { paginationOptsValidator } from "convex/server"
 import { ConvexError, v } from "convex/values"
 import { components } from "./_generated/api"
-import { httpAction, mutation, query } from "./_generated/server"
-import { getAccountDeletionBlockerForAction } from "./lib/account_deletion_gate"
+import { mutation, query } from "./_generated/server"
 import { assertAccountNotDeleting } from "./lib/account_deletion_status"
-import {
-    DEFAULT_UPLOAD_POLICY,
-    DEFAULT_UPLOAD_POLICY_VERSION,
-    MAX_FILE_SIZE,
-    MAX_TOKENS_PER_FILE,
-    UPLOAD_POLICY_HEADER,
-    estimateTokenCount,
-    formatFileSizeLimit,
-    getCorrectMimeType,
-    getFileTypeInfo,
-    isDocumentExtension,
-    isSupportedFile
-} from "./lib/file_constants"
+import { DEFAULT_UPLOAD_POLICY, DEFAULT_UPLOAD_POLICY_VERSION } from "./lib/file_constants"
 import type { UploadPolicy } from "./lib/file_constants"
 import {
     type FileSort,
@@ -29,20 +16,11 @@ import {
 } from "./lib/file_listing"
 import { getUserIdentity } from "./lib/identity"
 
-const sanitizeKeySegment = (name: string) =>
-    name
-        .normalize("NFD")
-        .replace(
-            /\u0300|\u0301|\u0302|\u0303|\u0304|\u0305|\u0306|\u0307|\u0308|\u0309|\u030A|\u030B|\u030C|\u030D|\u030E|\u030F|\u0310|\u0311|\u0312|\u0313|\u0314|\u0315|\u0316|\u0317|\u0318|\u0319|\u031A|\u031B|\u031C|\u031D|\u031E|\u031F|\u0320|\u0321|\u0322|\u0323|\u0324|\u0325|\u0326|\u0327|\u0328|\u0329|\u032A|\u032B|\u032C|\u032D|\u032E|\u032F|\u0330|\u0331|\u0332|\u0333|\u0334|\u0335|\u0336|\u0337|\u0338|\u0339|\u033A|\u033B|\u033C|\u033D|\u033E|\u033F|\u0340|\u0341|\u0342|\u0343|\u0344|\u0345|\u0346|\u0347|\u0348|\u0349|\u034A|\u034B|\u034C|\u034D|\u034E|\u034F|\u0350|\u0351|\u0352|\u0353|\u0354|\u0355|\u0356|\u0357|\u0358|\u0359|\u035A|\u035B|\u035C|\u035D|\u035E|\u035F|\u0360|\u0361|\u0362|\u0363|\u0364|\u0365|\u0366|\u0367|\u0368|\u0369|\u036A|\u036B|\u036C|\u036D|\u036E|\u036F/g,
-            ""
-        )
-        .replace(/[^a-zA-Z0-9._-]/g, "-")
-        .replace(/-{2,}/g, "-")
-        .replace(/^-|-$/g, "")
-        .slice(0, 120) || "file"
-
 const r2Unavailable = {
     get config(): R2["config"] {
+        throw new Error("R2 is not configured")
+    },
+    get client(): R2["client"] {
         throw new Error("R2 is not configured")
     },
     store: async () => {
@@ -72,6 +50,7 @@ const r2Unavailable = {
 } satisfies Pick<
     R2,
     | "config"
+    | "client"
     | "store"
     | "getMetadata"
     | "deleteObject"
@@ -91,232 +70,12 @@ export const r2 =
         ? new R2(components.r2)
         : r2Unavailable
 
-const uploadPolicyHeaders = (headers?: HeadersInit) => ({
-    ...headers,
-    [UPLOAD_POLICY_HEADER]: DEFAULT_UPLOAD_POLICY_VERSION
-})
-
-const deletionInProgressResponse = () =>
-    new Response(JSON.stringify({ error: "Account deletion is in progress" }), {
-        status: 403,
-        headers: uploadPolicyHeaders({ "Content-Type": "application/json" })
-    })
-
 export const getUploadPolicy = query({
     args: {},
     handler: async (): Promise<UploadPolicy & { version: string }> => ({
         ...DEFAULT_UPLOAD_POLICY,
         version: DEFAULT_UPLOAD_POLICY_VERSION
     })
-})
-
-// Direct file upload HTTP action for prepared attachment files
-export const uploadFile = httpAction(async (ctx, request) => {
-    try {
-        const user = await getUserIdentity(ctx.auth, { allowAnons: false })
-        if ("error" in user) {
-            return new Response(JSON.stringify({ error: "Unauthorized" }), {
-                status: 401,
-                headers: uploadPolicyHeaders({ "Content-Type": "application/json" })
-            })
-        }
-        if (await getAccountDeletionBlockerForAction(ctx, user.id)) {
-            return deletionInProgressResponse()
-        }
-        const formData = await request.formData()
-        const file = formData.get("file") as Blob
-
-        const fileName = formData.get("fileName") as string
-
-        if (!file) {
-            return new Response(JSON.stringify({ error: "No file provided" }), {
-                status: 400,
-                headers: uploadPolicyHeaders({ "Content-Type": "application/json" })
-            })
-        }
-
-        // Validate file size
-        if (file.size > MAX_FILE_SIZE) {
-            return new Response(
-                JSON.stringify({
-                    error: `File size exceeds ${formatFileSizeLimit(MAX_FILE_SIZE)} limit. Current size: ${file.size} bytes`
-                }),
-                {
-                    status: 400,
-                    headers: uploadPolicyHeaders({ "Content-Type": "application/json" })
-                }
-            )
-        }
-
-        // Validate file type
-        if (!isSupportedFile(fileName, file.type) || isDocumentExtension(fileName)) {
-            return new Response(
-                JSON.stringify({
-                    error: `Unsupported file type: ${fileName}`
-                }),
-                {
-                    status: 400,
-                    headers: uploadPolicyHeaders({ "Content-Type": "application/json" })
-                }
-            )
-        }
-
-        const fileTypeInfo = getFileTypeInfo(fileName, file.type)
-
-        // Read once for text validation and storage
-        const fileBuffer = await file.arrayBuffer()
-
-        // For text files, validate token count
-        if (fileTypeInfo.isText && (!fileTypeInfo.isImage || fileTypeInfo.isSvg)) {
-            try {
-                const text = new TextDecoder().decode(fileBuffer)
-                const tokenCount = estimateTokenCount(text)
-
-                if (tokenCount > MAX_TOKENS_PER_FILE) {
-                    return new Response(
-                        JSON.stringify({
-                            error: `File "${fileName}" exceeds ${MAX_TOKENS_PER_FILE.toLocaleString()} token limit (estimated: ${tokenCount.toLocaleString()} tokens)`
-                        }),
-                        {
-                            status: 400,
-                            headers: uploadPolicyHeaders({ "Content-Type": "application/json" })
-                        }
-                    )
-                }
-            } catch (error) {
-                console.error("Error validating text file:", error)
-                return new Response(
-                    JSON.stringify({
-                        error: `Error validating file content: ${fileName}`
-                    }),
-                    {
-                        status: 400,
-                        headers: uploadPolicyHeaders({ "Content-Type": "application/json" })
-                    }
-                )
-            }
-        }
-
-        // Generate unique key for the file
-        const key = `attachments/${user.id}/${Date.now()}-${crypto.randomUUID()}-${sanitizeKeySegment(fileName)}`
-
-        // Get the correct MIME type (handles browser inconsistencies)
-        const mimeType = getCorrectMimeType(fileName, file.type)
-
-        // Store file directly in R2
-        const storedKey = await r2.store(ctx, new Uint8Array(fileBuffer), {
-            authorId: user.id,
-            key,
-            type: mimeType
-        })
-
-        return new Response(
-            JSON.stringify({
-                key: storedKey,
-                fileName: fileName,
-                fileType: mimeType, // Return the corrected MIME type
-                fileSize: file.size,
-                uploadedAt: Date.now(),
-                success: true
-            }),
-            {
-                status: 200,
-                headers: uploadPolicyHeaders({ "Content-Type": "application/json" })
-            }
-        )
-    } catch (error) {
-        console.error("Error uploading file:", error)
-        return new Response(
-            JSON.stringify({
-                error: `Failed to upload file: ${error instanceof Error ? error.message : "Unknown error"}`
-            }),
-            {
-                status: 500,
-                headers: uploadPolicyHeaders({ "Content-Type": "application/json" })
-            }
-        )
-    }
-})
-
-export const uploadReferenceImage = httpAction(async (ctx, request) => {
-    try {
-        const user = await getUserIdentity(ctx.auth, { allowAnons: false })
-        if ("error" in user) {
-            return new Response(JSON.stringify({ error: "Unauthorized" }), {
-                status: 401,
-                headers: uploadPolicyHeaders({ "Content-Type": "application/json" })
-            })
-        }
-        if (await getAccountDeletionBlockerForAction(ctx, user.id)) {
-            return deletionInProgressResponse()
-        }
-
-        const formData = await request.formData()
-        const file = formData.get("file") as Blob | null
-        const fileName = String(formData.get("fileName") || "reference-image")
-
-        if (!file) {
-            return new Response(JSON.stringify({ error: "No file provided" }), {
-                status: 400,
-                headers: uploadPolicyHeaders({ "Content-Type": "application/json" })
-            })
-        }
-
-        if (file.size > MAX_FILE_SIZE) {
-            return new Response(
-                JSON.stringify({
-                    error: `File size exceeds ${formatFileSizeLimit(MAX_FILE_SIZE)} limit. Current size: ${file.size} bytes`
-                }),
-                {
-                    status: 400,
-                    headers: uploadPolicyHeaders({ "Content-Type": "application/json" })
-                }
-            )
-        }
-
-        const fileTypeInfo = getFileTypeInfo(fileName, file.type)
-        if (!fileTypeInfo.isVisionImage) {
-            return new Response(JSON.stringify({ error: "Reference file must be an image" }), {
-                status: 400,
-                headers: uploadPolicyHeaders({ "Content-Type": "application/json" })
-            })
-        }
-
-        const fileBuffer = await file.arrayBuffer()
-        const mimeType = getCorrectMimeType(fileName, file.type)
-        const key = `references/${user.id}/${Date.now()}-${crypto.randomUUID()}-${sanitizeKeySegment(fileName)}`
-        const storedKey = await r2.store(ctx, new Uint8Array(fileBuffer), {
-            authorId: user.id,
-            key,
-            type: mimeType
-        })
-
-        return new Response(
-            JSON.stringify({
-                key: storedKey,
-                fileName,
-                fileType: mimeType,
-                fileSize: file.size,
-                uploadedAt: Date.now(),
-                success: true
-            }),
-            {
-                status: 200,
-                headers: uploadPolicyHeaders({ "Content-Type": "application/json" })
-            }
-        )
-    } catch (error) {
-        console.error("Error uploading reference image:", error)
-        return new Response(
-            JSON.stringify({
-                error: `Failed to upload reference image: ${error instanceof Error ? error.message : "Unknown error"}`
-            }),
-            {
-                status: 500,
-                headers: uploadPolicyHeaders({ "Content-Type": "application/json" })
-            }
-        )
-    }
 })
 
 // Get file metadata - now with auth check

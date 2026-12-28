@@ -447,11 +447,16 @@ export const useVoiceRecorder = ({ onTranscript }: UseVoiceRecorderOptions) => {
                 throw new Error("Authentication token unavailable")
             }
 
-            const response = await fetch(`${browserEnv("VITE_CONVEX_API_URL")}/transcribe`, {
+            const auth = await fetch(`${browserEnv("VITE_CONVEX_API_URL")}/transcribe`, {
                 method: "POST",
-                headers: {
-                    Authorization: `Bearer ${jwt}`
-                },
+                headers: { Authorization: `Bearer ${jwt}` }
+            })
+            const { url, ticket, error } = await auth.json()
+            if (!auth.ok || !url || !ticket) throw new Error(error || "Transcription failed")
+            const response = await fetch(url, {
+                method: "POST",
+                redirect: "error",
+                headers: { "X-SilkChat-Transcription": JSON.stringify(ticket) },
                 body: formData
             })
 

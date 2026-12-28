@@ -102,10 +102,18 @@ export const getModel = async (
             return new ChatError("bad_model:api")
         }
 
-        finalModel = createOpenRouterProvider(credentials).chat(
+        const openRouterModel = createOpenRouterProvider(credentials).chat(
             getRoutedOpenRouterModelId(openRouterModelId, mode),
             { provider: routing }
         )
+        // The provider only claims URLs ending in a few image extensions, and the AI SDK downloads
+        // the rest through Convex. OpenRouter fetches any image URL itself.
+        finalModel = Object.assign(openRouterModel, {
+            supportedUrls: {
+                ...openRouterModel.supportedUrls,
+                "image/*": [/^https?:\/\//i, /^data:image\//i]
+            }
+        })
         providerSource = credentials.source === "internal" ? "internal" : "openrouter"
         providerName = "OpenRouter"
         runtimeProvider = "openrouter"

@@ -1,5 +1,6 @@
 "use node"
 
+import { CopyObjectCommand } from "@aws-sdk/client-s3"
 import sharp from "sharp"
 import { v } from "convex/values"
 import { internal } from "./_generated/api"
@@ -256,16 +257,19 @@ const promote = async (
     const metadata = await r2.getMetadata(ctx, image.storageKey)
     if (metadata?.authorId !== userId) throw new Error("Search asset unavailable")
     const key = `image-search/${userId}/${image.storageKey.slice(prefix.length)}`
-    const response = await fetch(await r2.getUrl(image.storageKey), {
-        signal: AbortSignal.timeout(15_000)
-    })
-    if (!response.ok) throw new Error("Search asset unavailable")
     await assertCanStore()
-    await r2.store(ctx, new Uint8Array(await response.arrayBuffer()), {
-        key,
-        authorId: userId,
-        type: "image/webp"
-    })
+    // R2 makes the copy itself, and it keeps the content type.
+    await r2.client.send(
+        new CopyObjectCommand({
+            Bucket: r2.config.bucket,
+            Key: key,
+            CopySource: [r2.config.bucket, ...image.storageKey.split("/")]
+                .map(encodeURIComponent)
+                .join("/")
+        }),
+        { abortSignal: AbortSignal.timeout(15_000) }
+    )
+    await r2.syncMetadata(ctx, key, { authorId: userId })
     return { ...image, storageKey: key, thumbnailUrl: publicUrl(key) }
 }
 

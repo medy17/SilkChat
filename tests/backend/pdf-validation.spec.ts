@@ -5,11 +5,6 @@ import {
 } from "../../convex/lib/pdf_validation_node"
 import { createPdf } from "../fixtures/pdf"
 
-vi.mock("../../convex/attachments", () => ({ r2: { store: vi.fn() } }))
-import { r2 } from "../../convex/attachments"
-import { mirrorRemoteAttachment } from "../../convex/import_jobs_mirror_node"
-import type { ActionCtx } from "../../convex/_generated/server"
-
 describe("server PDF validation", () => {
     it("accepts 30 pages and rejects 31 using the real PDFium parser", async () => {
         const accepted = new Uint8Array(await createPdf(30).arrayBuffer())
@@ -18,19 +13,6 @@ describe("server PDF validation", () => {
         })
         const rejected = new Uint8Array(await createPdf(31).arrayBuffer())
         await expect(validatePdfBytes(rejected, "report.pdf")).rejects.toThrow("has 31 pages")
-    })
-
-    it("does not store a mirrored oversized PDF", async () => {
-        vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(createPdf(200))))
-        await expect(
-            mirrorRemoteAttachment({
-                ctx: {} as ActionCtx,
-                authorId: "user-1",
-                url: "https://example.com/report.pdf",
-                filename: "report.pdf"
-            })
-        ).rejects.toThrow("Conversations containing PDF attachments cannot be imported")
-        expect(r2.store).not.toHaveBeenCalled()
     })
 
     it("rejects invalid PDFs and can validate a subsequent document", async () => {

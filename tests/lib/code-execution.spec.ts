@@ -71,37 +71,22 @@ describe("code execution helpers", () => {
     })
 
     it("accepts supported artifact signatures and rejects disguised active content", () => {
-        expect(
-            detectCodeExecutionArtifactMediaType(
-                "report.pdf",
-                new TextEncoder().encode("%PDF-1.7\nreport")
-            )
-        ).toBe("application/pdf")
-        expect(
-            detectCodeExecutionArtifactMediaType(
-                "table.csv",
-                new TextEncoder().encode("date,value\n2026-07-18,42\n")
-            )
-        ).toBe("text/csv")
-        expect(
-            detectCodeExecutionArtifactMediaType(
-                "fake.pdf",
-                new TextEncoder().encode("<html><script>alert(1)</script></html>")
-            )
-        ).toBeNull()
-        expect(
-            detectCodeExecutionArtifactMediaType(
-                "report.html",
-                new TextEncoder().encode("<h1>Report</h1>")
-            )
-        ).toBeNull()
-    })
+        const detect = (filename: string, content: string, isText = true) => {
+            const bytes = new TextEncoder().encode(content)
+            return detectCodeExecutionArtifactMediaType(filename, {
+                head: bytes.slice(0, 16),
+                tail: bytes.slice(-4),
+                isText
+            })
+        }
 
-    it("accepts text whose characters span the pieces it's checked in", () => {
-        const text = new TextEncoder().encode(`a${"漢".repeat(200_000)}`)
-
-        expect(detectCodeExecutionArtifactMediaType("notes.txt", text)).toBe("text/plain")
-        expect(detectCodeExecutionArtifactMediaType("notes.txt", text.slice(0, -1))).toBeNull()
+        expect(detect("report.pdf", "%PDF-1.7\nreport")).toBe("application/pdf")
+        expect(detect("table.csv", "date,value\n2026-07-18,42\n")).toBe("text/csv")
+        expect(detect("table.csv", "date,value\n", false)).toBeNull()
+        expect(detect("data.parquet", "PAR1 columns PAR1")).toBe("application/vnd.apache.parquet")
+        expect(detect("cut-off.parquet", "PAR1 columns")).toBeNull()
+        expect(detect("fake.pdf", "<html><script>alert(1)</script></html>")).toBeNull()
+        expect(detect("report.html", "<h1>Report</h1>")).toBeNull()
     })
 
     it("sanitizes artifact display names and only accepts owned durable tool output", () => {

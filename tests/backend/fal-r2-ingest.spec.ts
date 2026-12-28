@@ -1,5 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { createFalR2IngestTasks, ingestFalImagesViaWorker } from "../../convex/fal_webhooks"
+import {
+    createFalR2IngestTasks,
+    ingestFalImagesViaWorker,
+    saveFalImages
+} from "../../convex/lib/image_generation/save_fal_images"
 import {
     FAL_R2_INGEST_SIGNATURE_HEADER,
     FAL_R2_INGEST_TIMESTAMP_HEADER,
@@ -27,6 +31,7 @@ const envelope: FalR2IngestEnvelope = {
 
 afterEach(() => {
     vi.unstubAllGlobals()
+    vi.unstubAllEnvs()
 })
 
 describe("fal R2 ingestion", () => {
@@ -113,6 +118,33 @@ describe("fal R2 ingestion", () => {
             })
         ).resolves.toBe(true)
     })
+
+    it.each([404, 502, 200])(
+        "keeps failed Worker responses (%s) off the Convex download path",
+        async (status) => {
+            const endpoint = "https://worker.example/ingest"
+            vi.stubEnv("FAL_R2_INGEST_URL", endpoint)
+            vi.stubEnv("FAL_R2_INGEST_SECRET", "test-secret")
+            const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status }))
+            vi.stubGlobal("fetch", fetchMock)
+            const result = await saveFalImages(
+                {} as never,
+                {
+                    userId: "user-1",
+                    appModelId: "test",
+                    prompt: "example",
+                    aspectRatio: "1:1",
+                    referenceImageKeys: []
+                },
+                "job-1" as never,
+                "request-1",
+                [{ url: task.sourceUrl }]
+            )
+            expect(result.generatedImageIds).toEqual([])
+            expect(result.failures).toEqual([expect.stringContaining(String(status))])
+            expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([endpoint])
+        }
+    )
 
     it("passes the original fixed-length fal response stream into R2", async () => {
         const upstreamResponse = new Response(new Uint8Array([1, 2, 3]), {

@@ -23,6 +23,8 @@
 
 - Follow [PANDA_CALENDAR.md](./docs/PANDA_CALENDAR.md) when adding or changing a day the panda marks in a new chat, or what she says on it.
 
+- Never relay media through Convex, in either direction: serving, uploading, ingesting, or retrying. Use the media Worker, a signed R2 URL, or an R2 copy; Convex only signs requests and records metadata. No fallbacks. If a direct path fails, let it fail visibly and fix it. Convex may read a file only to work on its contents. Follow [FAL_R2_INGEST_WORKER.md](./docs/FAL_R2_INGEST_WORKER.md) when adding or changing a media path.
+
 - The license list on `/licenses` and in Settings is generated at build time from the packages we ship, so most new dependencies need nothing. Add an entry in [third-party-licenses-plugin.ts](./vite_plugins/third-party-licenses-plugin.ts) when `node_modules` can't cover it:
   - Code, icons, or fonts copied into the repo: `COPIED_SOURCES`.
   - A package published without a license file or a usable license name: `PACKAGE_FIXES`.

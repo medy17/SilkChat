@@ -69,6 +69,33 @@ describe("getModel", () => {
         }
     )
 
+    it("has OpenRouter fetch images itself, whatever their extension", async () => {
+        process.env.OPENROUTER_API_KEY = "test"
+        createProviderMock.mockReturnValue({
+            chat: () => ({ supportedUrls: { "image/*": [/\.png$/], "application/*": [/^https:/] } })
+        })
+        const result = await getModel(
+            createCtx({
+                providers: {},
+                models: {
+                    "shared-text": {
+                        id: "shared-text",
+                        abilities: ["vision"],
+                        adapters: ["openrouter:or-shared"]
+                    }
+                }
+            }),
+            "shared-text",
+            { internalOnly: true }
+        )
+        if (result instanceof ChatError) throw result
+        const urls = await (result.model as { supportedUrls: Record<string, RegExp[]> })
+            .supportedUrls
+
+        expect(urls["image/*"].some((url) => url.test("https://assets.test/photo.avif"))).toBe(true)
+        expect(urls["application/*"]).toHaveLength(1)
+    })
+
     it("rejects unavailable routing modes before creating a provider", async () => {
         const result = await getModel(
             createCtx({

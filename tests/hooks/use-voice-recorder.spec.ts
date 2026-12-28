@@ -233,10 +233,19 @@ describe("useVoiceRecorder", () => {
     it("records, transcribes, and resets state after a successful stop", async () => {
         const { mediaTrack } = installRecorderEnvironment()
         const onTranscript = vi.fn()
-        const fetchMock = vi.fn().mockResolvedValue({
-            ok: true,
-            json: async () => ({ text: "  transcribed text  " })
-        })
+        const fetchMock = vi
+            .fn()
+            .mockResolvedValueOnce({
+                ok: true,
+                json: async () => ({
+                    url: "https://worker.example/transcribe",
+                    ticket: { body: "signed" }
+                })
+            })
+            .mockResolvedValue({
+                ok: true,
+                json: async () => ({ text: "  transcribed text  " })
+            })
         vi.stubGlobal("fetch", fetchMock)
 
         const { result } = renderHook(() =>
@@ -272,10 +281,15 @@ describe("useVoiceRecorder", () => {
             method: "POST",
             headers: {
                 Authorization: "Bearer jwt-1"
-            },
+            }
+        })
+        expect(fetchMock).toHaveBeenCalledWith("https://worker.example/transcribe", {
+            method: "POST",
+            redirect: "error",
+            headers: { "X-SilkChat-Transcription": JSON.stringify({ body: "signed" }) },
             body: expect.any(FormData)
         })
-        const formData = fetchMock.mock.calls[0]?.[1]?.body as FormData
+        const formData = fetchMock.mock.calls[1]?.[1]?.body as FormData
         const audioFile = formData.get("audio") as Blob & { name?: string }
         expect(audioFile.type).toBe("audio/wav")
         expect(audioFile.name).toBe("audio.wav")
@@ -289,7 +303,16 @@ describe("useVoiceRecorder", () => {
         installRecorderEnvironment()
         vi.stubGlobal(
             "fetch",
-            vi.fn().mockResolvedValue({ ok: true, json: async () => ({ text: "spoken" }) })
+            vi
+                .fn()
+                .mockResolvedValueOnce({
+                    ok: true,
+                    json: async () => ({
+                        url: "https://worker.example/transcribe",
+                        ticket: { body: "signed" }
+                    })
+                })
+                .mockResolvedValue({ ok: true, json: async () => ({ text: "spoken" }) })
         )
         const initialCallback = vi.fn()
         const latestCallback = vi.fn()
@@ -321,12 +344,21 @@ describe("useVoiceRecorder", () => {
             | undefined
         vi.stubGlobal(
             "fetch",
-            vi.fn(
-                () =>
-                    new Promise((resolve) => {
-                        resolveFetch = resolve
+            vi
+                .fn()
+                .mockResolvedValueOnce({
+                    ok: true,
+                    json: async () => ({
+                        url: "https://worker.example/transcribe",
+                        ticket: { body: "signed" }
                     })
-            )
+                })
+                .mockImplementation(
+                    () =>
+                        new Promise((resolve) => {
+                            resolveFetch = resolve
+                        })
+                )
         )
 
         const { result } = renderHook(() =>
@@ -456,10 +488,19 @@ describe("useVoiceRecorder", () => {
 
         installRecorderEnvironment()
         const onTranscript = vi.fn()
-        const fetchMock = vi.fn().mockResolvedValue({
-            ok: true,
-            json: async () => ({ text: "compressed transcript" })
-        })
+        const fetchMock = vi
+            .fn()
+            .mockResolvedValueOnce({
+                ok: true,
+                json: async () => ({
+                    url: "https://worker.example/transcribe",
+                    ticket: { body: "signed" }
+                })
+            })
+            .mockResolvedValue({
+                ok: true,
+                json: async () => ({ text: "compressed transcript" })
+            })
         vi.stubGlobal("fetch", fetchMock)
 
         const { result } = renderHook(() =>
@@ -483,7 +524,7 @@ describe("useVoiceRecorder", () => {
             await flushAsyncWork()
         })
 
-        const formData = fetchMock.mock.calls[0]?.[1]?.body as FormData
+        const formData = fetchMock.mock.calls[1]?.[1]?.body as FormData
         const audioFile = formData.get("audio") as Blob & { name?: string }
 
         expect(audioFile.type).toBe("audio/wav")

@@ -113,7 +113,7 @@ const startSandbox = async (
 
 /** Runs code in a throwaway sandbox. Stopping the turn stops the sandbox with it. */
 export const runEphemeralCode = async (
-    ctx: Pick<GenericActionCtx<DataModel>, "runAction" | "runMutation">,
+    ctx: Pick<GenericActionCtx<DataModel>, "runAction" | "runMutation" | "runQuery">,
     {
         userId,
         language,

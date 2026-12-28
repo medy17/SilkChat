@@ -398,18 +398,13 @@ export const reprocessImageGenerationJobAsset = action({
                 throw new Error("No stored image URL is available to retry.")
             }
 
-            const generatedImageIds: Id<"generatedImages">[] = []
-            const failures: string[] = []
-
-            const saved = await saveFalImages(
+            const { generatedImageIds, failures } = await saveFalImages(
                 ctx,
                 claim,
                 args.jobId,
                 claim.falRequestId,
                 claim.assetUrls
             )
-            generatedImageIds.push(...saved.generatedImageIds)
-            failures.push(...saved.failures)
 
             if (generatedImageIds.length === 0) {
                 throw new Error(failures[0] ?? "Could not fetch the image. Please try again.")

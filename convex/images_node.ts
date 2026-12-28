@@ -13,6 +13,7 @@ import { assertAccountNotDeletingForAction } from "./lib/account_deletion_gate"
 import { resolveRequiredPlanForModelAccess } from "./lib/credits"
 import { getUserIdentity } from "./lib/identity"
 import { resolveFalReferenceImagesForProvider } from "./lib/image_generation/reference_images_node"
+import { requireFalIngestConfig } from "./lib/image_generation/save_fal_images"
 import {
     getPortraitStyleSource,
     getPublicPortraitReferenceUrl
@@ -374,6 +375,8 @@ const submitImageGenerationJob = async (
         transparentBackground
     })
 
+    // Checked before credits are reserved, because fal's result can only be stored by the Worker.
+    requireFalIngestConfig()
     const imageCreditEventKey =
         creditEventKey ?? createImageCreditEventKey(source === "chat" ? "chat" : "standalone")
     const falEndpoint = getFalEndpointForRequest(validated.descriptor, referenceCount)

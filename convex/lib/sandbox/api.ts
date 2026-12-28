@@ -499,32 +499,6 @@ export const updateSandboxNetworkPolicy = async (
     })
 }
 
-/** Reads a file into one buffer of its listed size, and refuses one that has changed since. */
-export const readSandboxFile = async (
-    sessionId: string,
-    path: string,
-    size: number
-): Promise<Uint8Array<ArrayBuffer>> => {
-    const response = await request("POST", `/v2/sandboxes/sessions/${sessionId}/fs/read`, {
-        body: { path }
-    })
-    const bytes = new Uint8Array(size)
-    let offset = 0
-    const reader = response.body?.getReader()
-    while (reader) {
-        const { done, value } = await reader.read()
-        if (done) break
-        if (offset + value.byteLength <= size) bytes.set(value, offset)
-        offset += value.byteLength
-        if (offset > size) {
-            await reader.cancel().catch(() => undefined)
-            break
-        }
-    }
-    if (offset !== size) throw new Error("The file changed while it was being exported")
-    return bytes
-}
-
 /** Waits for the sandbox to stop. A persistent one also saves a snapshot of its disk. */
 export const stopSandboxSession = async (
     sessionId: string,

@@ -5,20 +5,22 @@ const { fileOwners } = vi.hoisted(() => ({ fileOwners: new Map<string, string | 
 vi.mock("../../convex/_generated/server", () => ({ internalAction: (config: unknown) => config }))
 vi.mock("../../convex/_generated/api", () => ({
     internal: {
-        credits: { settleToolUsageCosts: "settleToolUsageCosts" },
-        lib: { sandbox: { export: { exportArtifacts: "exportArtifacts" } } }
+        credits: { settleToolUsageCosts: "settleToolUsageCosts" }
     }
 }))
 vi.mock("../../convex/attachments", () => ({
     r2: {
-        generateUploadUrl: async (key: string) => ({ url: new URL("https://r2.test/upload"), key }),
+        createDirectUpload: async (_ctx: unknown, { key }: { key: string }) => ({
+            url: "https://r2.test/upload",
+            key
+        }),
         syncMetadata: async (_ctx: unknown, key: string, options?: { authorId?: string }) =>
             fileOwners.set(key, options?.authorId)
     }
 }))
 
 import { runSandboxCommand } from "../../convex/lib/sandbox/api"
-import { exportArtifacts, selectArtifactCandidates } from "../../convex/lib/sandbox/export"
+import { exportSandboxArtifacts, selectArtifactCandidates } from "../../convex/lib/sandbox/export"
 import {
     encodeCodeArguments,
     runEphemeralCode,
@@ -267,16 +269,20 @@ describe("running code", () => {
     })
 
     it("keeps the result when its files can't be exported", async () => {
-        vercelReplies(creates, stops, lists("f/4/a.csv\0"), runs(started, print("ok"), finished()))
-        const runAction = vi.fn(async () => {
-            throw new Error("Storage is down")
-        })
+        vercelReplies(
+            creates,
+            stops,
+            lists("f/4/a.csv\0"),
+            ({ body }) =>
+                body?.args?.includes("inspect-artifacts") ? lines(started, finished(1)) : undefined,
+            runs(started, print("ok"), finished())
+        )
 
-        await expect(run({}, { runAction })).resolves.toMatchObject({
+        await expect(run()).resolves.toMatchObject({
             success: true,
             stdout: "ok",
             artifacts: [],
-            artifactErrors: [{ error: "Storage is down" }]
+            artifactErrors: [{ error: "Failed to inspect generated artifacts" }]
         })
     })
 
@@ -290,34 +296,54 @@ describe("running code", () => {
 })
 
 describe("exporting files", () => {
-    const exportCsv = (size: number) => {
+    const encode = (value: string) => Buffer.from(value).toString("base64")
+    const exportFile = async (inspected: string, uploadExitCode = 0) => {
         vercelReplies(
-            ({ path }) => (path.endsWith("/fs/read") ? new Response("a,b\n") : undefined),
-            ({ method }) => (method === "PUT" ? new Response("") : undefined)
+            lists("f/4/table.csv\0"),
+            ({ body }) =>
+                body?.args?.includes("inspect-artifacts")
+                    ? lines(started, print(inspected), finished())
+                    : undefined,
+            runs(started, finished(uploadExitCode))
         )
-        return (exportArtifacts as any).handler(
-            {},
-            {
-                sessionId: "session-1",
-                directory: "/out",
-                userId: "user-1",
-                candidates: [{ path: "table.csv", size }]
-            }
-        )
+        return await exportSandboxArtifacts({} as any, {
+            sessionId: "session-1",
+            directory: "/out",
+            userId: "user-1"
+        })
     }
+    const csv = `${encode("a,b\n")},${encode("a,b\n")},text\n`
 
-    it("records whose file it is, so account deletion finds it", async () => {
-        const { artifacts } = await exportCsv(4)
+    it("has the sandbox upload the file, and records whose it is", async () => {
+        const { artifacts } = await exportFile(csv)
 
-        expect(artifacts).toHaveLength(1)
+        expect(artifacts).toMatchObject([{ filename: "table.csv", mediaType: "text/csv", size: 4 }])
         expect(fileOwners.get(artifacts[0].key)).toBe("user-1")
+        expect(commandsSent().at(-1)?.body.args.slice(-3)).toEqual([
+            "/out/table.csv",
+            "text/csv",
+            "https://r2.test/upload"
+        ])
+        // Every request was a command. None read the file's contents back.
+        expect(commandsSent()).toHaveLength(sent.length)
     })
 
-    it.each([3, 5])("won't pass off a file that isn't its listed %i bytes", async (size) => {
-        const { artifacts, artifactErrors } = await exportCsv(size)
+    it("reports a file storage refused, for example because it changed", async () => {
+        vi.spyOn(console, "error").mockImplementation(() => {})
+        const { artifacts, artifactErrors } = await exportFile(csv, 22)
 
         expect(artifacts).toEqual([])
         expect(artifactErrors[0].error).toContain("changed")
+    })
+
+    it("won't upload a file that isn't what its name says", async () => {
+        const { artifacts, artifactErrors } = await exportFile(
+            `${encode("a\0b")},${encode("a\0b")},\n`
+        )
+
+        expect(artifacts).toEqual([])
+        expect(artifactErrors[0].error).toContain("invalid file signature")
+        expect(commandsSent()).toHaveLength(2)
     })
 })
 

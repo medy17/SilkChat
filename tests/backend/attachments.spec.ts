@@ -29,7 +29,6 @@ vi.mock("../../convex/_generated/api", () => ({
 }))
 
 vi.mock("../../convex/_generated/server", () => ({
-    httpAction: (handler: unknown) => handler,
     mutation: (config: { handler: unknown }) => config.handler,
     query: (config: { handler: unknown }) => config.handler
 }))
@@ -38,13 +37,9 @@ vi.mock("../../convex/lib/identity", () => ({
     getUserIdentity: getUserIdentityMock
 }))
 
-import { deleteFile, getUploadPolicy, r2, uploadFile } from "../../convex/attachments"
-import { DEFAULT_UPLOAD_POLICY_VERSION, UPLOAD_POLICY_HEADER } from "../../src/lib/file_constants"
+import { deleteFile, getUploadPolicy, r2 } from "../../convex/attachments"
+import { DEFAULT_UPLOAD_POLICY_VERSION } from "../../src/lib/file_constants"
 
-const uploadFileHandler = uploadFile as unknown as (
-    ctx: Record<string, unknown>,
-    request: Request
-) => Promise<Response>
 const getUploadPolicyHandler = getUploadPolicy as unknown as (
     ctx: Record<string, unknown>,
     args: Record<string, never>
@@ -64,12 +59,6 @@ type DeleteCtx = UploadCtx & {
     }
 }
 
-const createHttpCtx = () =>
-    ({
-        auth: {},
-        runQuery: vi.fn().mockResolvedValue(null)
-    }) as UploadCtx
-
 const createQueryCtx = () =>
     ({
         auth: {},
@@ -83,35 +72,14 @@ const createQueryCtx = () =>
         }
     }) as DeleteCtx
 
-const createFileRequest = (fields?: { file?: Blob; fileName?: string }) => {
-    const formData = new FormData()
-
-    if (fields?.file) {
-        formData.set("file", fields.file)
-    }
-
-    if (fields?.fileName) {
-        formData.set("fileName", fields.fileName)
-    }
-
-    return new Request("https://example.com/upload", {
-        method: "POST",
-        body: formData
-    })
-}
-
 describe("attachments", () => {
     beforeEach(() => {
         getUserIdentityMock.mockReset()
         vi.spyOn(console, "error").mockImplementation(() => {})
         vi.spyOn(console, "warn").mockImplementation(() => {})
-        vi.spyOn(crypto, "randomUUID").mockReturnValue("123e4567-e89b-12d3-a456-426614174000")
 
-        r2.store = vi.fn()
         r2.getMetadata = vi.fn()
         r2.deleteObject = vi.fn()
-        r2.listMetadata = vi.fn()
-        r2.getUrl = vi.fn()
     })
 
     it("exposes upload policy with a deterministic version", async () => {
@@ -122,118 +90,6 @@ describe("attachments", () => {
             maxImageDimension: 2048,
             maxPdfPages: 30,
             maxAttachmentsPerThread: 100
-        })
-    })
-
-    it("rejects unauthorized uploads", async () => {
-        getUserIdentityMock.mockResolvedValueOnce({ error: "Unauthorized" })
-
-        const response = await uploadFileHandler(createHttpCtx(), createFileRequest())
-
-        expect(response.status).toBe(401)
-        expect(response.headers.get(UPLOAD_POLICY_HEADER)).toBe(DEFAULT_UPLOAD_POLICY_VERSION)
-        await expect(response.json()).resolves.toMatchObject({
-            error: "Unauthorized"
-        })
-    })
-
-    it("rejects uploads without a file", async () => {
-        getUserIdentityMock.mockResolvedValueOnce({ id: "user-1" })
-
-        const response = await uploadFileHandler(
-            createHttpCtx(),
-            createFileRequest({ fileName: "notes.txt" })
-        )
-
-        expect(response.status).toBe(400)
-        expect(response.headers.get(UPLOAD_POLICY_HEADER)).toBe(DEFAULT_UPLOAD_POLICY_VERSION)
-        await expect(response.json()).resolves.toMatchObject({
-            error: "No file provided"
-        })
-    })
-
-    it("rejects unsupported file types", async () => {
-        getUserIdentityMock.mockResolvedValueOnce({ id: "user-1" })
-
-        const response = await uploadFileHandler(
-            createHttpCtx(),
-            createFileRequest({
-                file: new Blob(["binary"], { type: "application/octet-stream" }),
-                fileName: "archive.zip"
-            })
-        )
-
-        expect(response.status).toBe(400)
-        await expect(response.json()).resolves.toMatchObject({
-            error: "Unsupported file type: archive.zip"
-        })
-    })
-
-    it("accepts long text above the legacy 32k context-oriented upload limit", async () => {
-        getUserIdentityMock.mockResolvedValueOnce({ id: "user-1" })
-        ;(r2.store as ReturnType<typeof vi.fn>).mockResolvedValueOnce("stored-key")
-
-        const response = await uploadFileHandler(
-            createHttpCtx(),
-            createFileRequest({
-                file: new Blob(["a".repeat(128_001)], { type: "text/plain" }),
-                fileName: "huge.txt"
-            })
-        )
-
-        expect(response.status).toBe(200)
-        expect(r2.store).toHaveBeenCalledOnce()
-    })
-
-    it("stores supported uploads with a normalized text MIME type", async () => {
-        getUserIdentityMock.mockResolvedValueOnce({ id: "user-1" })
-        ;(r2.store as ReturnType<typeof vi.fn>).mockResolvedValueOnce("stored-key")
-
-        const response = await uploadFileHandler(
-            createHttpCtx(),
-            createFileRequest({
-                file: new Blob(["const x = 1;"], { type: "application/octet-stream" }),
-                fileName: "demo.ts"
-            })
-        )
-
-        expect(response.status).toBe(200)
-        expect(response.headers.get(UPLOAD_POLICY_HEADER)).toBe(DEFAULT_UPLOAD_POLICY_VERSION)
-        expect(r2.store).toHaveBeenCalledWith(
-            expect.anything(),
-            expect.any(Uint8Array),
-            expect.objectContaining({
-                authorId: "user-1",
-                key: expect.stringContaining("attachments/user-1/"),
-                type: "text/plain"
-            })
-        )
-        await expect(response.json()).resolves.toMatchObject({
-            success: true,
-            key: "stored-key",
-            fileType: "text/plain",
-            fileName: "demo.ts"
-        })
-    })
-
-    it("surfaces storage failures such as missing R2 configuration", async () => {
-        getUserIdentityMock.mockResolvedValueOnce({ id: "user-1" })
-        ;(r2.store as ReturnType<typeof vi.fn>).mockRejectedValueOnce(
-            new Error("R2 is not configured")
-        )
-
-        const response = await uploadFileHandler(
-            createHttpCtx(),
-            createFileRequest({
-                file: new Blob(["hello"], { type: "text/plain" }),
-                fileName: "notes.txt"
-            })
-        )
-
-        expect(response.status).toBe(500)
-        expect(response.headers.get(UPLOAD_POLICY_HEADER)).toBe(DEFAULT_UPLOAD_POLICY_VERSION)
-        await expect(response.json()).resolves.toMatchObject({
-            error: "Failed to upload file: R2 is not configured"
         })
     })
 

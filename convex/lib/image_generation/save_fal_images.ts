@@ -1,10 +1,17 @@
+import {
+    FAL_R2_INGEST_SIGNATURE_HEADER,
+    FAL_R2_INGEST_TIMESTAMP_HEADER,
+    FAL_R2_INGEST_VERSION,
+    type FalR2IngestTask,
+    signFalR2IngestBody
+} from "../fal_r2_ingest"
 import { internal } from "../../_generated/api"
 import type { Doc, Id } from "../../_generated/dataModel"
 import type { ActionCtx } from "../../_generated/server"
 import { r2 } from "../../attachments"
 import type { FalGeneratedImage } from "../models/fal"
 
-export const getExtensionFromContentType = (contentType?: string) => {
+const getExtensionFromContentType = (contentType?: string) => {
     const normalized = contentType?.split(";")[0]?.trim().toLowerCase()
     switch (normalized) {
         case "image/jpeg":
@@ -21,50 +28,54 @@ export const getExtensionFromContentType = (contentType?: string) => {
     }
 }
 
-const FAL_IMAGE_DOWNLOAD_ATTEMPTS = 3
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
-
-export const downloadFalImage = async (image: FalGeneratedImage) => {
-    let lastError: unknown
-    for (let attempt = 0; attempt < FAL_IMAGE_DOWNLOAD_ATTEMPTS; attempt++) {
-        try {
-            // Belt: Accept-Encoding: identity asks the CDN for uncompressed bytes,
-            // shrinking the decode surface. The cause of the observed transient
-            // failure was never pinned to compression, so we keep this mitigation
-            // rather than remove it on a hunch.
-            const response = await fetch(image.url, {
-                headers: {
-                    Accept: image.contentType ?? "image/*",
-                    "Accept-Encoding": "identity"
-                }
-            })
-            if (!response.ok) {
-                throw new Error(`Failed to download fal image (${response.status})`)
-            }
-
-            const contentType =
-                image.contentType ??
-                response.headers.get("Content-Type")?.split(";")[0]?.trim() ??
-                "image/png"
-            // Read the body inside the retry so transient "error decoding response
-            // body" failures (truncated transfers) re-attempt, not just non-200s.
-            const arrayBuffer = await response.arrayBuffer()
-            return {
-                bytes: new Uint8Array(arrayBuffer),
-                contentType,
-                extension: getExtensionFromContentType(contentType)
-            }
-        } catch (error) {
-            lastError = error
-            if (attempt < FAL_IMAGE_DOWNLOAD_ATTEMPTS - 1) {
-                await sleep(250 * 2 ** attempt)
-            }
-        }
+export const requireFalIngestConfig = () => {
+    const endpoint = process.env.FAL_R2_INGEST_URL?.trim()
+    const secret = process.env.FAL_R2_INGEST_SECRET?.trim()
+    if (
+        !endpoint ||
+        !secret ||
+        !URL.canParse(endpoint) ||
+        new URL(endpoint).protocol !== "https:" ||
+        new URL(endpoint).pathname !== "/ingest"
+    ) {
+        throw new Error("The image storage worker is not configured correctly.")
     }
+    return { endpoint, secret }
+}
 
-    throw lastError instanceof Error
-        ? lastError
-        : new Error("Failed to download fal image after retries")
+export const createFalR2IngestTasks = ({
+    jobId,
+    userId,
+    images
+}: {
+    jobId: Id<"imageGenerationJobs"> | string
+    userId: string
+    images: FalGeneratedImage[]
+}): FalR2IngestTask[] =>
+    images.map((image, index) => ({
+        sourceUrl: image.url,
+        storageKey: `generations/${userId}/${jobId}-${index + 1}-fal.${getExtensionFromContentType(image.contentType)}`,
+        ...(image.contentType ? { contentType: image.contentType } : {})
+    }))
+
+export const ingestFalImagesViaWorker = async (
+    tasks: FalR2IngestTask[],
+    config = requireFalIngestConfig()
+) => {
+    const body = JSON.stringify({ version: FAL_R2_INGEST_VERSION, tasks })
+    const signed = await signFalR2IngestBody(body, config.secret)
+    const response = await fetch(config.endpoint, {
+        method: "POST",
+        redirect: "manual",
+        headers: {
+            "Content-Type": "application/json",
+            [FAL_R2_INGEST_SIGNATURE_HEADER]: signed.signature,
+            [FAL_R2_INGEST_TIMESTAMP_HEADER]: signed.timestamp
+        },
+        body,
+        signal: AbortSignal.timeout(130_000)
+    })
+    if (response.status !== 204) throw new Error(`Fal R2 ingest worker returned ${response.status}`)
 }
 
 type ImageJob = Pick<
@@ -87,14 +98,18 @@ export async function saveFalImages(
 ) {
     const generatedImageIds: Id<"generatedImages">[] = []
     const failures: string[] = []
-    for (const image of images) {
+    const tasks = createFalR2IngestTasks({ jobId: generationJobId, userId: job.userId, images })
+    // A batch may have partly reached R2. Retry with the same keys so the Worker
+    // can reuse completed objects. Convex must never retrieve the source URLs.
+    try {
+        await ingestFalImagesViaWorker(tasks)
+    } catch (error) {
+        failures.push(error instanceof Error ? error.message : "Image storage failed.")
+        return { generatedImageIds, failures }
+    }
+    for (const { storageKey } of tasks) {
         try {
-            const downloaded = await downloadFalImage(image)
-            const storageKey = await r2.store(ctx, downloaded.bytes, {
-                authorId: job.userId,
-                key: `generations/${job.userId}/${Date.now()}-${crypto.randomUUID()}-fal.${downloaded.extension}`,
-                type: downloaded.contentType
-            })
+            await r2.syncMetadata(ctx, storageKey, { authorId: job.userId })
             const id: Id<"generatedImages"> = await ctx.runMutation(
                 internal.images.insertGeneratedImage,
                 {

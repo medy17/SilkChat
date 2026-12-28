@@ -124,6 +124,8 @@ const createCtx = (): GenerateStandaloneImageCtx =>
 
 describe("images_node", () => {
     beforeEach(() => {
+        vi.stubEnv("FAL_R2_INGEST_URL", "https://worker.example/ingest")
+        vi.stubEnv("FAL_R2_INGEST_SECRET", "test-secret")
         vi.stubEnv("FAL_KEY", "fal-key")
         vi.stubEnv("FAL_USAGE_PRICING_ESTIMATE_ENABLED", "0")
         vi.stubEnv("DEV_CREDIT_LAB_ENABLED", "0")
@@ -159,6 +161,26 @@ describe("images_node", () => {
                 async (_ctx: unknown, _bytes: unknown, options: { key: string }) => options.key
             )
     })
+
+    it.each(["", "https://worker.example/enqueue"])(
+        "blocks an invalid Worker endpoint before reserving credits (%s)",
+        async (url) => {
+            vi.stubEnv("FAL_R2_INGEST_URL", url)
+            const ctx = createCtx()
+            await expect(
+                generateStandaloneImageHandler(ctx, {
+                    prompt: "test",
+                    modelId: "gpt-5.4-image-2",
+                    aspectRatio: "1:1"
+                })
+            ).rejects.toThrow("storage worker")
+            expect(ctx.runMutation).not.toHaveBeenCalledWith(
+                "reserveCreditForMessage",
+                expect.anything()
+            )
+            expect(falQueueSubmitMock).not.toHaveBeenCalled()
+        }
+    )
 
     it("rejects free users before submitting to fal", async () => {
         const ctx = createCtx()

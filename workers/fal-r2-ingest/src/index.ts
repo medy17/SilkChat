@@ -5,6 +5,8 @@ import {
     parseFalR2IngestEnvelope,
     verifyFalR2IngestBody
 } from "../../../convex/lib/fal_r2_ingest"
+import { handleAttachmentImport } from "./import-attachment"
+import { handleTranscription } from "./transcription"
 import { handleSpeechRequest } from "./speech"
 import type { ExecutionContext } from "@cloudflare/workers-types"
 
@@ -197,8 +199,15 @@ export const handleIngestRequest = async (request: Request, env: FalR2WorkerEnv)
 
 export default {
     fetch(request: Request, env: FalR2WorkerEnv, ctx: ExecutionContext) {
-        return new URL(request.url).pathname === "/speech"
-            ? handleSpeechRequest(request, env, ctx)
-            : handleIngestRequest(request, env)
+        switch (new URL(request.url).pathname) {
+            case "/speech":
+                return handleSpeechRequest(request, env, ctx)
+            case "/transcribe":
+                return handleTranscription(request, env)
+            case "/import-attachment":
+                return handleAttachmentImport(request, env)
+            default:
+                return handleIngestRequest(request, env)
+        }
     }
 }

@@ -1,6 +1,5 @@
 import { isReferentialVisualSelection } from "../../src/lib/visual-selections"
 import type { UserModelMessage } from "@ai-sdk/provider-utils"
-import { R2 } from "@convex-dev/r2"
 import type {
     AssistantContent,
     AssistantModelMessage,
@@ -11,7 +10,6 @@ import type {
     UserContent
 } from "ai"
 import type { Infer } from "convex/values"
-import { components } from "../_generated/api"
 import type { Message } from "../schema/message"
 import type { ModelAbility } from "../schema/settings"
 import {
@@ -25,7 +23,6 @@ import { tagTokenKind, tokenKindForFile } from "./token_kinds"
 export type CoreMessage = ModelMessage & {
     messageId: string
 }
-const r2 = new R2(components.r2)
 
 const isExternalFileReference = (value: string) =>
     value.startsWith("http://") || value.startsWith("https://") || value.startsWith("data:")
@@ -353,16 +350,17 @@ export const dbMessagesToCore = async (
                 if (p.type === "text") {
                     mapped_content.push({ type: "text", text: p.text })
                 } else if (p.type === "file") {
+                    // Keep generated history as a URL, never a downloaded blob.
                     if (p.mimeType?.startsWith("image/") && p.data.startsWith("generations/")) {
-                        const fileUrl = await r2.getUrl(p.data)
-                        const data = await fetch(fileUrl)
-                        const blob = await data.blob()
-                        mapped_content.push({
-                            type: "file",
-                            mediaType: p.mimeType || "image/png",
-                            filename: p.filename || "",
-                            data: await blob.arrayBuffer()
-                        })
+                        if (modelAbilities.includes("vision")) {
+                            mapped_content.push({
+                                type: "file",
+                                mediaType: p.mimeType,
+                                data: new URL(
+                                    buildDirectPublicAssetUrl(p.data, options?.publicAssetBaseUrl)
+                                )
+                            })
+                        }
                     } else {
                         mapped_content.push({
                             type: "file",

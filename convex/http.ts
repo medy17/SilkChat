@@ -8,7 +8,7 @@ import { falImageWebhook } from "./fal_webhooks"
 import { lemonSqueezyWebhook } from "./lemon_squeezy_http"
 import { UPLOAD_POLICY_HEADER } from "./lib/file_constants"
 import { getPrivateBlur } from "./private_blur"
-import { transcribeAudio } from "./speech_to_text"
+import { transcribeAudio, transcriptionWorkerCallback } from "./speech_to_text"
 import { speakMessage, speechWorkerCallback } from "./text_to_speech"
 
 const normalizeOrigin = (value?: string) => {
@@ -76,6 +76,8 @@ cors.route({
     method: "POST",
     handler: transcribeAudio
 })
+
+http.route({ path: "/transcribe/worker", method: "POST", handler: transcriptionWorkerCallback })
 
 if (isPrivateBlurEnabled) {
     cors.route({

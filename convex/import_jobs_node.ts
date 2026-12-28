@@ -8,6 +8,7 @@ import { internal } from "./_generated/api"
 import type { Doc, Id } from "./_generated/dataModel"
 import { internalAction } from "./_generated/server"
 import { r2 } from "./attachments"
+import { AttachmentStorageError, mirrorRemoteAttachment } from "./import_jobs_mirror_node"
 import {
     type ParsedThreadImportDocument,
     buildThreadImportDocumentKey,
@@ -303,10 +304,6 @@ export const processImportJobThread = internalAction({
                 job.attachmentMode === "mirror"
                     ? MAX_ATTACHMENTS_PER_THREAD
                     : Number.POSITIVE_INFINITY
-            const mirrorRemoteAttachment =
-                job.attachmentMode === "mirror"
-                    ? (await import("./import_jobs_mirror_node")).mirrorRemoteAttachment
-                    : null
             const preparedMessages: Array<{
                 role: "user" | "assistant" | "system"
                 parts: Array<
@@ -349,7 +346,7 @@ export const processImportJobThread = internalAction({
 
                     for (const attachment of attachmentsToMirror) {
                         try {
-                            const mirrored = await mirrorRemoteAttachment!({
+                            const mirrored = await mirrorRemoteAttachment({
                                 ctx,
                                 authorId: job.authorId,
                                 url: attachment.url,
@@ -365,7 +362,10 @@ export const processImportJobThread = internalAction({
                             importedAttachmentCount += 1
                             remainingAttachmentSlots -= 1
                         } catch (error) {
-                            if (error instanceof Error && error.message === PDF_IMPORT_ERROR)
+                            if (
+                                error instanceof AttachmentStorageError ||
+                                (error instanceof Error && error.message === PDF_IMPORT_ERROR)
+                            )
                                 throw error
                             failedAttachmentCount += 1
                         }

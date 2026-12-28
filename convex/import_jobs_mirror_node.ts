@@ -1,119 +1,23 @@
 "use node"
 
-import {
-    IMAGE_COMPRESSION_STEPS,
-    MAX_COMPRESSIBLE_IMAGE_SIZE,
-    MAX_FILE_SIZE,
-    MAX_TOKENS_PER_FILE,
-    estimateTokenCount,
-    formatFileSizeLimit,
-    getCorrectMimeType,
-    getFileTypeInfo,
-    isImageMimeType,
-    isSupportedFile
-} from "@/lib/file_constants"
 import type { ActionCtx } from "./_generated/server"
 import { r2 } from "./attachments"
-import { compressImageBytesToWebpLimit } from "./lib/image_compression_node"
-import { ensureAttachmentFilename } from "./lib/thread_import_core"
-import { readResponseBytesWithinLimit } from "./lib/pdf_validation_node"
-import { isImportedPdf, PDF_IMPORT_ERROR } from "@/lib/import-attachment-policy"
+import {
+    ATTACHMENT_REJECTED_STATUS,
+    type AttachmentImportRequest,
+    type ImportedAttachment
+} from "./lib/attachment_import"
+import {
+    FAL_R2_INGEST_SIGNATURE_HEADER,
+    FAL_R2_INGEST_TIMESTAMP_HEADER,
+    signFalR2IngestBody
+} from "./lib/fal_r2_ingest"
+import { requireFalIngestConfig } from "./lib/image_generation/save_fal_images"
 
-const sanitizeKeySegment = (name: string) =>
-    name
-        .normalize("NFD")
-        .replace(
-            /\u0300|\u0301|\u0302|\u0303|\u0304|\u0305|\u0306|\u0307|\u0308|\u0309|\u030A|\u030B|\u030C|\u030D|\u030E|\u030F|\u0310|\u0311|\u0312|\u0313|\u0314|\u0315|\u0316|\u0317|\u0318|\u0319|\u031A|\u031B|\u031C|\u031D|\u031E|\u031F|\u0320|\u0321|\u0322|\u0323|\u0324|\u0325|\u0326|\u0327|\u0328|\u0329|\u032A|\u032B|\u032C|\u032D|\u032E|\u032F|\u0330|\u0331|\u0332|\u0333|\u0334|\u0335|\u0336|\u0337|\u0338|\u0339|\u033A|\u033B|\u033C|\u033D|\u033E|\u033F|\u0340|\u0341|\u0342|\u0343|\u0344|\u0345|\u0346|\u0347|\u0348|\u0349|\u034A|\u034B|\u034C|\u034D|\u034E|\u034F|\u0350|\u0351|\u0352|\u0353|\u0354|\u0355|\u0356|\u0357|\u0358|\u0359|\u035A|\u035B|\u035C|\u035D|\u035E|\u035F|\u0360|\u0361|\u0362|\u0363|\u0364|\u0365|\u0366|\u0367|\u0368|\u0369|\u036A|\u036B|\u036C|\u036D|\u036E|\u036F/g,
-            ""
-        )
-        .replace(/[^a-zA-Z0-9._-]/g, "-")
-        .replace(/-{2,}/g, "-")
-        .replace(/^-|-$/g, "")
-        .slice(0, 120) || "file"
+/** The storage Worker failed, rather than one attachment, so the import must not quietly go on. */
+export class AttachmentStorageError extends Error {}
 
-const compressImageToLimit = async ({
-    bytes,
-    fileName
-}: {
-    bytes: Uint8Array
-    fileName: string
-}) => {
-    const compressed = await compressImageBytesToWebpLimit({
-        bytes,
-        maxBytes: MAX_FILE_SIZE,
-        steps: IMAGE_COMPRESSION_STEPS,
-        errorLabel: "image"
-    })
-    const fileNameBase = fileName.replace(/\.[^.]+$/, "") || "attachment"
-
-    return {
-        bytes: compressed,
-        fileName: `${fileNameBase}.webp`,
-        mimeType: "image/webp"
-    }
-}
-
-const prepareImportedAttachmentForUpload = async ({
-    bytes,
-    fileName,
-    mimeType
-}: {
-    bytes: Uint8Array
-    fileName: string
-    mimeType?: string
-}) => {
-    if (!isSupportedFile(fileName, mimeType)) {
-        throw new Error(`Unsupported file type: ${fileName}`)
-    }
-
-    const fileTypeInfo = getFileTypeInfo(fileName, mimeType)
-    let preparedBytes = bytes
-    let preparedFileName = fileName
-    let preparedMimeType = getCorrectMimeType(fileName, mimeType)
-
-    if (fileTypeInfo.isVisionImage && preparedBytes.byteLength > MAX_FILE_SIZE) {
-        if (preparedBytes.byteLength > MAX_COMPRESSIBLE_IMAGE_SIZE) {
-            throw new Error(
-                `${fileName}: Image exceeds ${formatFileSizeLimit(MAX_COMPRESSIBLE_IMAGE_SIZE)} limit`
-            )
-        }
-
-        if (!mimeType || !isImageMimeType(mimeType)) {
-            throw new Error(`${fileName}: Unsupported image type`)
-        }
-
-        const compressed = await compressImageToLimit({
-            bytes: preparedBytes,
-            fileName
-        })
-        preparedBytes = compressed.bytes
-        preparedFileName = compressed.fileName
-        preparedMimeType = compressed.mimeType
-    }
-
-    if (preparedBytes.byteLength > MAX_FILE_SIZE) {
-        throw new Error(
-            `${preparedFileName}: File size exceeds ${formatFileSizeLimit(MAX_FILE_SIZE)} limit`
-        )
-    }
-
-    if (fileTypeInfo.isText && (!fileTypeInfo.isImage || fileTypeInfo.isSvg)) {
-        const textContent = new TextDecoder().decode(preparedBytes)
-        const tokenCount = estimateTokenCount(textContent)
-        if (tokenCount > MAX_TOKENS_PER_FILE) {
-            throw new Error(
-                `${preparedFileName}: File exceeds ${MAX_TOKENS_PER_FILE.toLocaleString()} token limit`
-            )
-        }
-    }
-
-    return {
-        bytes: preparedBytes,
-        fileName: preparedFileName,
-        mimeType: preparedMimeType
-    }
-}
-
+/** Has the Worker copy an attachment into R2. The file itself never reaches Convex. */
 export const mirrorRemoteAttachment = async ({
     ctx,
     authorId,
@@ -124,44 +28,52 @@ export const mirrorRemoteAttachment = async ({
     authorId: string
     url: string
     filename: string
-}) => {
-    if (isImportedPdf({ filename, url })) throw new Error(PDF_IMPORT_ERROR)
-    const response = await fetch(url, { signal: AbortSignal.timeout(30_000) })
-    if (!response.ok) {
-        throw new Error(`Failed to download attachment (${response.status})`)
-    }
-
-    const responseMimeType = response.headers.get("content-type") || undefined
-    if (isImportedPdf({ filename, url, mimeType: responseMimeType })) {
-        await response.body?.cancel()
-        throw new Error(PDF_IMPORT_ERROR)
-    }
-    const resolvedFileName = ensureAttachmentFilename({
-        fileNameHint: filename,
+}): Promise<ImportedAttachment> => {
+    const task: AttachmentImportRequest = {
+        purpose: "import-attachment",
         url,
-        mimeType: responseMimeType
-    })
-    const fileTypeInfo = getFileTypeInfo(resolvedFileName, responseMimeType)
-    const responseBytes = await readResponseBytesWithinLimit(
-        response,
-        fileTypeInfo.isVisionImage ? MAX_COMPRESSIBLE_IMAGE_SIZE : MAX_FILE_SIZE
-    )
-    const prepared = await prepareImportedAttachmentForUpload({
-        bytes: responseBytes,
-        fileName: resolvedFileName,
-        mimeType: responseMimeType
-    })
-    const key = `attachments/${authorId}/${Date.now()}-${crypto.randomUUID()}-${sanitizeKeySegment(prepared.fileName)}`
-
-    const storedKey = await r2.store(ctx, prepared.bytes, {
-        authorId,
-        key,
-        type: prepared.mimeType
-    })
-
-    return {
-        key: storedKey,
-        fileName: prepared.fileName,
-        fileType: prepared.mimeType
+        filename,
+        keyPrefix: `attachments/${authorId}/${Date.now()}-${crypto.randomUUID()}-`
     }
+    let response: Response
+    try {
+        const { endpoint, secret } = requireFalIngestConfig()
+        const body = JSON.stringify(task)
+        const signed = await signFalR2IngestBody(body, secret)
+        response = await fetch(new URL("/import-attachment", endpoint), {
+            method: "POST",
+            redirect: "manual",
+            headers: {
+                "Content-Type": "application/json",
+                [FAL_R2_INGEST_SIGNATURE_HEADER]: signed.signature,
+                [FAL_R2_INGEST_TIMESTAMP_HEADER]: signed.timestamp
+            },
+            body,
+            signal: AbortSignal.timeout(60_000)
+        })
+    } catch (error) {
+        console.error("[import] Attachment storage worker is unreachable", error)
+        throw new AttachmentStorageError("Attachments could not be saved. Please try again.")
+    }
+
+    if (response.status === ATTACHMENT_REJECTED_STATUS) {
+        throw new Error((await response.json()).error)
+    }
+    if (response.status !== 200) {
+        console.error("[import] Attachment storage worker failed", response.status)
+        throw new AttachmentStorageError("Attachments could not be saved. Please try again.")
+    }
+
+    const imported: ImportedAttachment = await response.json()
+    try {
+        await r2.syncMetadata(ctx, imported.key, { authorId })
+    } catch (error) {
+        console.error("[import] Attachment owner could not be recorded", error)
+        // Account deletion finds files by owner, so a file without one would never be removed.
+        await r2.deleteObject(ctx, imported.key).catch((cause) => {
+            console.error("[import] Attachment without an owner was left in storage", cause)
+        })
+        throw new AttachmentStorageError("Attachments could not be saved. Please try again.")
+    }
+    return imported
 }

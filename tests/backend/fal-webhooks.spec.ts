@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 import {
-    downloadFalImage,
     getFalNonImageBillingDisposition,
     verifyFalWebhookSignature
 } from "../../convex/fal_webhooks"
@@ -19,62 +18,6 @@ const bytesToBase64Url = (bytes: ArrayBuffer) =>
 describe("fal webhooks", () => {
     afterEach(() => {
         vi.unstubAllGlobals()
-    })
-
-    it("downloads fal media requesting identity encoding to reduce decode surface", async () => {
-        const fetchMock = vi.fn().mockResolvedValue(
-            new Response(new Uint8Array([1, 2, 3]), {
-                status: 200,
-                headers: {
-                    "content-type": "image/png"
-                }
-            })
-        )
-        vi.stubGlobal("fetch", fetchMock)
-
-        await expect(
-            downloadFalImage({
-                url: "https://v3b.fal.media/files/b/image.png",
-                contentType: "image/png"
-            })
-        ).resolves.toMatchObject({
-            bytes: new Uint8Array([1, 2, 3]),
-            contentType: "image/png",
-            extension: "png"
-        })
-
-        expect(fetchMock).toHaveBeenCalledWith("https://v3b.fal.media/files/b/image.png", {
-            headers: {
-                Accept: "image/png",
-                "Accept-Encoding": "identity"
-            }
-        })
-    })
-
-    it("retries a transient body-decode failure before succeeding", async () => {
-        const fetchMock = vi
-            .fn()
-            .mockRejectedValueOnce(new Error("error decoding response body"))
-            .mockResolvedValueOnce(
-                new Response(new Uint8Array([4, 5, 6]), {
-                    status: 200,
-                    headers: { "content-type": "image/png" }
-                })
-            )
-        vi.stubGlobal("fetch", fetchMock)
-
-        await expect(
-            downloadFalImage({
-                url: "https://v3b.fal.media/files/b/image.png",
-                contentType: "image/png"
-            })
-        ).resolves.toMatchObject({
-            bytes: new Uint8Array([4, 5, 6]),
-            contentType: "image/png",
-            extension: "png"
-        })
-
-        expect(fetchMock).toHaveBeenCalledTimes(2)
     })
 
     it("reconciles only Grok safety refusals", () => {

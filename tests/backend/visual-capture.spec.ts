@@ -4,20 +4,29 @@ import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest"
 import schema from "../../convex/schema"
 import { internal } from "../../convex/_generated/api"
 
-const { download, search, store, getUrl, getMetadata, deleteObject, deletionBlocker } = vi.hoisted(
-    () => ({
+const { download, search, store, send, syncMetadata, getMetadata, deleteObject, deletionBlocker } =
+    vi.hoisted(() => ({
         download: vi.fn(),
         search: vi.fn(),
         store: vi.fn(),
-        getUrl: vi.fn(),
+        send: vi.fn(),
+        syncMetadata: vi.fn(),
         getMetadata: vi.fn(),
         deleteObject: vi.fn(),
         deletionBlocker: vi.fn()
-    })
-)
+    }))
 vi.mock("../../convex/lib/visual_image_fetch_node", () => ({ fetchVisualImage: download }))
 vi.mock("../../src/lib/brave-image-search", () => ({ searchBraveImageCandidates: search }))
-vi.mock("../../convex/attachments", () => ({ r2: { store, getUrl, getMetadata, deleteObject } }))
+vi.mock("../../convex/attachments", () => ({
+    r2: {
+        config: { bucket: "bucket" },
+        client: { send },
+        store,
+        syncMetadata,
+        getMetadata,
+        deleteObject
+    }
+}))
 vi.mock("../../convex/lib/account_deletion_gate", () => ({
     getAccountDeletionBlockerForAction: deletionBlocker
 }))
@@ -108,7 +117,6 @@ it.each(["quick-look", "inspect"])(
                 )
             )
         ).toBe(true)
-        expect(getUrl).not.toHaveBeenCalled()
         expect(deletionBlocker).toHaveBeenCalledTimes(1)
         if (mode === "quick-look") {
             const message = await t.query(internal.visuals.getMessage, { messageDocId })
@@ -211,18 +219,22 @@ it.each([false, true])(
             })
         })
         getMetadata.mockResolvedValue({ authorId: "owner" })
-        getUrl.mockResolvedValue("https://assets.test/staged.webp")
         deletionBlocker.mockResolvedValue(blocked ? { status: "pending" } : null)
-        const originalFetch = globalThis.fetch
-        globalThis.fetch = vi.fn(async () => new Response(new Uint8Array(bytes)))
-        try {
-            await t.action(internal.visuals_node.resolveMessage, { messageDocId })
-            expect(deletionBlocker).toHaveBeenCalledTimes(1)
-            expect(store).toHaveBeenCalledTimes(blocked ? 0 : 3)
-            const saved = await t.query(internal.visuals.getMessage, { messageDocId })
-            expect(saved?.message.metadata.visualStatus).toBe(blocked ? "failed" : "ready")
-        } finally {
-            globalThis.fetch = originalFetch
-        }
+        await t.action(internal.visuals_node.resolveMessage, { messageDocId })
+        expect(deletionBlocker).toHaveBeenCalledTimes(1)
+        // R2 copies the staged objects itself, and each copy gets an owner.
+        expect(send.mock.calls.map(([{ input }]) => [input.CopySource, input.Key]).sort()).toEqual(
+            blocked
+                ? []
+                : [1, 2, 3].map((slot) => [
+                      `bucket/tool-outputs/owner/image-search/run/${slot}.webp`,
+                      `image-search/owner/run/${slot}.webp`
+                  ])
+        )
+        expect(
+            syncMetadata.mock.calls.map(([, key, { authorId }]) => [key, authorId]).sort()
+        ).toEqual(send.mock.calls.map(([{ input }]) => [input.Key, "owner"]).sort())
+        const saved = await t.query(internal.visuals.getMessage, { messageDocId })
+        expect(saved?.message.metadata.visualStatus).toBe(blocked ? "failed" : "ready")
     }
 )

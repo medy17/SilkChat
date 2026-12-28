@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const { getUserIdentityMock } = vi.hoisted(() => ({
     getUserIdentityMock: vi.fn()
@@ -25,7 +25,8 @@ vi.mock("../../convex/_generated/api", () => ({
     internal: { settings: { getUserSettingsInternal: "getUserSettingsInternal" } }
 }))
 
-import { transcribeAudio } from "../../convex/speech_to_text"
+import { handleTranscription } from "../../workers/fal-r2-ingest/src/transcription"
+import { transcribeAudio, transcriptionWorkerCallback } from "../../convex/speech_to_text"
 
 const transcribeAudioHandler = transcribeAudio as unknown as (
     ctx: {
@@ -43,141 +44,115 @@ const createCtx = (settings?: Record<string, unknown>) =>
         runQuery: vi.fn().mockResolvedValue(settings ?? { coreAIProviders: {} })
     }) as SpeechCtx
 
-const createAudioRequest = (audio?: Blob) => {
-    const formData = new FormData()
-    if (audio) formData.append("audio", audio, "audio.webm")
-
-    return new Request("https://example.com/transcribe", {
+const origin = "https://silkchat.dev"
+const env = { FAL_R2_INGEST_SECRET: "test-shared" }
+const callback = transcriptionWorkerCallback as unknown as typeof transcribeAudioHandler
+const requestTicket = () =>
+    transcribeAudioHandler(
+        createCtx(),
+        new Request("https://site.example/transcribe", {
+            method: "POST",
+            headers: { Origin: origin }
+        })
+    )
+async function upload(audio?: Blob) {
+    const { url, ticket } = await (await requestTicket()).json()
+    const form = new FormData()
+    if (audio) form.append("audio", audio, "voice.wav")
+    return new Request(url, {
         method: "POST",
-        body: formData
+        headers: {
+            Origin: origin,
+            "X-SilkChat-Transcription": JSON.stringify(ticket),
+            "Content-Length": String((audio?.size ?? 0) + 256)
+        },
+        body: form
     })
 }
-
-describe("transcribeAudio", () => {
-    beforeEach(() => {
-        getUserIdentityMock.mockReset()
-        vi.spyOn(console, "error").mockImplementation(() => {})
-        vi.spyOn(console, "warn").mockImplementation(() => {})
-        vi.spyOn(console, "log").mockImplementation(() => {})
-        vi.unstubAllGlobals()
-        Reflect.deleteProperty(process.env, "OPENROUTER_API_KEY")
-    })
-
-    it("returns 401 for unauthorized users", async () => {
+const wav = new Blob(["abc"], { type: "audio/wav" })
+const provider = vi.fn()
+beforeEach(() => {
+    getUserIdentityMock.mockReset().mockResolvedValue({ id: "user-1" })
+    provider.mockReset().mockResolvedValue(Response.json({ text: " hello world " }))
+    vi.stubEnv("OPENROUTER_API_KEY", "internal-key")
+    vi.stubEnv("FAL_R2_INGEST_SECRET", env.FAL_R2_INGEST_SECRET)
+    vi.stubEnv("FAL_R2_INGEST_URL", "https://worker.example/ingest")
+    vi.stubEnv("CONVEX_SITE_URL", "https://site.example")
+    vi.stubGlobal(
+        "fetch",
+        vi.fn((url: string, init: RequestInit) => {
+            if (url === "https://site.example/transcribe/worker")
+                return callback(createCtx(), new Request(url, init))
+            return provider(url, init)
+        })
+    )
+})
+afterEach(() => {
+    vi.unstubAllEnvs()
+    vi.unstubAllGlobals()
+})
+describe("voice input", () => {
+    it("requires authentication and configuration before issuing an upload ticket", async () => {
         getUserIdentityMock.mockResolvedValueOnce({ error: "Unauthorized" })
-
-        const response = await transcribeAudioHandler(createCtx(), createAudioRequest())
-
-        expect(response.status).toBe(401)
-        await expect(response.json()).resolves.toEqual({ error: "Unauthorized" })
+        expect((await requestTicket()).status).toBe(401)
+        vi.stubEnv("OPENROUTER_API_KEY", "")
+        expect((await requestTicket()).status).toBe(503)
     })
-
-    it("rejects missing audio files and oversized uploads before calling the provider", async () => {
-        getUserIdentityMock.mockResolvedValue({ id: "user-1" })
-        const fetchMock = vi.fn()
-        vi.stubGlobal("fetch", fetchMock)
-
-        const missingResponse = await transcribeAudioHandler(createCtx(), createAudioRequest())
-        expect(missingResponse.status).toBe(400)
-        await expect(missingResponse.json()).resolves.toEqual({
-            error: "No audio file provided"
-        })
-
-        const oversizedAudio = new Blob([new Uint8Array(25 * 1024 * 1024 + 1)], {
-            type: "audio/webm"
-        })
-        const largeResponse = await transcribeAudioHandler(
-            createCtx(),
-            createAudioRequest(oversizedAudio)
-        )
-        expect(largeResponse.status).toBe(400)
-        await expect(largeResponse.json()).resolves.toEqual({
-            error: "Audio file too large (max 25MB)"
-        })
-
-        const unsupportedResponse = await transcribeAudioHandler(
-            createCtx(),
-            createAudioRequest(new Blob(["abc"], { type: "audio/webm" }))
-        )
-        expect(unsupportedResponse.status).toBe(400)
-        await expect(unsupportedResponse.json()).resolves.toEqual({
-            error: "Unsupported transcription audio format. Please record again."
-        })
-        expect(fetchMock).not.toHaveBeenCalled()
+    it("rejects old uploads to Convex and never gives a browser ticket access to the app key", async () => {
+        const req = await upload(wav)
+        expect((await transcribeAudioHandler(createCtx(), req)).status).toBe(400)
+        const raw = req.headers.get("X-SilkChat-Transcription")!
+        expect(raw).not.toContain("internal-key")
+        const { timestamp, signature } = JSON.parse(raw)
+        expect(
+            (
+                await callback(
+                    createCtx(),
+                    new Request("https://site.example/transcribe/worker", {
+                        headers: {
+                            "X-SilkChat-Ingest-Timestamp": timestamp,
+                            "X-SilkChat-Ingest-Signature": signature
+                        }
+                    })
+                )
+            ).status
+        ).toBe(401)
+        req.headers.set("Origin", "https://other.example")
+        expect((await handleTranscription(req, env)).status).toBe(401)
+        expect(fetch).not.toHaveBeenCalled()
     })
-
-    it("returns a configuration error when no OpenRouter key is available", async () => {
-        getUserIdentityMock.mockResolvedValueOnce({ id: "user-1" })
-
-        const response = await transcribeAudioHandler(
-            createCtx(),
-            createAudioRequest(new Blob(["abc"], { type: "audio/wav" }))
-        )
-
-        expect(response.status).toBe(500)
-        await expect(response.json()).resolves.toEqual({
-            error: "Voice input service not configured."
-        })
+    it("rejects missing, oversized and unsupported recordings before sending audio upstream", async () => {
+        expect((await handleTranscription(await upload(), env)).status).toBe(400)
+        const req = await upload(wav)
+        req.headers.set("Content-Length", String(26 * 1024 * 1024))
+        expect((await handleTranscription(req, env)).status).toBe(413)
+        expect(
+            (
+                await handleTranscription(
+                    await upload(new Blob(["abc"], { type: "audio/webm" })),
+                    env
+                )
+            ).status
+        ).toBe(400)
+        expect(provider).not.toHaveBeenCalled()
     })
-
-    it("transcribes on the app's key even when the user has their own enabled", async () => {
-        process.env.OPENROUTER_API_KEY = "internal-key"
-        getUserIdentityMock.mockResolvedValueOnce({ id: "user-1" })
-        const fetchMock = vi
-            .fn()
-            .mockResolvedValue(
-                new Response(JSON.stringify({ text: "  hello world  " }), { status: 200 })
-            )
-        vi.stubGlobal("fetch", fetchMock)
-
-        const response = await transcribeAudioHandler(
-            createCtx({
-                coreAIProviders: {
-                    openrouter: {
-                        enabled: true,
-                        encryptedKey: "encrypted-key",
-                        usageMode: "priority"
-                    }
-                }
-            }),
-            createAudioRequest(new Blob(["abc"], { type: "audio/wav" }))
-        )
-
-        expect(response.status).toBe(200)
-        await expect(response.json()).resolves.toEqual({ text: "hello world" })
-        expect(fetchMock).toHaveBeenCalledTimes(1)
-
-        const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit]
+    it("only sends audio to OpenRouter, using the app key", async () => {
+        const res = await handleTranscription(await upload(wav), env)
+        expect(await res.json()).toEqual({ text: "hello world" })
+        expect(vi.mocked(fetch).mock.calls[0][1]?.body).toBeUndefined()
+        const [url, init] = provider.mock.calls[0]
         expect(url).toBe("https://openrouter.ai/api/v1/audio/transcriptions")
-        expect(init.method).toBe("POST")
-        expect(init.headers).toMatchObject({
-            Authorization: "Bearer internal-key",
-            "HTTP-Referer": "https://silkchat.dev",
-            "X-OpenRouter-Title": "SilkChat",
-            "X-OpenRouter-Categories": "general-chat"
-        })
-        const providerForm = init.body as FormData
-        expect(providerForm.get("model")).toBe("microsoft/mai-transcribe-2")
-        expect(providerForm.get("file")).toBeInstanceOf(Blob)
+        expect(init.headers.Authorization).toBe("Bearer internal-key")
+        expect(init.body.get("model")).toBe("microsoft/mai-transcribe-2")
+        expect(await init.body.get("file").text()).toBe("abc")
     })
-
     it.each([
-        [402, 500, "Transcription service temporarily unavailable"],
-        [429, 429, "Rate limit exceeded. Please try again later."]
-    ])("maps OpenRouter %i errors", async (providerStatus, expectedStatus, expectedError) => {
-        process.env.OPENROUTER_API_KEY = "internal-key"
-        getUserIdentityMock.mockResolvedValueOnce({ id: "user-1" })
-        vi.stubGlobal(
-            "fetch",
-            vi.fn().mockResolvedValue(new Response("provider error", { status: providerStatus }))
-        )
-
-        const response = await transcribeAudioHandler(
-            createCtx(),
-            createAudioRequest(new Blob(["abc"], { type: "audio/wav" }))
-        )
-
-        expect(response.status).toBe(expectedStatus)
-        await expect(response.json()).resolves.toEqual({ error: expectedError })
+        [402, 502],
+        [429, 429]
+    ])("maps provider status %i without disclosing its body", async (status, expected) => {
+        provider.mockResolvedValue(new Response("private", { status }))
+        const res = await handleTranscription(await upload(wav), env)
+        expect(res.status).toBe(expected)
+        expect(await res.text()).not.toContain("private")
     })
 })

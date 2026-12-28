@@ -52,7 +52,8 @@ const ZIP_MEDIA_TYPES = new Map<string, string>([
     [".pptx", "application/vnd.openxmlformats-officedocument.presentationml.presentation"]
 ])
 
-const UTF8_CHECK_CHUNK_BYTES = 256 * 1024
+/** What tells a file's type: how it starts and ends, and whether all of it is UTF-8 text. */
+export type ArtifactSignature = { head: Uint8Array; tail: Uint8Array; isText: boolean }
 
 const getExtension = (filename: string) => filename.toLowerCase().match(/\.[^.]+$/)?.[0] ?? ""
 
@@ -64,29 +65,14 @@ const hasZipSignature = (bytes: Uint8Array) =>
     startsWithBytes(bytes, [0x50, 0x4b, 0x05, 0x06]) ||
     startsWithBytes(bytes, [0x50, 0x4b, 0x07, 0x08])
 
-const isUtf8Text = (bytes: Uint8Array) => {
-    if (bytes.includes(0)) return false
-    const decoder = new TextDecoder("utf-8", { fatal: true })
-    try {
-        // In pieces, because decoding a large file whole can need twice its size again in memory.
-        for (let start = 0; start < bytes.length; start += UTF8_CHECK_CHUNK_BYTES) {
-            decoder.decode(bytes.subarray(start, start + UTF8_CHECK_CHUNK_BYTES), { stream: true })
-        }
-        decoder.decode()
-        return true
-    } catch {
-        return false
-    }
-}
-
 export const detectCodeExecutionArtifactMediaType = (
     filename: string,
-    bytes: Uint8Array
+    { head: bytes, tail, isText }: ArtifactSignature
 ): string | null => {
     const extension = getExtension(filename)
 
     if (TEXT_MEDIA_TYPES.has(extension)) {
-        return isUtf8Text(bytes) ? (TEXT_MEDIA_TYPES.get(extension) ?? null) : null
+        return isText ? (TEXT_MEDIA_TYPES.get(extension) ?? null) : null
     }
 
     if (extension === ".pdf") {
@@ -118,7 +104,7 @@ export const detectCodeExecutionArtifactMediaType = (
     if (extension === ".parquet") {
         return bytes.length >= 8 &&
             new TextDecoder().decode(bytes.slice(0, 4)) === "PAR1" &&
-            new TextDecoder().decode(bytes.slice(-4)) === "PAR1"
+            new TextDecoder().decode(tail) === "PAR1"
             ? "application/vnd.apache.parquet"
             : null
     }

@@ -1,22 +1,9 @@
-import { saveFalImages, getExtensionFromContentType } from "./lib/image_generation/save_fal_images"
-export { downloadFalImage } from "./lib/image_generation/save_fal_images"
+import { saveFalImages } from "./lib/image_generation/save_fal_images"
 import { internal } from "./_generated/api"
 import type { Id } from "./_generated/dataModel"
 import { type ActionCtx, httpAction } from "./_generated/server"
-import { r2 } from "./attachments"
-import {
-    FAL_R2_INGEST_SIGNATURE_HEADER,
-    FAL_R2_INGEST_TIMESTAMP_HEADER,
-    FAL_R2_INGEST_VERSION,
-    type FalR2IngestTask,
-    signFalR2IngestBody
-} from "./lib/fal_r2_ingest"
 import { getVariantIndexFromClientRequestId } from "./lib/image_generation/shared"
-import {
-    type FalGeneratedImage,
-    doesFalModelSettleAfterSafetyRejection,
-    parseFalImagePayload
-} from "./lib/models/fal"
+import { doesFalModelSettleAfterSafetyRejection, parseFalImagePayload } from "./lib/models/fal"
 
 const FAL_JWKS_URL = "https://rest.fal.ai/.well-known/jwks.json"
 const FAL_JWKS_CACHE_MS = 24 * 60 * 60 * 1000
@@ -230,48 +217,6 @@ const patchChatImageGenerationCard = async (
     })
 }
 
-const getFalR2IngestConfig = () => {
-    const endpoint = process.env.FAL_R2_INGEST_URL?.trim()
-    const secret = process.env.FAL_R2_INGEST_SECRET?.trim()
-    return endpoint && secret ? { endpoint, secret } : null
-}
-
-export const createFalR2IngestTasks = ({
-    jobId,
-    userId,
-    images
-}: {
-    jobId: Id<"imageGenerationJobs"> | string
-    userId: string
-    images: FalGeneratedImage[]
-}): FalR2IngestTask[] =>
-    images.map((image, index) => ({
-        sourceUrl: image.url,
-        storageKey: `generations/${userId}/${jobId}-${index + 1}-fal.${getExtensionFromContentType(image.contentType)}`,
-        ...(image.contentType ? { contentType: image.contentType } : {})
-    }))
-
-export const ingestFalImagesViaWorker = async (
-    tasks: FalR2IngestTask[],
-    config = getFalR2IngestConfig()
-) => {
-    if (!config) throw new Error("Fal R2 ingest worker is not configured")
-
-    const body = JSON.stringify({ version: FAL_R2_INGEST_VERSION, tasks })
-    const signed = await signFalR2IngestBody(body, config.secret)
-    const response = await fetch(config.endpoint, {
-        method: "POST",
-        headers: {
-            "Content-Type": "application/json",
-            [FAL_R2_INGEST_SIGNATURE_HEADER]: signed.signature,
-            [FAL_R2_INGEST_TIMESTAMP_HEADER]: signed.timestamp
-        },
-        body,
-        signal: AbortSignal.timeout(130_000)
-    })
-    if (!response.ok) throw new Error(`Fal R2 ingest worker returned ${response.status}`)
-}
-
 export const falImageWebhook = httpAction(async (ctx, request) => {
     const rawBody = await request.text()
     const isVerified = await verifyFalWebhookSignature({
@@ -380,64 +325,17 @@ export const falImageWebhook = httpAction(async (ctx, request) => {
         requestId: falRequestId
     })
 
-    const ingestConfig = getFalR2IngestConfig()
-    let workerTasks: FalR2IngestTask[] | undefined
-    if (ingestConfig) {
-        try {
-            const tasks = createFalR2IngestTasks({
-                jobId: job._id,
-                userId: job.userId,
-                images: result.images
-            })
-            await ingestFalImagesViaWorker(tasks, ingestConfig)
-            workerTasks = tasks
-        } catch (error) {
-            console.error("[fal webhook] Worker ingest failed; using Convex fallback", {
-                falRequestId,
-                jobId: job._id,
-                error
-            })
-        }
-    }
-
-    const generatedImageIds: Id<"generatedImages">[] = []
-    const failures: string[] = []
-
-    if (workerTasks) {
-        for (const task of workerTasks) {
-            try {
-                await r2.syncMetadata(ctx, task.storageKey, { authorId: job.userId })
-                const id: Id<"generatedImages"> = await ctx.runMutation(
-                    internal.images.insertGeneratedImage,
-                    {
-                        userId: job.userId,
-                        storageKey: task.storageKey,
-                        prompt: job.prompt,
-                        modelId: job.appModelId,
-                        aspectRatio: job.aspectRatio,
-                        resolution: job.resolution,
-                        transparentBackground: job.transparentBackground,
-                        referenceImageKeys: job.referenceImageKeys,
-                        generationJobId: job._id,
-                        falRequestId
-                    }
-                )
-                generatedImageIds.push(id)
-            } catch (error) {
-                failures.push(
-                    error instanceof Error ? error.message : "Unknown image metadata error"
-                )
-            }
-        }
-    } else {
-        const saved = await saveFalImages(ctx, job, job._id, falRequestId, result.images)
-        generatedImageIds.push(...saved.generatedImageIds)
-        failures.push(...saved.failures)
-    }
+    const { generatedImageIds, failures } = await saveFalImages(
+        ctx,
+        job,
+        job._id,
+        falRequestId,
+        result.images
+    )
 
     if (generatedImageIds.length === 0) {
         const error = failures[0] ?? "fal returned images, but none could be stored"
-        // Asset materialization failed after in-handler retries, but the generation
+        // Worker ingestion or metadata sync failed, but the generation
         // is real and billed. Persist the fal URLs so the user can retry the fetch;
         // do NOT refund or mark failed. Ack 200 so fal does not redeliver (which
         // would amplify load against an already-struggling upstream) — recovery is

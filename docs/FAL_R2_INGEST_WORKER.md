@@ -1,16 +1,33 @@
-# fal to R2 ingestion Worker
+# Media ingestion Worker
 
-The Worker keeps generated image and read-aloud bytes out of Convex. Convex sends signed requests,
-and the Worker streams each asset into the bound bucket. Convex records the resulting metadata after
-storage completes.
+Convex never relays media. It signs requests, checks permissions, and records metadata, while the
+bytes travel between the browser, the Worker, the sandbox, the provider, and R2. Convex egress and
+action memory are expensive, and a relay that works hides whatever broke the direct path.
 
-Read-aloud recordings use `tts/<userId>/<hash>-speech.wav`. The `generations/` prefix is reserved
-for generated images. Speech ticket validation is shared by Convex and the Worker, so prefix changes
-require deploying both.
+**There are no fallbacks.** If a direct path fails, the job fails visibly and gets fixed. Never add a
+branch that downloads or uploads the file through Convex instead.
 
-Image ingestion falls back to the existing Convex download-and-upload path when the Worker is
-disabled or its request fails. Read aloud requires the Worker and uses signed callbacks to exchange
-configuration and finalize metadata. The Worker owns no durable job state.
+| Media | Path | If it fails |
+|---|---|---|
+| Generated images | fal → Worker `/ingest` → R2 | The job is marked as failed to store and keeps its fal URLs, so the user can retry |
+| Read aloud | OpenRouter → Worker `/speech` → browser and R2 | The request fails |
+| Voice input | Browser → Worker `/transcribe` → OpenRouter | The request fails |
+| Imported attachments | Source → Worker `/import-attachment` → R2 | A bad file is skipped; a Worker failure fails the thread |
+| Uploads | Browser → R2, with a signed URL | The upload fails |
+| Sandbox files | Sandbox → R2, with a signed URL | The file is listed as an error beside the result |
+| Chosen search images | R2 → R2, with `CopyObject` | The message's visuals fail |
+| Images in chat history | The model provider fetches the public URL | The provider reports it |
+
+Some features still read a file in Convex because they work on its contents: shrinking search images
+and oversized reference images, private blurs, and counting PDF pages. Images for Ollama, and PDFs for
+custom providers in chat mode, are inlined because those APIs don't take URLs. Text files are read into
+the prompt, and account exports are assembled there. Images a chat model returns inline arrive inside
+its reply.
+
+Generated images use `generations/<userId>/<jobId>-<index>-fal.<extension>`. The key is the same on
+every attempt, so a retry reuses whatever already reached R2. Read-aloud recordings use
+`tts/<userId>/<hash>-speech.wav`. Request formats are shared by Convex and the Worker, so changing one
+requires deploying both. The Worker owns no durable job state.
 
 ## Configure an environment
 
@@ -44,7 +61,7 @@ FAL_R2_INGEST_SECRET="<same-environment-secret>"
 ```
 
 Push the environment and Convex backend using the repository's normal environment and deployment
-commands. Removing `FAL_R2_INGEST_URL` immediately restores the Convex-only path.
+commands. Missing credentials or a URL without the exact `/ingest` path blocks new fal submissions.
 
 ## Validate
 
@@ -55,7 +72,8 @@ bun run test
 ```
 
 After enabling it, generate an image and confirm the Worker handles one `/ingest` request, the image
-appears normally, and Convex logs do not contain the fallback message.
+appears normally, and the stored object key ends in `<jobId>-<index>-fal.<extension>`.
 
-The Worker accepts HTTPS sources under `*.fal.media`, follows at most three validated redirects,
-limits each streamed asset to 100 MiB, and gives the upstream request two minutes.
+For generated images the Worker accepts HTTPS sources under `*.fal.media`, follows at most three
+validated redirects, limits each streamed asset to 100 MiB, and gives the upstream request two
+minutes. Imported attachments can come from any public URL and follow the 15 MB upload limit.
