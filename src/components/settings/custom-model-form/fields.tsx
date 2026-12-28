@@ -53,6 +53,7 @@ export function CatalogModelPicker({
     searchPlaceholder = "Model name or ID",
     loadingMessage = "Loading models...",
     emptyMessage = "No models found",
+    onOpen,
     className,
     ...buttonProps
 }: {
@@ -73,11 +74,18 @@ export function CatalogModelPicker({
     searchPlaceholder?: string
     loadingMessage?: string
     emptyMessage?: string
+    onOpen?: () => void
 } & Pick<ComponentProps<typeof Button>, "className" | "variant" | "aria-label">) {
     const [open, setOpen] = useState(false)
 
     return (
-        <Popover open={open} onOpenChange={setOpen}>
+        <Popover
+            open={open}
+            onOpenChange={(next) => {
+                setOpen(next)
+                if (next) onOpen?.()
+            }}
+        >
             <PopoverTrigger asChild>
                 <Button
                     id={id}

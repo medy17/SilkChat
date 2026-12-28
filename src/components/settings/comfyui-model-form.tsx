@@ -19,7 +19,7 @@ import { IMAGE_RESOLUTION_OPTIONS } from "@/lib/image-generation-defaults"
 import { cn } from "@/lib/utils"
 import { useAction } from "convex/react"
 import { Unplug } from "lucide-react"
-import { useEffect, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 
 const EMPTY_MODEL: ComfyModelFormData = {
     name: "",
@@ -29,28 +29,30 @@ const EMPTY_MODEL: ComfyModelFormData = {
     enabled: true
 }
 
-// The workflows on the user's server, loaded once per form.
+// The workflows on the user's server. Opening the picker loads them again, for one that was just
+// saved in ComfyUI or a server that was just turned on.
 function useComfyWorkflows() {
     const listWorkflows = useAction(api.comfyui.listWorkflows)
     const [workflows, setWorkflows] = useState<ComfyWorkflowSummary[]>()
     const [error, setError] = useState<string | null>(null)
+    const isLoading = useRef(false)
 
-    useEffect(() => {
-        let cancelled = false
-        listWorkflows({})
-            .then((found) => {
-                if (!cancelled) setWorkflows(found)
-            })
-            .catch((caught: unknown) => {
-                if (cancelled) return
-                setError(getComfyErrorMessage(caught, "Couldn't load workflows from your server"))
-            })
-        return () => {
-            cancelled = true
+    const reload = useCallback(async () => {
+        if (isLoading.current) return
+        isLoading.current = true
+        try {
+            setWorkflows(await listWorkflows({}))
+            setError(null)
+        } catch (caught) {
+            setError(getComfyErrorMessage(caught, "Couldn't load workflows from your server"))
+        } finally {
+            isLoading.current = false
         }
     }, [listWorkflows])
 
-    return { workflows, error }
+    useEffect(() => void reload(), [reload])
+
+    return { workflows, error, reload }
 }
 
 // Laid out like the form for other custom models. What gets added is one of the server's
@@ -76,7 +78,7 @@ export function ComfyUIModelForm({
         enabled: initial.enabled
     })
     const [isSaving, setIsSaving] = useState(false)
-    const { workflows, error } = useComfyWorkflows()
+    const { workflows, error, reload } = useComfyWorkflows()
     const update = (patch: Partial<ComfyModelFormData>) =>
         setForm((prev) => ({ ...prev, ...patch }))
 
@@ -106,7 +108,11 @@ export function ComfyUIModelForm({
         catalog,
         searchPlaceholder: "Workflow name",
         loadingMessage: error ?? "Loading workflows...",
-        emptyMessage: "No workflows found"
+        emptyMessage:
+            workflows?.length === 0
+                ? "Save a workflow in ComfyUI to see it here"
+                : "No workflows found",
+        onOpen: () => void reload()
     }
 
     const save = async () => {
