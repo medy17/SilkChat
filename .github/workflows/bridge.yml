@@ -79,5 +79,6 @@ jobs:
                   GH_REPO: ${{ github.repository }}
               run: |
                   gh release create "$GITHUB_REF_NAME" SilkChatBridge.exe \
-                      --verify-tag --latest --generate-notes \
+                      --verify-tag --latest \
+                      --notes "Download SilkChatBridge.exe and follow the Ollama or ComfyUI guide in SilkChat." \
                       --title "SilkChat Bridge ${GITHUB_REF_NAME#bridge-v}"
