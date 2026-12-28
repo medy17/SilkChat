@@ -1,9 +1,12 @@
 #![windows_subsystem = "windows"]
 
+// What each system does its own way.
+#[cfg_attr(windows, path = "windows.rs")]
+#[cfg_attr(target_os = "macos", path = "macos.rs")]
+mod platform;
 mod runtime;
 mod settings;
 mod supervisor;
-mod windows;
 
 use settings::{Provider, Settings};
 use supervisor::{Report, State as ProviderState};
@@ -101,9 +104,9 @@ fn save(
     next.ollama.provider = ollama;
     next.comfyui.provider = comfyui;
     next.startup = startup;
-    windows::startup(startup).map_err(|e| e.to_string())?;
+    platform::startup(startup).map_err(|e| e.to_string())?;
     if let Err(e) = next.save(&bridge.home) {
-        let _ = windows::startup(current.startup);
+        let _ = platform::startup(current.startup);
         return Err(e.to_string());
     }
     bridge
@@ -124,11 +127,14 @@ fn open(app: &AppHandle) {
     let window =
         WebviewWindowBuilder::from_config(app, &app.config().app.windows[0]).and_then(|builder| {
             builder
-                .on_navigation(|url| url.host_str() == Some("tauri.localhost"))
+                // The window's own address, on macOS and then on Windows.
+                .on_navigation(|url| {
+                    url.scheme() == "tauri" || url.host_str() == Some("tauri.localhost")
+                })
                 .on_new_window(|url, _| {
                     // Links open in the browser, never in a window of ours.
                     if url.scheme() == "https" {
-                        windows::open_link(url.as_str());
+                        platform::open_link(url.as_str());
                     }
                     NewWindowResponse::Deny
                 })
@@ -163,8 +169,11 @@ fn main() {
                 app.handle().exit(0);
                 return Ok(());
             }
+            // Bridge lives in the menu bar, not the Dock.
+            #[cfg(target_os = "macos")]
+            app.set_activation_policy(tauri::ActivationPolicy::Accessory);
             let home = app.path().local_data_dir()?.join("SilkChat/Bridge");
-            std::fs::create_dir_all(&home)?;
+            platform::create_home(&home)?;
             let settings = Settings::load(&home)?;
             let status = supervisor::Status::default();
             let updates = supervisor::launch(home.clone(), settings.clone(), status.clone());
@@ -176,11 +185,15 @@ fn main() {
             });
             let show = MenuItem::with_id(app, "open", "Open SilkChat Bridge", true, None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
-            TrayIconBuilder::new()
-                .tooltip("SilkChat Bridge")
-                .icon(app.default_window_icon().unwrap().clone())
+            // macOS colors the icon to match the menu bar, and a click opens the menu there.
+            #[cfg(target_os = "macos")]
+            let tray = TrayIconBuilder::new()
+                .icon_templated(tauri::include_image!("icons/menu-bar.png"));
+            #[cfg(not(target_os = "macos"))]
+            let tray = TrayIconBuilder::new().icon(app.default_window_icon().unwrap().clone());
+            tray.tooltip("SilkChat Bridge")
                 .menu(&Menu::with_items(app, &[&show, &quit])?)
-                .show_menu_on_left_click(false)
+                .show_menu_on_left_click(cfg!(target_os = "macos"))
                 .on_menu_event(|app, event| match event.id.as_ref() {
                     "open" => open(app),
                     "quit" => app.exit(0),
@@ -200,12 +213,13 @@ fn main() {
         .build(tauri::generate_context!())
         .expect("Unable to initialize SilkChat Bridge");
 
-    app.run(|_, event| {
-        if let RunEvent::ExitRequested {
+    app.run(|_app, event| match event {
+        RunEvent::ExitRequested {
             code: None, api, ..
-        } = event
-        {
-            api.prevent_exit();
-        }
+        } => api.prevent_exit(),
+        // Opening Bridge again while it's running.
+        #[cfg(target_os = "macos")]
+        RunEvent::Reopen { .. } => open(_app),
+        _ => {}
     });
 }

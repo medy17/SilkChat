@@ -1,6 +1,6 @@
 {
     "productName": "SilkChat Bridge",
-    "version": "1.0.0",
+    "version": "1.1.0-beta.1",
     "identifier": "chat.silk.bridge",
     "build": {
         "frontendDist": "../dist/ui"
@@ -26,6 +26,6 @@
     },
     "bundle": {
         "active": false,
-        "icon": ["../../public/favicon.ico"]
+        "icon": ["../../public/favicon.ico", "icons/icon.png"]
     }
 }

@@ -3,8 +3,12 @@
 use std::{
     io,
     mem::size_of,
-    os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle},
-    process::Child,
+    os::windows::{
+        io::{AsRawHandle, FromRawHandle, OwnedHandle},
+        process::CommandExt,
+    },
+    path::Path,
+    process::{Child, Command},
     ptr,
 };
 use windows_sys::Win32::{
@@ -50,7 +54,23 @@ pub fn open_link(url: &str) {
     }
 }
 
-pub fn dpapi(mut data: Vec<u8>, encrypt: bool) -> io::Result<Vec<u8>> {
+pub fn create_home(home: &Path) -> io::Result<()> {
+    std::fs::create_dir_all(home)
+}
+
+pub fn encrypt(data: Vec<u8>) -> io::Result<Vec<u8>> {
+    dpapi(data, true)
+}
+
+pub fn decrypt(data: Vec<u8>) -> io::Result<Vec<u8>> {
+    dpapi(data, false)
+}
+
+pub fn hide_console(command: &mut Command) {
+    command.creation_flags(0x08000000); // CREATE_NO_WINDOW
+}
+
+fn dpapi(mut data: Vec<u8>, encrypt: bool) -> io::Result<Vec<u8>> {
     let input = CRYPT_INTEGER_BLOB {
         cbData: data.len() as u32,
         pbData: data.as_mut_ptr(),

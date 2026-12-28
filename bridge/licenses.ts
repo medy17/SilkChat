@@ -8,7 +8,9 @@ import {
     spdxText
 } from "../vite_plugins/third-party-licenses-plugin"
 
-const TARGET = "x86_64-pc-windows-msvc"
+// The Mac app has an Intel half too, with the same crates.
+const IS_MAC = process.platform === "darwin"
+const TARGET = IS_MAC ? "aarch64-apple-darwin" : "x86_64-pc-windows-msvc"
 
 // Crates published without their license file.
 const CRATE_TEXTS: Record<string, string[]> = {
@@ -17,14 +19,18 @@ const CRATE_TEXTS: Record<string, string[]> = {
     "webview2-com-sys": ["LICENSE"]
 }
 
+// The same goes for every crate from this repo, which macOS needs about a dozen of.
+const OBJC2_REPO = "https://github.com/madsmtm/objc2"
+
 // Linked into the executable without being crates of their own.
+const WEBVIEW2: LicenseSource = {
+    name: "Microsoft WebView2 SDK",
+    license: "BSD-3-Clause",
+    url: "https://www.nuget.org/packages/Microsoft.Web.WebView2",
+    texts: ["https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/1.0.3650.58/license"]
+}
 const LIBRARIES: LicenseSource[] = [
-    {
-        name: "Microsoft WebView2 SDK",
-        license: "BSD-3-Clause",
-        url: "https://www.nuget.org/packages/Microsoft.Web.WebView2",
-        texts: ["https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/1.0.3650.58/license"]
-    },
+    ...(IS_MAC ? [] : [WEBVIEW2]),
     {
         name: "Rust Standard Library",
         license: "MIT OR Apache-2.0",
@@ -65,14 +71,17 @@ export const listNativeLicenses = (cwd: string): LicenseSource[] => {
     )
     const crates = packages
         .filter(({ name, version, source }) => source && linked.has(`${name} v${version}`))
-        .map(({ name, version, license, repository, homepage, manifest_path }) => ({
-            name,
-            version,
-            license: license?.replace(/\s*\/\s*/g, " OR ") ?? "See license",
-            url: (repository ?? homepage ?? undefined)?.replace(/\.git$/, ""),
-            text: readLicenseFiles(path.dirname(manifest_path)),
-            texts: CRATE_TEXTS[name]
-        }))
+        .map(({ name, version, license, repository, homepage, manifest_path }) => {
+            const url = (repository ?? homepage ?? undefined)?.replace(/\.git$/, "")
+            return {
+                name,
+                version,
+                license: license?.replace(/\s*\/\s*/g, " OR ") ?? "See license",
+                url,
+                text: readLicenseFiles(path.dirname(manifest_path)),
+                texts: url === OBJC2_REPO ? ["LICENSE-MIT.txt"] : CRATE_TEXTS[name]
+            }
+        })
     if (crates.length === 0) throw new Error("Couldn't list the Rust crates")
     return [...crates, ...LIBRARIES]
 }

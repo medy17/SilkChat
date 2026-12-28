@@ -8,6 +8,7 @@ import { Switch } from "@/components/ui/switch"
 import { Scale } from "lucide-react"
 import { useEffect, useState } from "react"
 import type { BridgeApi, Report, Settings } from "./bridge"
+import { COMPUTER, TRAY } from "./platform"
 import { ProviderCard } from "./provider-card"
 
 const PROVIDERS = [
@@ -54,7 +55,7 @@ export function App({ api, initialSettings }: { api: BridgeApi; initialSettings:
                         SilkChat Bridge
                     </h1>
                     <p className="text-muted-foreground text-sm">
-                        Use the models on this PC in SilkChat.
+                        Use the models on this {COMPUTER} in SilkChat.
                     </p>
                 </div>
             </header>
@@ -88,8 +89,7 @@ export function App({ api, initialSettings }: { api: BridgeApi; initialSettings:
                             <div>
                                 <Label htmlFor="startup">Start at Sign-In</Label>
                                 <p className="mt-1 text-muted-foreground text-xs">
-                                    Bridge keeps running in the system tray after you close this
-                                    window.
+                                    Bridge keeps running in the {TRAY} after you close this window.
                                 </p>
                             </div>
                             <Switch

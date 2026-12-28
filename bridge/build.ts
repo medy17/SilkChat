@@ -1,9 +1,9 @@
 // Builds SilkChat Bridge, or part of it:
 //   bun run bridge:dev     the window in a browser, with a stand-in for the desktop side
 //   bun run bridge:test    the Rust tests
-//   bun run bridge:build   the .exe, in bridge/dist
+//   bun run bridge:build   the .exe, or the Mac app when run on a Mac, in bridge/dist
 import { execFileSync } from "node:child_process"
-import { copyFileSync } from "node:fs"
+import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { resolve } from "node:path"
 import tailwindcss from "@tailwindcss/vite"
 import react from "@vitejs/plugin-react"
@@ -58,6 +58,44 @@ const buildAssets = async () => {
 const cargo = (...args: string[]) =>
     execFileSync("cargo", [...args, "--release", "--locked"], { cwd: native, stdio: "inherit" })
 
+// One app for Apple chips and Intel. The signature is free and says nothing about who made it,
+// but Apple chips don't run anything without one.
+const buildMacApp = () => {
+    const run = (command: string, ...args: string[]) =>
+        execFileSync(command, args, { cwd: dist, stdio: "inherit" })
+    const targets = ["aarch64-apple-darwin", "x86_64-apple-darwin"]
+    for (const target of targets) cargo("build", "--target", target)
+
+    const app = resolve(dist, "SilkChat Bridge.app")
+    const contents = resolve(app, "Contents")
+    const iconset = resolve(dist, "icon.iconset")
+    rmSync(app, { recursive: true, force: true })
+    for (const folder of [resolve(contents, "MacOS"), resolve(contents, "Resources"), iconset]) {
+        mkdirSync(folder, { recursive: true })
+    }
+    run(
+        "lipo",
+        "-create",
+        ...targets.map((target) => resolve(native, "target", target, "release/silkchat-bridge")),
+        "-output",
+        resolve(contents, "MacOS/silkchat-bridge")
+    )
+    for (const size of [16, 32, 128, 256, 512]) {
+        for (const scale of [1, 2]) {
+            const pixels = String(size * scale)
+            const file = `icon_${size}x${size}${scale === 2 ? "@2x" : ""}.png`
+            const icon = resolve(native, "icons/icon.png")
+            run("sips", "-z", pixels, pixels, icon, "--out", resolve(iconset, file))
+        }
+    }
+    run("iconutil", "-c", "icns", iconset, "-o", resolve(contents, "Resources/icon.icns"))
+    const { version } = JSON.parse(readFileSync(resolve(native, "tauri.conf.json"), "utf8"))
+    const info = readFileSync(resolve(root, "mac/Info.plist"), "utf8")
+    writeFileSync(resolve(contents, "Info.plist"), info.replaceAll("VERSION", version))
+    run("codesign", "--force", "--sign", "-", app)
+    run("ditto", "-c", "-k", "--keepParent", app, resolve(dist, "SilkChatBridge-Mac.zip"))
+}
+
 const mode = process.argv[2] ?? "build"
 if (mode === "dev") {
     const server = await createServer({
@@ -71,11 +109,15 @@ if (mode === "dev") {
     cargo("test")
 } else if (mode === "build") {
     await buildAssets()
-    cargo("build")
-    copyFileSync(
-        resolve(native, "target/release/silkchat-bridge.exe"),
-        resolve(dist, "SilkChatBridge.exe")
-    )
+    if (process.platform === "darwin") {
+        buildMacApp()
+    } else {
+        cargo("build")
+        copyFileSync(
+            resolve(native, "target/release/silkchat-bridge.exe"),
+            resolve(dist, "SilkChatBridge.exe")
+        )
+    }
 } else {
     throw new Error(`Unknown mode: ${mode}. Use dev, test or build.`)
 }

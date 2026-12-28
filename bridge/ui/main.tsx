@@ -4,6 +4,7 @@ import { StrictMode } from "react"
 import { createRoot } from "react-dom/client"
 import { App } from "./app"
 import { connect } from "./bridge"
+import { TRAY } from "./platform"
 
 const dark = matchMedia("(prefers-color-scheme: dark)")
 const applyTheme = () => document.documentElement.classList.toggle("dark", dark.matches)
@@ -25,8 +26,7 @@ start().then(
     () =>
         root.render(
             <p role="alert" className="p-5 text-sm">
-                Your settings couldn't be loaded. Quit Bridge from the system tray and open it
-                again.
+                Your settings couldn't be loaded. Quit Bridge from the {TRAY} and open it again.
             </p>
         )
 )

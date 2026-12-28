@@ -1,7 +1,8 @@
 # SilkChat Bridge
 
-A Windows tray app that lets SilkChat use the Ollama and ComfyUI on someone's own PC. It checks a
-key on every request, passes on only what SilkChat needs, and runs the Cloudflare tunnel.
+A tray app for Windows, and a menu bar app for Macs, that lets SilkChat use the Ollama and ComfyUI on
+someone's own computer. It checks a key on every request, passes on only what SilkChat needs, and runs
+the Cloudflare tunnel.
 
 People set it up with the guides under Settings → AI Setup → Providers
 ([bridge-steps.tsx](../src/components/settings/bridge-steps.tsx)). Both link to
@@ -14,10 +15,11 @@ the `.exe` in the latest GitHub release.
 | `bun run bridge:dev` | Opens the window in a browser with a stand-in backend, for UI work |
 | `bun run bridge:test` | Runs the Rust tests |
 | `bun run test tests/bridge` | Runs the proxy tests |
-| `bun run bridge:build` | Builds `bridge/dist/SilkChatBridge.exe` |
+| `bun run bridge:build` | Builds `SilkChatBridge.exe`, or `SilkChatBridge-Mac.zip` on a Mac, in `bridge/dist` |
 
-`bridge:test` and `bridge:build` need Windows, stable Rust for MSVC, and the Visual Studio C++ Build
-Tools.
+`bridge:test` and `bridge:build` need stable Rust and a C++ toolchain: the Visual Studio C++ Build
+Tools on Windows, or Xcode's command line tools on a Mac. A Mac also needs
+`rustup target add aarch64-apple-darwin x86_64-apple-darwin`, because the app runs on both kinds.
 
 `BRIDGE_RETURN_ADDRESS` is the server finished ComfyUI images are reported to (its `.convex.site`
 address). GitHub has it as a secret and builds it into releases. A build without it asks for a Return
@@ -33,13 +35,30 @@ Address, which the ComfyUI guide shows on every site but silkchat.dev.
 release. The guides link to whichever release GitHub marks as latest, so a release of anything else in
 this repo needs `--latest=false`.
 
+A version with a suffix, such as `1.1.0-beta.1`, is released as a test version. The guides don't link
+to it.
+
+## Macs
+
+macOS refuses apps that a browser downloaded unless their maker pays Apple for a certificate, which we
+don't. `curl` doesn't mark what it downloads, so people install Bridge with one line in Terminal:
+
+```
+curl -fsSL https://github.com/medy17/SilkChat/releases/latest/download/install-mac.sh | sh
+```
+
+The same line updates it. [install.sh](./mac/install.sh) is that script, and
+[test.sh](./mac/test.sh) installs and tries each build on GitHub's Mac, with a screenshot in the run's
+artifacts.
+
 ## Layout
 
 - `ui/`: the window. It reuses SilkChat's components and theme. `bridge.ts` holds the calls to the
   desktop side.
 - `src-tauri/src/`: the desktop side. `supervisor.rs` runs the proxies and tunnels and writes the
   statuses, `settings.rs` stores and checks settings, `runtime.rs` downloads Bun and cloudflared, and
-  `windows.rs` covers encryption, sign-in startup, and stopping child processes.
+  `windows.rs` and `macos.rs` cover what each system does its own way: protecting settings, starting at
+  sign-in, and stopping child processes.
 - `proxy/`: what answers SilkChat, bundled to one file that Bun runs, one process per provider.
   - `ollama.ts` allows listing models, reading one, and chatting.
   - `comfyui/` turns saved workflows into ones ComfyUI can run (`graph.ts`), finds their settings
@@ -54,9 +73,10 @@ this repo needs `--latest=false`.
 | Ollama | `127.0.0.1:11435` | 11434 |
 | ComfyUI | `127.0.0.1:11436` | 8188 |
 
-- Settings, keys, and unfinished jobs are in `%LOCALAPPDATA%\SilkChat\Bridge`. Settings are encrypted
-  for the Windows user.
+- Settings, keys, and unfinished jobs are in `%LOCALAPPDATA%\SilkChat\Bridge` on Windows, where
+  settings are encrypted for the user. On a Mac they're in
+  `~/Library/Application Support/SilkChat/Bridge`, which only that user can open.
 - Bun and cloudflared are downloaded on first use and checked against the hashes in `runtime.rs`.
   Update the URL, filename, and hashes together.
-- To update Bridge, quit it from the tray (or run it with `--quit`), replace the `.exe`, and open it.
+- To update Bridge on Windows, quit it from the tray (or run it with `--quit`), replace the `.exe`, and open it.
   If it moved, switch Start at Sign-In off and on again.

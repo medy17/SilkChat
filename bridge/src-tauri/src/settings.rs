@@ -1,4 +1,4 @@
-use crate::windows;
+use crate::platform;
 use serde::{Deserialize, Serialize};
 use std::{fs, io, path::Path};
 
@@ -51,7 +51,7 @@ impl Settings {
     pub fn load(home: &Path) -> io::Result<Self> {
         match fs::read(home.join("settings.dat")) {
             Ok(bytes) => {
-                let settings: Self = serde_json::from_slice(&windows::dpapi(bytes, false)?)?;
+                let settings: Self = serde_json::from_slice(&platform::decrypt(bytes)?)?;
                 if settings.ollama.key.is_empty()
                     || settings.comfyui.key.is_empty()
                     || settings.ollama.key == settings.comfyui.key
@@ -75,7 +75,7 @@ impl Settings {
 
     pub fn save(&self, home: &Path) -> io::Result<()> {
         let temp = home.join("settings.tmp");
-        fs::write(&temp, windows::dpapi(serde_json::to_vec(self)?, true)?)?;
+        fs::write(&temp, platform::encrypt(serde_json::to_vec(self)?)?)?;
         fs::rename(temp, home.join("settings.dat"))
     }
 }

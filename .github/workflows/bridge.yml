@@ -21,7 +21,18 @@ permissions:
 
 jobs:
     build:
-        runs-on: windows-2025
+        strategy:
+            fail-fast: false
+            matrix:
+                include:
+                    - system: Windows
+                      runner: windows-2025
+                      file: SilkChatBridge.exe
+                    - system: Mac
+                      runner: macos-15
+                      file: SilkChatBridge-Mac.zip
+        name: ${{ matrix.system }}
+        runs-on: ${{ matrix.runner }}
         timeout-minutes: 30
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -51,14 +62,25 @@ jobs:
             # Bridge needs none of the install scripts, and one of them fails under PowerShell.
             - run: bun install --frozen-lockfile --ignore-scripts
             - run: bun run test tests/bridge
+            - name: Add the Intel half of the Mac app
+              if: matrix.system == 'Mac'
+              run: rustup target add x86_64-apple-darwin
             - run: bun run bridge:test
             - run: bun run bridge:build
               env:
                   BRIDGE_RETURN_ADDRESS: ${{ secrets.BRIDGE_RETURN_ADDRESS }}
+            - name: Try the Mac app
+              if: matrix.system == 'Mac'
+              run: bash bridge/mac/test.sh
+            - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              if: matrix.system == 'Mac' && !cancelled()
+              with:
+                  name: mac-screenshot
+                  path: bridge/dist/screen.png
             - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
               with:
-                  name: SilkChatBridge
-                  path: bridge/dist/SilkChatBridge.exe
+                  name: SilkChatBridge-${{ matrix.system }}
+                  path: bridge/dist/${{ matrix.file }}
                   if-no-files-found: error
 
     # On its own, so nothing that installs or builds packages can write to the repo.
@@ -70,15 +92,28 @@ jobs:
         permissions:
             contents: write
         steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
             - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
               with:
-                  name: SilkChatBridge
+                  pattern: SilkChatBridge-*
+                  merge-multiple: true
+            # Its installer gets this release, even when it isn't the latest one.
+            - run: sed "s|releases/latest/download/SilkChatBridge|releases/download/$GITHUB_REF_NAME/SilkChatBridge|" bridge/mac/install.sh > install-mac.sh
             - name: Publish the release
               env:
                   GH_TOKEN: ${{ github.token }}
                   GH_REPO: ${{ github.repository }}
               run: |
-                  gh release create "$GITHUB_REF_NAME" SilkChatBridge.exe \
-                      --verify-tag --latest \
-                      --notes "Download SilkChatBridge.exe and follow the Ollama or ComfyUI guide in SilkChat." \
+                  # The guides link to the latest release, which a test version such as
+                  # 1.1.0-beta.1 must not become.
+                  case "$GITHUB_REF_NAME" in
+                      bridge-v*-*) kind="--prerelease --latest=false" ;;
+                      *) kind="--latest" ;;
+                  esac
+                  gh release create "$GITHUB_REF_NAME" \
+                      SilkChatBridge.exe SilkChatBridge-Mac.zip install-mac.sh \
+                      --verify-tag $kind \
+                      --notes "On Windows, download SilkChatBridge.exe. On a Mac, run \`curl -fsSL https://github.com/$GH_REPO/releases/download/$GITHUB_REF_NAME/install-mac.sh | sh\` in Terminal. Then follow the Ollama or ComfyUI guide in SilkChat." \
                       --title "SilkChat Bridge ${GITHUB_REF_NAME#bridge-v}"

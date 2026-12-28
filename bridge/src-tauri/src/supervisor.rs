@@ -1,13 +1,12 @@
 use crate::{
+    platform::{self, Job},
     runtime::{self, Result},
     settings::{Connection, Settings},
-    windows::Job,
 };
 use serde::Serialize;
 use serde_json::json;
 use std::{
     io::{self, BufRead, BufReader, Write},
-    os::windows::process::CommandExt,
     path::{Path, PathBuf},
     process::{Child, Command, Stdio},
     sync::{mpsc, Arc, Mutex},
@@ -35,7 +34,8 @@ pub struct Report {
 pub type Status = Arc<Mutex<[Report; 2]>>;
 
 struct Running {
-    _job: Job,
+    // Only empty while it's being stopped.
+    job: Option<Job>,
     proxy: Child,
     tunnel: Option<Child>,
     registered: mpsc::Receiver<()>,
@@ -43,8 +43,8 @@ struct Running {
 
 fn command(home: &Path, binary: &str) -> Command {
     let mut cmd = Command::new(home.join(binary));
+    platform::hide_console(&mut cmd);
     cmd.current_dir(home)
-        .creation_flags(0x08000000) // CREATE_NO_WINDOW
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null());
@@ -55,14 +55,23 @@ impl Running {
     fn start(home: &Path, name: &str, connection: &Connection) -> Result<Self> {
         let p = &connection.provider;
         let job = Job::new()?;
-        let mut proxy = command(home, runtime::BUN)
+        let mut proxy = command(home, runtime::BUN.file)
             .args(["--no-env-file", "worker.js"])
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .spawn()?;
         job.attach(&mut proxy)?;
+        let (registered, events) = mpsc::channel();
+        // From here on, returning early stops what has started.
+        let mut running = Self {
+            job: Some(job),
+            proxy,
+            tunnel: None,
+            registered: events,
+        };
         let config = json!({"provider": name, "port": p.port, "key": connection.key, "webhookOrigin": p.webhook_origin()});
-        proxy
+        running
+            .proxy
             .stdin
             .take()
             .unwrap()
@@ -71,7 +80,7 @@ impl Running {
         // Never attach a public tunnel to an occupied port. Only this child's
         // successful bind can release the connector startup below.
         let (ready, rx) = mpsc::channel();
-        let stdout = proxy.stdout.take().unwrap();
+        let stdout = running.proxy.stdout.take().unwrap();
         thread::spawn(move || {
             let mut stream = BufReader::new(stdout);
             let mut line = String::new();
@@ -83,11 +92,8 @@ impl Running {
         rx.recv_timeout(Duration::from_secs(10))
             .map_err(|_| "Couldn't start. Another app may be using its port.")?;
 
-        let (registered, events) = mpsc::channel();
-        let tunnel = if p.tunnel.is_empty() {
-            None
-        } else {
-            let mut cmd = command(home, runtime::CLOUDFLARED);
+        if !p.tunnel.is_empty() {
+            let mut cmd = command(home, runtime::CLOUDFLARED.file);
             cmd.args(["--no-autoupdate", "tunnel"])
                 .env_remove("TUNNEL_TOKEN")
                 .env_remove("TUNNEL_TOKEN_FILE");
@@ -97,7 +103,7 @@ impl Running {
                 cmd.env("TUNNEL_TOKEN", &p.tunnel);
             }
             let mut child = cmd.arg("run").stderr(Stdio::piped()).spawn()?;
-            job.attach(&mut child)?;
+            running.job.as_ref().unwrap().attach(&mut child)?;
             let stderr = child.stderr.take().unwrap();
             thread::spawn(move || {
                 for line in BufReader::new(stderr)
@@ -109,19 +115,25 @@ impl Running {
                     }
                 }
             });
-            Some(child)
-        };
-        Ok(Self {
-            _job: job,
-            proxy,
-            tunnel,
-            registered: events,
-        })
+            running.tunnel = Some(child);
+        }
+        Ok(running)
     }
 
     fn exited(&mut self) -> bool {
         let finished = |child: &mut Child| !matches!(child.try_wait(), Ok(None));
         finished(&mut self.proxy) || self.tunnel.as_mut().is_some_and(finished)
+    }
+}
+
+impl Drop for Running {
+    fn drop(&mut self) {
+        // Their ports are free again once both are gone.
+        drop(self.job.take());
+        let _ = self.proxy.wait();
+        if let Some(tunnel) = self.tunnel.as_mut() {
+            let _ = tunnel.wait();
+        }
     }
 }
 
@@ -227,4 +239,30 @@ pub fn launch(home: PathBuf, mut settings: Settings, status: Status) -> mpsc::Se
         }
     });
     tx
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn nothing_outlives_its_job() {
+        let mut cmd = if cfg!(windows) {
+            let mut ping = Command::new("ping");
+            ping.args(["-n", "60", "127.0.0.1"]);
+            ping
+        } else {
+            let mut sleep = Command::new("sleep");
+            sleep.arg("60");
+            sleep
+        };
+        let started = Instant::now();
+        let job = Job::new().unwrap();
+        let mut child = cmd.stdout(Stdio::null()).spawn().unwrap();
+        job.attach(&mut child).unwrap();
+        assert!(matches!(child.try_wait(), Ok(None)));
+        drop(job);
+        child.wait().unwrap();
+        assert!(started.elapsed() < Duration::from_secs(30));
+    }
 }
