@@ -33,6 +33,7 @@ filter uses `no-matches`.
 | `no-matches.webp` | Looking through binoculars | Library, Files, theme, and chat searches |
 | `no-files.webp` | Peering into an empty cardboard box | Files, and the Library archive |
 | `no-memories.webp` | Thinking, with a pencil and a blank notebook | Memory |
+| `no-models.webp` | Holding up a plug in a tangle of colored cables | Custom LLMs and ComfyUI models |
 | `mascot/*.webp` | Head and shoulders, cut into layers | `PandaMascot` in a new chat |
 
 Scenes render through `StatusPage` (`src/components/status-page.tsx`) and spots through
@@ -101,6 +102,8 @@ The scenes used so far:
   puzzled
 - **`no-memories`:** she sits with a blank open notebook on her lap, tapping a pencil against her chin
   and looking up, deep in thought
+- **`no-models`:** she sits in a loose tangle of thick colored cables, holding up the plug at the end of
+  one and looking at it, curious and a little puzzled
 
 ## The puppet
 

@@ -8,7 +8,7 @@ export function EmptyStateArtwork({
     scene,
     className
 }: {
-    scene: "no-images" | "no-matches" | "no-files" | "no-memories"
+    scene: "no-images" | "no-matches" | "no-files" | "no-memories" | "no-models"
     className?: string
 }) {
     return (

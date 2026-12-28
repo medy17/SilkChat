@@ -1,3 +1,4 @@
+import { EmptyStateArtwork } from "@/components/empty-state-artwork"
 import { ComfyUIModelForm } from "@/components/settings/comfyui-model-form"
 import { EditModelButtons, ModelRow } from "@/components/settings/model-row"
 import { SectionView, StatusDot } from "@/components/settings/settings-section"
@@ -65,9 +66,13 @@ export function ComfyUIModelsSection({
             onBack={onBack}
         >
             {models.length === 0 && !isAdding && (
-                <p className="text-muted-foreground text-sm">
-                    Add a workflow from your server to use it in SilkScreen.
-                </p>
+                <div className="rounded-lg border px-6 py-8 text-center">
+                    <EmptyStateArtwork scene="no-models" />
+                    <p className="mt-4 font-medium">No models yet</p>
+                    <p className="mt-1 text-muted-foreground text-sm">
+                        Add a workflow from your server to use it in SilkScreen.
+                    </p>
+                </div>
             )}
 
             {isAdding && (

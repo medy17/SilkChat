@@ -1,4 +1,5 @@
 import { ComfyUIIcon, OllamaIcon, OpenRouterIcon } from "@/components/brand-icons"
+import { EmptyStateArtwork } from "@/components/empty-state-artwork"
 import { ModelCostIndicator } from "@/components/model-cost-indicator"
 import { ModelExpiryBadge } from "@/components/model-expiry-badge"
 import { getProviderIcon } from "@/components/model-picker-icons"
@@ -393,12 +394,11 @@ export function ModelsSettingsContent({
                     favoriteNames.length - FAVORITE_PREVIEW_NAMES
                 } more`
               : favoriteNames.join(", ")
-    const customMeta =
-        customModels.length > 0
-            ? countModels(customModels.length)
-            : hasOpenRouter
-              ? "Add any model from OpenRouter's catalog"
-              : "Set up OpenRouter BYOK to add any model from its catalog"
+    const addCustomHint =
+        providerOptions.length > 0
+            ? "Add a model from OpenRouter, Ollama, or another provider"
+            : "Set up OpenRouter, Ollama, or another provider to add its models"
+    const customMeta = customModels.length > 0 ? countModels(customModels.length) : addCustomHint
     const comfyMeta =
         comfyModels.length === 0
             ? "Add a workflow from your server"
@@ -478,11 +478,11 @@ export function ModelsSettingsContent({
             onBack={toOverview}
         >
             {customModels.length === 0 && !isAdding && (
-                <p className="text-muted-foreground text-sm">
-                    {hasOpenRouter
-                        ? "Add any model from OpenRouter's catalog."
-                        : "Set up OpenRouter BYOK to add any model from its catalog."}
-                </p>
+                <div className="rounded-lg border px-6 py-8 text-center">
+                    <EmptyStateArtwork scene="no-models" />
+                    <p className="mt-4 font-medium">No models yet</p>
+                    <p className="mt-1 text-muted-foreground text-sm">{addCustomHint}.</p>
+                </div>
             )}
 
             {isAdding && (
