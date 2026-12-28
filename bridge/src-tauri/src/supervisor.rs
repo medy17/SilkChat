@@ -41,7 +41,7 @@ struct Running {
     registered: mpsc::Receiver<()>,
 }
 
-fn command(home: &Path, binary: &str) -> Command {
+pub fn command(home: &Path, binary: &str) -> Command {
     let mut cmd = Command::new(home.join(binary));
     platform::hide_console(&mut cmd);
     cmd.current_dir(home)
@@ -102,7 +102,13 @@ impl Running {
             } else {
                 cmd.env("TUNNEL_TOKEN", &p.tunnel);
             }
-            let mut child = cmd.arg("run").stderr(Stdio::piped()).spawn()?;
+            cmd.arg("run");
+            // Tunnels made in Cloudflare's dashboard are told there where to send requests.
+            if !p.address.is_empty() {
+                let port = if name == "Ollama" { 11435 } else { 11436 };
+                cmd.args(["--url", &format!("http://127.0.0.1:{port}")]);
+            }
+            let mut child = cmd.stderr(Stdio::piped()).spawn()?;
             running.job.as_ref().unwrap().attach(&mut child)?;
             let stderr = child.stderr.take().unwrap();
             thread::spawn(move || {

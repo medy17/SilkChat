@@ -620,6 +620,8 @@ function SelfHostedProviderCard({
     guideTo,
     requiresKey = false,
     provider,
+    bridgeAddress,
+    onBridgeAddressUsed,
     onSave
 }: {
     id: string
@@ -631,6 +633,9 @@ function SelfHostedProviderCard({
     guideTo: "/settings/ollama-guide" | "/settings/comfyui-guide"
     requiresKey?: boolean
     provider?: Pick<CustomProviderSettings, "enabled" | "endpoint" | "encryptedKey">
+    // Set when SilkChat Bridge opened this page. It copied the key too.
+    bridgeAddress?: string
+    onBridgeAddressUsed: () => void
     // null removes the saved server and key.
     onSave: (update: SelfHostedProviderUpdate | null, message: string) => Promise<void>
 }) {
@@ -639,13 +644,22 @@ function SelfHostedProviderCard({
     const hasExistingKey = Boolean(provider?.encryptedKey)
 
     // "setup" is switching on with no server saved; "edit" changes the server or key.
-    const [editMode, setEditMode] = useState<"setup" | "edit" | null>(null)
-    const [endpoint, setEndpoint] = useState(savedEndpoint)
+    const [editMode, setEditMode] = useState<"setup" | "edit" | null>(
+        bridgeAddress ? (savedEndpoint ? "edit" : "setup") : null
+    )
+    const [endpoint, setEndpoint] = useState(
+        bridgeAddress ? `https://${bridgeAddress}` : savedEndpoint
+    )
     const [newKey, setNewKey] = useState("")
-    const [replacingKey, setReplacingKey] = useState(false)
+    const [replacingKey, setReplacingKey] = useState(Boolean(bridgeAddress))
     // Removing the saved key, for a server that doesn't need one.
     const [removingKey, setRemovingKey] = useState(false)
     const [pending, setPending] = useState(false)
+
+    // Focusing also scrolls down to this card.
+    useEffect(() => {
+        if (bridgeAddress) document.getElementById(`${id}-key`)?.focus()
+    }, [bridgeAddress, id])
 
     // Opening reads the saved URL; closing after a save would only see the pre-save one.
     const openEditor = (mode: "setup" | "edit") => {
@@ -658,6 +672,7 @@ function SelfHostedProviderCard({
         setNewKey("")
         setReplacingKey(false)
         setRemovingKey(false)
+        if (bridgeAddress) onBridgeAddressUsed()
     }
 
     const save = async (update: SelfHostedProviderUpdate | null, message: string) => {
@@ -774,11 +789,13 @@ function SelfHostedProviderCard({
                         value={newKey}
                         onChange={setNewKey}
                         placeholder={
-                            requiresKey && !keptKey
-                                ? "Copy it from SilkChat Bridge"
-                                : replacingKey && !removingKey
-                                  ? "Leave empty to keep the saved key"
-                                  : "Leave empty if your server has no key"
+                            bridgeAddress
+                                ? "Paste the key that Bridge copied"
+                                : requiresKey && !keptKey
+                                  ? "Copy it from SilkChat Bridge"
+                                  : replacingKey && !removingKey
+                                    ? "Leave empty to keep the saved key"
+                                    : "Leave empty if your server has no key"
                         }
                     />
                     {!requiresKey && !keptKey && !newKey.trim() && (
@@ -819,7 +836,16 @@ function LegacyProvidersRedirect() {
     return null
 }
 
-export function ProvidersSettingsContent() {
+export function ProvidersSettingsContent({
+    connect,
+    address,
+    onConnected
+}: {
+    // The self-hosted provider that SilkChat Bridge wants to add, and where it is.
+    connect?: string
+    address?: string
+    onConnected: () => void
+}) {
     const session = useSession()
     const userSettings = useConvexQuery(
         api.settings.getUserSettings,
@@ -937,6 +963,8 @@ export function ProvidersSettingsContent() {
                     normalizeEndpoint={normalizeOllamaBaseUrl}
                     guideTo="/settings/ollama-guide"
                     provider={currentProviders.custom[OLLAMA_PROVIDER_ID]}
+                    bridgeAddress={connect === "ollama" ? address : undefined}
+                    onBridgeAddressUsed={onConnected}
                     onSave={(update, message) =>
                         handleSaveCustomProvider(
                             OLLAMA_PROVIDER_ID,
@@ -954,6 +982,8 @@ export function ProvidersSettingsContent() {
                     normalizeEndpoint={(endpoint) => endpoint.trim()}
                     requiresKey
                     provider={userSettings.comfyUI}
+                    bridgeAddress={connect === "comfyui" ? address : undefined}
+                    onBridgeAddressUsed={onConnected}
                     guideTo="/settings/comfyui-guide"
                     onSave={handleSaveComfyUI}
                 />

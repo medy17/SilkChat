@@ -14,7 +14,12 @@ type AISetupSearch = {
     tab: AISetupTab
     section?: ModelSettingsSection
     model?: string
+    // A self-hosted provider whose address SilkChat Bridge passed along.
+    connect?: string
+    address?: string
 } & ModelComparison
+
+const HOSTNAME = /^(?!-)[a-z0-9-]+(\.[a-z0-9-]+)+$/i
 
 export const Route = createFileRoute("/settings/ai-setup")({
     validateSearch: (search: Record<string, unknown>): AISetupSearch => {
@@ -27,8 +32,18 @@ export const Route = createFileRoute("/settings/ai-setup")({
             }
         }
         const tab: AISetupTab = search.tab === "models" ? "models" : "providers"
+        if (
+            tab === "providers" &&
+            (search.connect === "ollama" || search.connect === "comfyui") &&
+            typeof search.address === "string" &&
+            HOSTNAME.test(search.address)
+        ) {
+            return { tab, connect: search.connect, address: search.address }
+        }
+        // The router keeps values that are left out here, so a bad address has to be cleared.
+        const cleared = { connect: undefined, address: undefined }
         // Sections only belong to the Models tab, and an open model to its Built-In list.
-        if (tab !== "models" || !isModelSettingsSection(search.section)) return { tab }
+        if (tab !== "models" || !isModelSettingsSection(search.section)) return { tab, ...cleared }
         return search.section === "built-in" && typeof search.model === "string"
             ? { tab, section: search.section, model: search.model }
             : { tab, section: search.section }
@@ -67,7 +82,13 @@ function AISetupSettingsRoute() {
                 </div>
 
                 <TabsContent value="providers">
-                    <ProvidersSettingsContent />
+                    <ProvidersSettingsContent
+                        connect={search.connect}
+                        address={search.address}
+                        onConnected={() =>
+                            navigate({ search: { tab: "providers" }, replace: true })
+                        }
+                    />
                 </TabsContent>
 
                 <TabsContent value="models">

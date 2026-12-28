@@ -4,10 +4,12 @@
 #[cfg_attr(windows, path = "windows.rs")]
 #[cfg_attr(target_os = "macos", path = "macos.rs")]
 mod platform;
+mod cloudflare;
 mod runtime;
 mod settings;
 mod supervisor;
 
+use cloudflare::Setup;
 use settings::{Provider, Settings};
 use supervisor::{Report, State as ProviderState};
 use std::{
@@ -26,6 +28,25 @@ struct Bridge {
     settings: Mutex<Settings>,
     updates: mpsc::Sender<Settings>,
     status: supervisor::Status,
+    setup: Setup,
+}
+
+impl Bridge {
+    fn apply(&self, change: impl FnOnce(&mut Settings)) -> Result<(), String> {
+        let mut current = self.settings.lock().unwrap();
+        let mut next = current.clone();
+        change(&mut next);
+        platform::startup(next.startup).map_err(|e| e.to_string())?;
+        if let Err(e) = next.save(&self.home) {
+            let _ = platform::startup(current.startup);
+            return Err(e.to_string());
+        }
+        self.updates
+            .send(next.clone())
+            .map_err(|_| "Restart Bridge to apply these settings")?;
+        *current = next;
+        Ok(())
+    }
 }
 
 #[tauri::command]
@@ -99,22 +120,56 @@ fn save(
 ) -> Result<(), String> {
     ollama.validate("Ollama")?;
     comfyui.validate("ComfyUI")?;
-    let mut current = bridge.settings.lock().unwrap();
-    let mut next = current.clone();
-    next.ollama.provider = ollama;
-    next.comfyui.provider = comfyui;
-    next.startup = startup;
-    platform::startup(startup).map_err(|e| e.to_string())?;
-    if let Err(e) = next.save(&bridge.home) {
-        let _ = platform::startup(current.startup);
-        return Err(e.to_string());
-    }
-    bridge
-        .updates
-        .send(next.clone())
-        .map_err(|_| "Restart Bridge to apply these settings")?;
-    *current = next;
-    Ok(())
+    bridge.apply(|next| {
+        next.ollama.provider = ollama;
+        next.comfyui.provider = comfyui;
+        next.startup = startup;
+    })
+}
+
+/// Returns once the person has signed in and the provider is on, or they cancel.
+#[tauri::command]
+async fn connect_cloudflare(app: AppHandle, name: String, mut config: Provider) -> Result<(), String> {
+    config.enabled = true;
+    config.tunnel = String::new();
+    config.address = String::new();
+    // Before signing in, so a wrong port doesn't leave a tunnel behind.
+    config.validate(&name)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let bridge = app.state::<Bridge>();
+        let tunnel = bridge
+            .setup
+            .connect(&bridge.home, &name)
+            .map_err(|e| e.to_string())?;
+        config.tunnel = tunnel.token;
+        config.address = tunnel.address;
+        bridge.apply(|next| match name.as_str() {
+            "Ollama" => next.ollama.provider = config,
+            _ => next.comfyui.provider = config,
+        })?;
+        open(&app);
+        Ok(())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+fn cancel_cloudflare(bridge: State<'_, Bridge>) {
+    bridge.setup.cancel();
+}
+
+#[tauri::command]
+fn add_to_silkchat(bridge: State<'_, Bridge>, name: String) {
+    let current = bridge.settings.lock().unwrap();
+    let (id, address) = match name.as_str() {
+        "Ollama" => ("ollama", &current.ollama.provider.address),
+        _ => ("comfyui", &current.comfyui.provider.address),
+    };
+    // Cloudflare's own answer, so it's only letters, digits, dots, and dashes.
+    platform::open_link(&format!(
+        "https://silkchat.dev/settings/ai-setup?tab=providers&connect={id}&address={address}"
+    ));
 }
 
 fn open(app: &AppHandle) {
@@ -149,7 +204,8 @@ fn open(app: &AppHandle) {
 }
 
 fn main() {
-    let app = tauri::Builder::default()
+    #[cfg_attr(not(target_os = "macos"), allow(unused_mut))]
+    let mut app = tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, args, _| {
             if args.iter().any(|arg| arg == "--quit") {
                 app.exit(0);
@@ -162,18 +218,19 @@ fn main() {
             status,
             provider_key,
             browse,
-            save
+            save,
+            connect_cloudflare,
+            cancel_cloudflare,
+            add_to_silkchat
         ])
         .setup(|app| {
             if std::env::args().any(|arg| arg == "--quit") {
                 app.handle().exit(0);
                 return Ok(());
             }
-            // Bridge lives in the menu bar, not the Dock.
-            #[cfg(target_os = "macos")]
-            app.set_activation_policy(tauri::ActivationPolicy::Accessory);
             let home = app.path().local_data_dir()?.join("SilkChat/Bridge");
             platform::create_home(&home)?;
+            cloudflare::clean(&home);
             let settings = Settings::load(&home)?;
             let status = supervisor::Status::default();
             let updates = supervisor::launch(home.clone(), settings.clone(), status.clone());
@@ -182,6 +239,7 @@ fn main() {
                 settings: Mutex::new(settings),
                 updates,
                 status,
+                setup: Setup::default(),
             });
             let show = MenuItem::with_id(app, "open", "Open SilkChat Bridge", true, None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
@@ -212,6 +270,10 @@ fn main() {
         })
         .build(tauri::generate_context!())
         .expect("Unable to initialize SilkChat Bridge");
+
+    // Bridge lives in the menu bar. Any later than this, the Dock already lists it as a recent app.
+    #[cfg(target_os = "macos")]
+    app.set_activation_policy(tauri::ActivationPolicy::Accessory);
 
     app.run(|_app, event| match event {
         RunEvent::ExitRequested {

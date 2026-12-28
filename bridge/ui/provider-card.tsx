@@ -1,6 +1,5 @@
 import { CopyStateIcon, CopyStateLabel } from "@/components/copy-state-icon"
 import { SecretField } from "@/components/settings/secret-field"
-import { SettingsFormActions } from "@/components/settings/settings-section"
 import { AnimatedCollapsible } from "@/components/ui/animated-collapsible"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
@@ -8,9 +7,20 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
 import { cn } from "@/lib/utils"
-import { ChevronDown, FileText, FolderOpen, Pencil, Trash2 } from "lucide-react"
+import {
+    ChevronDown,
+    Cloud,
+    ExternalLink,
+    FileText,
+    FolderOpen,
+    Globe,
+    Pencil,
+    Save,
+    Trash2,
+    X
+} from "lucide-react"
 import { type ComponentType, useState } from "react"
-import type { BridgeApi, Provider, Report } from "./bridge"
+import { type BridgeApi, CANCELED, type Provider, type Report } from "./bridge"
 
 const STATE_CLASSES: Record<Report["state"], string> = {
     off: "bg-muted-foreground/40",
@@ -35,7 +45,8 @@ export function ProviderCard({
     config,
     report,
     api,
-    onSave
+    onSave,
+    onConnect
 }: {
     id: "ollama" | "comfyui"
     name: string
@@ -45,11 +56,15 @@ export function ProviderCard({
     api: BridgeApi
     // Rejects with the reason when Bridge can't use the settings.
     onSave: (config: Provider) => Promise<void>
+    onConnect: (config: Provider) => Promise<void>
 }) {
     const [draft, setDraft] = useState<Provider | null>(null)
     const [isReplacingToken, setIsReplacingToken] = useState(false)
     const [showsMore, setShowsMore] = useState(false)
     const [pending, setPending] = useState(false)
+    const [isConnecting, setIsConnecting] = useState(false)
+    // Without a saved tunnel, signing in to Cloudflare is the main way to get one.
+    const [needsTunnel, setNeedsTunnel] = useState(false)
     const [copied, setCopied] = useState(false)
     const [error, setError] = useState<string | null>(null)
 
@@ -60,6 +75,7 @@ export function ProviderCard({
     const openEditor = () => {
         setDraft({ ...config, enabled: true })
         setIsReplacingToken(false)
+        setNeedsTunnel(config.tunnel === "")
         setShowsMore(isComfyUI && !HAS_RETURN_ADDRESS && !config.webhookOrigin)
         setError(null)
     }
@@ -77,10 +93,36 @@ export function ProviderCard({
         }
     }
 
+    const handleConnect = async () => {
+        if (!draft) return
+        setIsConnecting(true)
+        setError(null)
+        try {
+            await onConnect(draft)
+            setDraft(null)
+        } catch (caught) {
+            if (String(caught) !== CANCELED) setError(String(caught))
+        } finally {
+            setIsConnecting(false)
+        }
+    }
+
+    const closeEditor = () => {
+        if (isConnecting) void api.cancelConnect()
+        setDraft(null)
+        setError(null)
+    }
+
+    const removeTunnel = () => {
+        setIsReplacingToken(false)
+        setNeedsTunnel(true)
+        update({ tunnel: "", address: "" })
+    }
+
     const handleToggle = (checked: boolean) => {
         if (checked && !isSetUp) return openEditor()
         // Switching off mid-setup only drops the edits.
-        if (!checked && !config.enabled) return setDraft(null)
+        if (!checked && !config.enabled) return closeEditor()
         void save({ ...config, enabled: checked })
     }
 
@@ -93,18 +135,48 @@ export function ProviderCard({
 
     const handleCopyKey = async () => {
         try {
-            await navigator.clipboard.writeText(await api.key(name))
+            // macOS only allows copying during the click itself, so the key is handed over as a
+            // promise instead of being waited for.
+            const key = api.key(name).then((text) => new Blob([text], { type: "text/plain" }))
+            await navigator.clipboard.write([new ClipboardItem({ "text/plain": key })])
             setCopied(true)
             setTimeout(() => setCopied(false), 1500)
+            return true
         } catch {
             setError("Couldn't copy the key")
+            return false
         }
+    }
+
+    const handleAddToSilkChat = async () => {
+        if (await handleCopyKey()) await api.addToSilkChat(name)
     }
 
     const handleBrowse = async () => {
         const path = await api.browse().catch(() => null)
-        if (path) update({ tunnel: path })
+        if (path) update({ tunnel: path, address: "" })
     }
+
+    const tunnelField = draft && (
+        <SecretField
+            id={`${id}-tunnel`}
+            label="Tunnel Token"
+            hasExistingKey={!needsTunnel && draft.tunnel === config.tunnel}
+            replacing={isReplacingToken}
+            onReplace={() => {
+                setIsReplacingToken(true)
+                update({ tunnel: "" })
+            }}
+            onRemove={removeTunnel}
+            value={draft.tunnel}
+            onChange={(text) => update({ tunnel: readToken(text), address: "" })}
+            placeholder={
+                isReplacingToken
+                    ? "Leave empty to keep the saved token"
+                    : "Paste the install command from Cloudflare"
+            }
+        />
+    )
 
     return (
         <Card className="gap-4 p-4 shadow-xs">
@@ -154,47 +226,45 @@ export function ProviderCard({
                 </div>
             </div>
 
+            {config.enabled && config.address && !draft && (
+                <div className="flex items-center justify-between gap-3">
+                    <span className="truncate font-mono text-muted-foreground text-xs">
+                        {config.address}
+                    </span>
+                    <Button variant="outline" size="sm" onClick={() => void handleAddToSilkChat()}>
+                        <ExternalLink className="size-4" />
+                        Add to SilkChat
+                    </Button>
+                </div>
+            )}
+
             {draft && (
                 <div className="space-y-4">
-                    {isConfigFile(draft.tunnel) ? (
+                    {isConfigFile(draft.tunnel) || draft.address ? (
                         <div className="flex items-center justify-between gap-3 rounded-lg bg-muted/50 p-3">
                             <div className="flex min-w-0 items-center gap-2">
-                                <FileText className="size-4 shrink-0 text-green-600" />
+                                {draft.address ? (
+                                    <Globe className="size-4 shrink-0 text-green-600" />
+                                ) : (
+                                    <FileText className="size-4 shrink-0 text-green-600" />
+                                )}
                                 <span className="truncate text-sm">
-                                    {draft.tunnel.split(/[\\/]/).at(-1)}
+                                    {draft.address || draft.tunnel.split(/[\\/]/).at(-1)}
                                 </span>
                             </div>
-                            <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => {
-                                    setIsReplacingToken(false)
-                                    update({ tunnel: "" })
-                                }}
-                            >
+                            <Button variant="ghost" size="sm" onClick={removeTunnel}>
                                 <Trash2 className="size-4" />
                                 Remove
                             </Button>
                         </div>
+                    ) : needsTunnel ? (
+                        <p className="text-muted-foreground text-sm">
+                            {isConnecting
+                                ? "Cloudflare opens in your browser. Sign in, choose a domain, and come back here."
+                                : `Sign in to Cloudflare, and Bridge puts ${name} online for you. It's free, but you need a domain there.`}
+                        </p>
                     ) : (
-                        <SecretField
-                            id={`${id}-tunnel`}
-                            label="Tunnel Token"
-                            hasExistingKey={draft.tunnel !== "" && draft.tunnel === config.tunnel}
-                            replacing={isReplacingToken}
-                            onReplace={() => {
-                                setIsReplacingToken(true)
-                                update({ tunnel: "" })
-                            }}
-                            onRemove={() => update({ tunnel: "" })}
-                            value={draft.tunnel}
-                            onChange={(text) => update({ tunnel: readToken(text) })}
-                            placeholder={
-                                isReplacingToken
-                                    ? "Leave empty to keep the saved token"
-                                    : "Paste the install command from Cloudflare"
-                            }
-                        />
+                        tunnelField
                     )}
                     <div>
                         <Button
@@ -210,7 +280,8 @@ export function ProviderCard({
                             />
                         </Button>
                         <AnimatedCollapsible open={showsMore} contentClassName="-mx-1 px-1 pb-1">
-                            <div inert={!showsMore} className="space-y-4 pt-3">
+                            <div inert={!showsMore || isConnecting} className="space-y-4 pt-3">
+                                {needsTunnel && !isConfigFile(draft.tunnel) && tunnelField}
                                 <div className="space-y-2">
                                     <Label htmlFor={`${id}-port`}>{name} Port</Label>
                                     <Input
@@ -265,6 +336,21 @@ export function ProviderCard({
                                         Choose File
                                     </Button>
                                 </div>
+                                {needsTunnel && !draft.tunnel && (
+                                    <div className="flex items-center justify-between gap-3">
+                                        <p className="text-muted-foreground text-xs">
+                                            Running a tunnel yourself?
+                                        </p>
+                                        <Button
+                                            variant="outline"
+                                            size="sm"
+                                            disabled={pending}
+                                            onClick={handleSaveEditor}
+                                        >
+                                            Turn On Without One
+                                        </Button>
+                                    </div>
+                                )}
                             </div>
                         </AnimatedCollapsible>
                     </div>
@@ -278,15 +364,27 @@ export function ProviderCard({
             )}
 
             {draft && (
-                <SettingsFormActions
-                    isSaving={pending}
-                    saveLabel={config.enabled ? undefined : "Turn On"}
-                    onSave={handleSaveEditor}
-                    onCancel={() => {
-                        setDraft(null)
-                        setError(null)
-                    }}
-                />
+                <div className="flex gap-2">
+                    {needsTunnel && !draft.tunnel ? (
+                        <Button
+                            size="sm"
+                            disabled={pending || isConnecting}
+                            onClick={() => void handleConnect()}
+                        >
+                            <Cloud className="size-4" />
+                            {isConnecting ? "Waiting for Cloudflare..." : "Connect Cloudflare"}
+                        </Button>
+                    ) : (
+                        <Button size="sm" disabled={pending} onClick={handleSaveEditor}>
+                            <Save className="size-4" />
+                            {pending ? "Saving..." : config.enabled ? "Save" : "Turn On"}
+                        </Button>
+                    )}
+                    <Button size="sm" variant="outline" disabled={pending} onClick={closeEditor}>
+                        <X className="size-4" />
+                        Cancel
+                    </Button>
+                </div>
             )}
         </Card>
     )

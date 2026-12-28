@@ -11,6 +11,9 @@ pub struct Provider {
     pub enabled: bool,
     pub port: u16,
     pub tunnel: String,
+    /// Where the tunnel is reached, when Bridge created it.
+    #[serde(default)]
+    pub address: String,
     /// Empty means SilkChat's own server.
     pub webhook_origin: String,
 }
@@ -41,6 +44,7 @@ impl Connection {
                 enabled: false,
                 port,
                 tunnel: String::new(),
+                address: String::new(),
                 webhook_origin: String::new(),
             },
         })

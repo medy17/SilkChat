@@ -56,8 +56,8 @@ artifacts.
 - `ui/`: the window. It reuses SilkChat's components and theme. `bridge.ts` holds the calls to the
   desktop side.
 - `src-tauri/src/`: the desktop side. `supervisor.rs` runs the proxies and tunnels and writes the
-  statuses, `settings.rs` stores and checks settings, `runtime.rs` downloads Bun and cloudflared, and
-  `windows.rs` and `macos.rs` cover what each system does its own way: protecting settings, starting at
+  statuses, `settings.rs` stores and checks settings, `runtime.rs` downloads Bun and cloudflared,
+  `cloudflare.rs` signs in to Cloudflare and creates tunnels, and `windows.rs` and `macos.rs` cover what each system does its own way: protecting settings, starting at
   sign-in, and stopping child processes.
 - `proxy/`: what answers SilkChat, bundled to one file that Bun runs, one process per provider.
   - `ollama.ts` allows listing models, reading one, and chatting.
@@ -65,6 +65,19 @@ artifacts.
     (`workflow.ts`), and runs and reports jobs (`proxy.ts`).
 - `licenses.ts`: adds the Rust crates to the Licenses page. The rest of that list works like
   SilkChat's own, in `vite_plugins/third-party-licenses-plugin.ts`.
+
+## Connecting Cloudflare
+
+Connect Cloudflare opens Cloudflare's own sign-in in the browser, where people pick a domain. Bridge
+then creates a tunnel at `ollama.` or `comfyui.` on that domain, or `comfyui-2.` and so on if the name
+is taken. cloudflared does all of it, so Bridge never sees a password.
+
+Signing in gives cloudflared a certificate that can manage every tunnel in the account. Bridge deletes
+it once the tunnel is made, and keeps a token that can only run that tunnel. That's also why removing
+a tunnel in Bridge leaves it in the Cloudflare account.
+
+Add to SilkChat copies the key and opens the provider in SilkChat with its address filled in. The key
+is never part of the link.
 
 ## How it runs
 

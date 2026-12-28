@@ -82,6 +82,10 @@ export function App({ api, initialSettings }: { api: BridgeApi; initialSettings:
                                 }
                                 api={api}
                                 onSave={(config) => save({ ...settings, [provider.id]: config })}
+                                onConnect={async (config) => {
+                                    await api.connect(provider.name, config)
+                                    setSettings(await api.load())
+                                }}
                             />
                         ))}
 

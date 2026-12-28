@@ -7,6 +7,7 @@ use std::{
     io::{self, Write},
     path::Path,
     process::{Command, Stdio},
+    sync::Mutex,
     time::Duration,
 };
 
@@ -159,6 +160,9 @@ pub fn is_downloaded(home: &Path, tunnel: bool) -> bool {
 }
 
 pub fn prepare(home: &Path, tunnel: bool) -> Result<()> {
+    // Both providers and the Cloudflare sign-in can ask at once, and they share the files.
+    static BUSY: Mutex<()> = Mutex::new(());
+    let _busy = BUSY.lock().unwrap();
     ensure(home, &BUN)?;
     if tunnel {
         ensure(home, &CLOUDFLARED)?;
