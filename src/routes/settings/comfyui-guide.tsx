@@ -57,8 +57,8 @@ const QUESTIONS: SettingsFaqItem[] = [
         question: "What is SilkChat Bridge?",
         answer: (
             <p>
-                A small app for the PC that runs ComfyUI. It checks the key on every request, and it
-                runs the tunnel that gives your PC an address SilkChat can reach.
+                A small app for the computer that runs ComfyUI. It checks the key on every request,
+                and it runs the tunnel that gives your computer an address SilkChat can reach.
             </p>
         )
     },
@@ -93,7 +93,7 @@ const QUESTIONS: SettingsFaqItem[] = [
     {
         id: "platforms",
         question: "Does it work on Mac or Linux?",
-        answer: <p>Not yet. SilkChat Bridge only runs on Windows for now.</p>
+        answer: <p>It works on Windows and on Macs with macOS 13 or later, but not on Linux yet.</p>
     },
     {
         id: "broken",
@@ -102,14 +102,15 @@ const QUESTIONS: SettingsFaqItem[] = [
             <ul className="list-disc space-y-1 pl-5">
                 <li>Open Bridge and check that ComfyUI says Connected.</li>
                 <li>
-                    Check that the service URL in Cloudflare is <Code>http://127.0.0.1:11436</Code>.
+                    If you made the tunnel yourself, check that its service URL in Cloudflare is{" "}
+                    <Code>http://127.0.0.1:11436</Code>.
                 </li>
                 <li>
                     Enter only the address in SilkChat, such as{" "}
                     <Code>https://comfyui.example.com</Code>, with nothing after it.
                 </li>
                 <li>Copy the key from Bridge again, in case part of it is missing.</li>
-                <li>If an image never arrives, check that your PC didn't go to sleep.</li>
+                <li>If an image never arrives, check that your computer didn't go to sleep.</li>
             </ul>
         )
     }

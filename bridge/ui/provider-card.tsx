@@ -70,6 +70,7 @@ export function ProviderCard({
 
     const isComfyUI = id === "comfyui"
     const isSetUp = config.enabled || config.tunnel !== ""
+    const runsOwnTunnel = config.enabled && config.tunnel === ""
     const update = (patch: Partial<Provider>) => setDraft((prev) => prev && { ...prev, ...patch })
 
     const openEditor = () => {
@@ -261,7 +262,9 @@ export function ProviderCard({
                         <p className="text-muted-foreground text-sm">
                             {isConnecting
                                 ? "Cloudflare opens in your browser. Sign in, choose a domain, and come back here."
-                                : `Sign in to Cloudflare, and Bridge puts ${name} online for you. It's free, but you need a domain there.`}
+                                : runsOwnTunnel
+                                  ? `You're running the tunnel for ${name} yourself. Connect Cloudflare to have Bridge run one instead.`
+                                  : `Sign in to Cloudflare, and Bridge puts ${name} online for you. It's free, but you need a domain there.`}
                         </p>
                     ) : (
                         tunnelField
@@ -336,7 +339,7 @@ export function ProviderCard({
                                         Choose File
                                     </Button>
                                 </div>
-                                {needsTunnel && !draft.tunnel && (
+                                {needsTunnel && !draft.tunnel && !runsOwnTunnel && (
                                     <div className="flex items-center justify-between gap-3">
                                         <p className="text-muted-foreground text-xs">
                                             Running a tunnel yourself?
@@ -347,7 +350,9 @@ export function ProviderCard({
                                             disabled={pending}
                                             onClick={handleSaveEditor}
                                         >
-                                            Turn On Without One
+                                            {config.enabled
+                                                ? "Save Without One"
+                                                : "Turn On Without One"}
                                         </Button>
                                     </div>
                                 )}
@@ -365,19 +370,25 @@ export function ProviderCard({
 
             {draft && (
                 <div className="flex gap-2">
-                    {needsTunnel && !draft.tunnel ? (
+                    {(!needsTunnel || draft.tunnel || runsOwnTunnel) && (
                         <Button
                             size="sm"
+                            disabled={pending || isConnecting}
+                            onClick={handleSaveEditor}
+                        >
+                            <Save className="size-4" />
+                            {pending ? "Saving..." : config.enabled ? "Save" : "Turn On"}
+                        </Button>
+                    )}
+                    {needsTunnel && !draft.tunnel && (
+                        <Button
+                            size="sm"
+                            variant={runsOwnTunnel ? "outline" : "default"}
                             disabled={pending || isConnecting}
                             onClick={() => void handleConnect()}
                         >
                             <Cloud className="size-4" />
                             {isConnecting ? "Waiting for Cloudflare..." : "Connect Cloudflare"}
-                        </Button>
-                    ) : (
-                        <Button size="sm" disabled={pending} onClick={handleSaveEditor}>
-                            <Save className="size-4" />
-                            {pending ? "Saving..." : config.enabled ? "Save" : "Turn On"}
                         </Button>
                     )}
                     <Button size="sm" variant="outline" disabled={pending} onClick={closeEditor}>

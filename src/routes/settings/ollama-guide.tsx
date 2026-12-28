@@ -165,8 +165,8 @@ const QUESTIONS: SettingsFaqItem[] = [
                     </li>
                 </ol>
                 <p>
-                    On Windows, SilkChat Bridge runs the proxy and the tunnel for you. Anywhere
-                    else, you can set them up yourself.
+                    On Windows and Mac, SilkChat Bridge runs the proxy and the tunnel for you. On
+                    Linux, you can set them up yourself.
                 </p>
             </div>
         )

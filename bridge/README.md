@@ -5,8 +5,8 @@ someone's own computer. It checks a key on every request, passes on only what Si
 the Cloudflare tunnel.
 
 People set it up with the guides under Settings → AI Setup → Providers
-([bridge-steps.tsx](../src/components/settings/bridge-steps.tsx)). Both link to
-the `.exe` in the latest GitHub release.
+([bridge-steps.tsx](../src/components/settings/bridge-steps.tsx)). Both use
+the latest GitHub release.
 
 ## Commands
 
@@ -74,7 +74,8 @@ is taken. cloudflared does all of it, so Bridge never sees a password.
 
 Signing in gives cloudflared a certificate that can manage every tunnel in the account. Bridge deletes
 it once the tunnel is made, and keeps a token that can only run that tunnel. That's also why removing
-a tunnel in Bridge leaves it in the Cloudflare account.
+a tunnel in Bridge leaves it in the Cloudflare account. The certificate can't be limited to less, and
+the API token inside it stays valid until someone deletes it in Cloudflare, so the guides say how.
 
 Add to SilkChat copies the key and opens the provider in SilkChat with its address filled in. The key
 is never part of the link.

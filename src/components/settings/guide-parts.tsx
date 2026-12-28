@@ -13,8 +13,8 @@ export function Snippet({ children }: { children: string }) {
     }
 
     return (
-        <div className="relative">
-            <pre className="overflow-x-auto rounded-md bg-muted p-3 pr-11 font-mono text-foreground text-xs">
+        <div className="relative rounded-md bg-muted pr-11">
+            <pre className="overflow-x-auto py-3 pl-3 font-mono text-foreground text-xs">
                 {children}
             </pre>
             <Button
