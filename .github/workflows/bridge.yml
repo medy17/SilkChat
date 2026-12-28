@@ -48,7 +48,8 @@ jobs:
                   fi
             # Takes the version from packageManager in package.json.
             - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-            - run: bun install --frozen-lockfile
+            # Bridge needs none of the install scripts, and one of them fails under PowerShell.
+            - run: bun install --frozen-lockfile --ignore-scripts
             - run: bun run test tests/bridge
             - run: bun run bridge:test
             - run: bun run bridge:build
