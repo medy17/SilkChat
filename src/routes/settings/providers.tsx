@@ -1,5 +1,5 @@
 import { SettingsHopLink } from "@/components/settings/settings-hop"
-import { OllamaIcon } from "@/components/brand-icons"
+import { ComfyUIIcon, OllamaIcon } from "@/components/brand-icons"
 import { SecretField } from "@/components/settings/secret-field"
 import { SettingsFormActions, SettingsSectionHeader } from "@/components/settings/settings-section"
 import { ProviderListSkeleton } from "@/components/settings/settings-skeletons"
@@ -30,6 +30,7 @@ import { api } from "@/convex/_generated/api"
 import { OLLAMA_PROVIDER_ID, normalizeOllamaBaseUrl } from "@/convex/lib/ollama"
 import type { CustomProviderApiMode, GoogleAuthMode } from "@/convex/schema/settings"
 import { useSession } from "@/hooks/auth-hooks"
+import { getComfyErrorMessage } from "@/lib/comfyui"
 import {
     CORE_PROVIDERS,
     type CoreProviderInfo,
@@ -39,9 +40,9 @@ import {
 import { cn } from "@/lib/utils"
 import { useConvexQuery } from "@convex-dev/react-query"
 import { createFileRoute, useNavigate } from "@tanstack/react-router"
-import { useMutation } from "convex/react"
+import { useAction, useMutation } from "convex/react"
 import { Bot, CheckCircle, Pencil, Plus, Trash2, TriangleAlert } from "lucide-react"
-import { memo, useEffect, useState } from "react"
+import { type ComponentType, memo, useEffect, useState } from "react"
 import { toast } from "sonner"
 
 export const Route = createFileRoute("/settings/providers")({
@@ -606,15 +607,32 @@ const CustomProviderCard = memo(
     }
 )
 
-// Set up like OpenRouter, but with the server address alongside the key. Stored as a custom
-// provider on Ollama's API, so it runs through the same path as any custom provider.
-function OllamaProviderCard({
+type SelfHostedProviderUpdate = Omit<CustomProviderUpdate, "name" | "apiMode">
+
+// Set up like OpenRouter, but with the server address alongside the key.
+function SelfHostedProviderCard({
+    id,
+    name,
+    icon: Icon,
+    description,
+    urlPlaceholder,
+    normalizeEndpoint,
+    guideTo,
+    requiresKey = false,
     provider,
     onSave
 }: {
-    provider?: CustomProviderSettings
+    id: string
+    name: string
+    icon: ComponentType<{ className?: string }>
+    description: string
+    urlPlaceholder: string
+    normalizeEndpoint: (endpoint: string) => string
+    guideTo: "/settings/ollama-guide" | "/settings/comfyui-guide"
+    requiresKey?: boolean
+    provider?: Pick<CustomProviderSettings, "enabled" | "endpoint" | "encryptedKey">
     // null removes the saved server and key.
-    onSave: (update: CustomProviderUpdate | null, message: string) => Promise<void>
+    onSave: (update: SelfHostedProviderUpdate | null, message: string) => Promise<void>
 }) {
     const isEnabled = provider?.enabled === true
     const savedEndpoint = provider?.endpoint ?? ""
@@ -642,13 +660,10 @@ function OllamaProviderCard({
         setRemovingKey(false)
     }
 
-    const save = async (
-        update: Omit<CustomProviderUpdate, "name" | "apiMode"> | null,
-        message: string
-    ) => {
+    const save = async (update: SelfHostedProviderUpdate | null, message: string) => {
         setPending(true)
         try {
-            await onSave(update && { ...update, name: "Ollama", apiMode: "ollama" }, message)
+            await onSave(update, message)
             return true
         } catch {
             // The parent reports the error.
@@ -670,27 +685,27 @@ function OllamaProviderCard({
         closeEditor()
         void save(
             { enabled: checked, endpoint: savedEndpoint },
-            `Ollama turned ${checked ? "on" : "off"}`
+            `${name} turned ${checked ? "on" : "off"}`
         )
     }
 
-    // Saving an emptied server URL clears Ollama, like an emptied Personalization field.
+    // Saving an emptied server URL clears the provider, like an emptied Personalization field.
     const isClearing = editMode === "edit" && !endpoint.trim()
     const keptKey = hasExistingKey && !removingKey
 
     const handleSaveEditor = async () => {
         if (isClearing) {
-            if (await save(null, "Ollama removed")) closeEditor()
+            if (await save(null, `${name} removed`)) closeEditor()
             return
         }
         const saved = await save(
             {
                 enabled: true,
-                endpoint: normalizeOllamaBaseUrl(endpoint),
+                endpoint: normalizeEndpoint(endpoint),
                 newKey: newKey.trim() || undefined,
                 clearKey: removingKey && !newKey.trim()
             },
-            editMode === "setup" ? "Ollama turned on" : "Ollama updated"
+            editMode === "setup" ? `${name} turned on` : `${name} updated`
         )
         if (saved) closeEditor()
     }
@@ -699,15 +714,15 @@ function OllamaProviderCard({
         <Card className="gap-4 p-4 shadow-xs">
             <div className="flex items-start gap-3">
                 <div className="flex size-8 shrink-0 items-center justify-center">
-                    <OllamaIcon className="size-5" />
+                    <Icon className="size-5" />
                 </div>
                 <div className="min-w-0 flex-1">
-                    <h4 className="font-semibold text-sm">Ollama</h4>
+                    <h4 className="font-semibold text-sm">{name}</h4>
                     <p className="mt-0.5 truncate text-muted-foreground text-xs">
                         {savedEndpoint ? (
                             <span className="font-mono">{savedEndpoint}</span>
                         ) : (
-                            "Use models from your own Ollama server"
+                            description
                         )}
                     </p>
                 </div>
@@ -716,14 +731,14 @@ function OllamaProviderCard({
                         checked={isEnabled || editMode === "setup"}
                         onCheckedChange={handleToggle}
                         disabled={pending}
-                        aria-label="Use Ollama"
+                        aria-label={`Use ${name}`}
                         className="mr-2"
                     />
                     {savedEndpoint && editMode === null && (
                         <Button
                             variant="ghost"
                             size="icon"
-                            aria-label="Edit Ollama"
+                            aria-label={`Edit ${name}`}
                             onClick={() => openEditor("edit")}
                         >
                             <Pencil className="size-4" />
@@ -734,47 +749,52 @@ function OllamaProviderCard({
 
             {editMode && (
                 <div className="space-y-4">
+                    <p className="text-muted-foreground text-sm">
+                        SilkChat Bridge puts {name} online for you.{" "}
+                        <SettingsHopLink to={guideTo} className="underline underline-offset-4">
+                            Read the Setup Guide
+                        </SettingsHopLink>
+                    </p>
                     <div className="space-y-2">
-                        <Label htmlFor="ollama-endpoint">Server URL</Label>
+                        <Label htmlFor={`${id}-endpoint`}>Server URL</Label>
                         <Input
-                            id="ollama-endpoint"
+                            id={`${id}-endpoint`}
                             value={endpoint}
                             onChange={(event) => setEndpoint(event.target.value)}
-                            placeholder="https://ollama.example.com"
+                            placeholder={urlPlaceholder}
                             className="font-mono"
                         />
                     </div>
                     <SecretField
-                        id="ollama-key"
+                        id={`${id}-key`}
                         hasExistingKey={keptKey}
                         replacing={replacingKey}
                         onReplace={() => setReplacingKey(true)}
-                        onRemove={() => setRemovingKey(true)}
+                        onRemove={requiresKey ? undefined : () => setRemovingKey(true)}
                         value={newKey}
                         onChange={setNewKey}
                         placeholder={
-                            replacingKey && !removingKey
-                                ? "Leave empty to keep the saved key"
-                                : "Leave empty if your server has no key"
+                            requiresKey && !keptKey
+                                ? "Copy it from SilkChat Bridge"
+                                : replacingKey && !removingKey
+                                  ? "Leave empty to keep the saved key"
+                                  : "Leave empty if your server has no key"
                         }
                     />
-                    {!keptKey && !newKey.trim() && (
+                    {!requiresKey && !keptKey && !newKey.trim() && (
                         <p className="flex items-start gap-2 text-destructive text-xs">
                             <TriangleAlert className="mt-px size-3.5 shrink-0" aria-hidden="true" />
                             <span>
-                                Without a key, anyone who finds this URL can use your server.{" "}
-                                <SettingsHopLink
-                                    to="/settings/ollama-guide"
-                                    className="underline underline-offset-4"
-                                >
-                                    Read the Recommended Setup Guide
-                                </SettingsHopLink>
+                                Without a key, anyone who finds this URL can use your server.
                             </span>
                         </p>
                     )}
                     <SettingsFormActions
                         isSaving={pending}
-                        canSave={Boolean(endpoint.trim()) || isClearing}
+                        canSave={
+                            isClearing ||
+                            Boolean(endpoint.trim() && (!requiresKey || keptKey || newKey.trim()))
+                        }
                         saveLabel={editMode === "setup" ? "Turn On" : undefined}
                         onSave={() => void handleSaveEditor()}
                         onCancel={closeEditor}
@@ -806,6 +826,7 @@ export function ProvidersSettingsContent() {
         session.user?.id ? {} : "skip"
     )
     const updateSettings = useMutation(api.settings.updateUserSettingsPartial)
+    const saveComfyUI = useAction(api.comfyui.saveConnection)
     const [isAddingCustomProvider, setIsAddingCustomProvider] = useState(false)
 
     const { currentProviders } = useAvailableModels(
@@ -841,6 +862,23 @@ export function ProvidersSettingsContent() {
             toast.success(message)
         } catch (error) {
             toast.error("Failed to save custom provider")
+            console.error(error)
+            throw error
+        }
+    }
+
+    const handleSaveComfyUI = async (update: SelfHostedProviderUpdate | null, message: string) => {
+        try {
+            await saveComfyUI({
+                connection: update && {
+                    enabled: update.enabled,
+                    endpoint: update.endpoint,
+                    newKey: update.newKey
+                }
+            })
+            toast.success(message)
+        } catch (error) {
+            toast.error(getComfyErrorMessage(error, "Failed to save ComfyUI"))
             console.error(error)
             throw error
         }
@@ -888,11 +926,36 @@ export function ProvidersSettingsContent() {
 
             <section className="space-y-3">
                 <SettingsSectionHeader title="Self-Hosted" />
-                <OllamaProviderCard
+                {/* Stored as a custom provider on Ollama's API, so it runs through the same
+                    path as any custom provider. */}
+                <SelfHostedProviderCard
+                    id="ollama"
+                    name="Ollama"
+                    icon={OllamaIcon}
+                    description="Use models from your own Ollama server"
+                    urlPlaceholder="https://ollama.example.com"
+                    normalizeEndpoint={normalizeOllamaBaseUrl}
+                    guideTo="/settings/ollama-guide"
                     provider={currentProviders.custom[OLLAMA_PROVIDER_ID]}
                     onSave={(update, message) =>
-                        handleSaveCustomProvider(OLLAMA_PROVIDER_ID, update, message)
+                        handleSaveCustomProvider(
+                            OLLAMA_PROVIDER_ID,
+                            update && { ...update, name: "Ollama", apiMode: "ollama" },
+                            message
+                        )
                     }
+                />
+                <SelfHostedProviderCard
+                    id="comfyui"
+                    name="ComfyUI"
+                    icon={ComfyUIIcon}
+                    description="Generate images with your own ComfyUI server"
+                    urlPlaceholder="https://comfyui.example.com"
+                    normalizeEndpoint={(endpoint) => endpoint.trim()}
+                    requiresKey
+                    provider={userSettings.comfyUI}
+                    guideTo="/settings/comfyui-guide"
+                    onSave={handleSaveComfyUI}
                 />
             </section>
 

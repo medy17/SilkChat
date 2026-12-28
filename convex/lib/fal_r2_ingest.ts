@@ -9,6 +9,8 @@ export type FalR2IngestTask = {
     sourceUrl: string
     storageKey: string
     contentType?: string
+    // From a person's own server, so any host is fine but only a real PNG is.
+    isUserServer?: true
 }
 
 export type FalR2IngestEnvelope = {
@@ -42,7 +44,12 @@ const parseTask = (value: unknown): FalR2IngestTask | null => {
     const contentType = getString(task.contentType)
     if (!sourceUrl || !storageKey?.startsWith("generations/")) return null
 
-    return { sourceUrl, storageKey, ...(contentType ? { contentType } : {}) }
+    return {
+        sourceUrl,
+        storageKey,
+        ...(contentType ? { contentType } : {}),
+        ...(task.isUserServer === true ? { isUserServer: true } : {})
+    }
 }
 
 export const parseFalR2IngestEnvelope = (value: unknown): FalR2IngestEnvelope | null => {

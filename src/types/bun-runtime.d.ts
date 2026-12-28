@@ -87,6 +87,8 @@ declare namespace Bun {
     function serve(options: {
         hostname: string
         port: number
+        idleTimeout?: number
+        maxRequestBodySize?: number
         fetch(request: Request): Response | Promise<Response>
     }): {
         readonly url: URL

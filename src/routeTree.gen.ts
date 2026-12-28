@@ -44,6 +44,7 @@ import { Route as SettingsAppearanceRouteImport } from './routes/settings/appear
 import { Route as SettingsAttachmentsRouteImport } from './routes/settings/attachments'
 import { Route as SettingsBehaviorRouteImport } from './routes/settings/behavior'
 import { Route as SettingsBillingRouteImport } from './routes/settings/billing'
+import { Route as SettingsComfyuiGuideRouteImport } from './routes/settings/comfyui-guide'
 import { Route as SettingsComputerRouteImport } from './routes/settings/computer'
 import { Route as SettingsComputerGuideRouteImport } from './routes/settings/computer-guide'
 import { Route as SettingsCustomizationRouteImport } from './routes/settings/customization'
@@ -257,6 +258,11 @@ const SettingsBillingRoute = SettingsBillingRouteImport.update({
   path: '/billing',
   getParentRoute: () => SettingsRouteLazyRoute,
 } as any)
+const SettingsComfyuiGuideRoute = SettingsComfyuiGuideRouteImport.update({
+  id: '/comfyui-guide',
+  path: '/comfyui-guide',
+  getParentRoute: () => SettingsRouteLazyRoute,
+} as any)
 const SettingsComputerRoute = SettingsComputerRouteImport.update({
   id: '/computer',
   path: '/computer',
@@ -412,6 +418,7 @@ export interface FileRoutesByFullPath {
   '/settings/attachments': typeof SettingsAttachmentsRoute
   '/settings/behavior': typeof SettingsBehaviorRoute
   '/settings/billing': typeof SettingsBillingRoute
+  '/settings/comfyui-guide': typeof SettingsComfyuiGuideRoute
   '/settings/computer': typeof SettingsComputerRoute
   '/settings/computer-guide': typeof SettingsComputerGuideRoute
   '/settings/customization': typeof SettingsCustomizationRoute
@@ -470,6 +477,7 @@ export interface FileRoutesByTo {
   '/settings/attachments': typeof SettingsAttachmentsRoute
   '/settings/behavior': typeof SettingsBehaviorRoute
   '/settings/billing': typeof SettingsBillingRoute
+  '/settings/comfyui-guide': typeof SettingsComfyuiGuideRoute
   '/settings/computer': typeof SettingsComputerRoute
   '/settings/computer-guide': typeof SettingsComputerGuideRoute
   '/settings/customization': typeof SettingsCustomizationRoute
@@ -531,6 +539,7 @@ export interface FileRoutesById {
   '/settings/attachments': typeof SettingsAttachmentsRoute
   '/settings/behavior': typeof SettingsBehaviorRoute
   '/settings/billing': typeof SettingsBillingRoute
+  '/settings/comfyui-guide': typeof SettingsComfyuiGuideRoute
   '/settings/computer': typeof SettingsComputerRoute
   '/settings/computer-guide': typeof SettingsComputerGuideRoute
   '/settings/customization': typeof SettingsCustomizationRoute
@@ -593,6 +602,7 @@ export interface FileRouteTypes {
     | '/settings/attachments'
     | '/settings/behavior'
     | '/settings/billing'
+    | '/settings/comfyui-guide'
     | '/settings/computer'
     | '/settings/computer-guide'
     | '/settings/customization'
@@ -651,6 +661,7 @@ export interface FileRouteTypes {
     | '/settings/attachments'
     | '/settings/behavior'
     | '/settings/billing'
+    | '/settings/comfyui-guide'
     | '/settings/computer'
     | '/settings/computer-guide'
     | '/settings/customization'
@@ -711,6 +722,7 @@ export interface FileRouteTypes {
     | '/settings/attachments'
     | '/settings/behavior'
     | '/settings/billing'
+    | '/settings/comfyui-guide'
     | '/settings/computer'
     | '/settings/computer-guide'
     | '/settings/customization'
@@ -1015,6 +1027,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsBillingRouteImport
       parentRoute: typeof SettingsRouteLazyRoute
     }
+    '/settings/comfyui-guide': {
+      id: '/settings/comfyui-guide'
+      path: '/comfyui-guide'
+      fullPath: '/settings/comfyui-guide'
+      preLoaderRoute: typeof SettingsComfyuiGuideRouteImport
+      parentRoute: typeof SettingsRouteLazyRoute
+    }
     '/settings/computer': {
       id: '/settings/computer'
       path: '/computer'
@@ -1221,6 +1240,7 @@ interface SettingsRouteLazyRouteChildren {
   SettingsAttachmentsRoute: typeof SettingsAttachmentsRoute
   SettingsBehaviorRoute: typeof SettingsBehaviorRoute
   SettingsBillingRoute: typeof SettingsBillingRoute
+  SettingsComfyuiGuideRoute: typeof SettingsComfyuiGuideRoute
   SettingsComputerRoute: typeof SettingsComputerRoute
   SettingsComputerGuideRoute: typeof SettingsComputerGuideRoute
   SettingsCustomizationRoute: typeof SettingsCustomizationRoute
@@ -1249,6 +1269,7 @@ const SettingsRouteLazyRouteChildren: SettingsRouteLazyRouteChildren = {
   SettingsAttachmentsRoute: SettingsAttachmentsRoute,
   SettingsBehaviorRoute: SettingsBehaviorRoute,
   SettingsBillingRoute: SettingsBillingRoute,
+  SettingsComfyuiGuideRoute: SettingsComfyuiGuideRoute,
   SettingsComputerRoute: SettingsComputerRoute,
   SettingsComputerGuideRoute: SettingsComputerGuideRoute,
   SettingsCustomizationRoute: SettingsCustomizationRoute,

@@ -4,6 +4,9 @@
     "type": "module",
     "scripts": {
         "personas:sync-builtins": "bun scripts/sync-built-in-personas.ts",
+        "bridge:dev": "bun bridge/build.ts dev",
+        "bridge:test": "bun bridge/build.ts test",
+        "bridge:build": "bun bridge/build.ts",
         "silk-app:build": "bun scripts/build-silk-app-runtime.ts",
         "predev": "bun scripts/sync-built-in-personas.ts",
         "dev": "bun scripts/run-cloud-dev-app.ts",

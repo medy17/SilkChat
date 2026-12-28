@@ -44,6 +44,7 @@ import type * as chat_http_title_quality from "../chat_http/title_quality.js";
 import type * as chat_http_turn_helpers from "../chat_http/turn_helpers.js";
 import type * as chat_readiness from "../chat_readiness.js";
 import type * as chat_stream from "../chat_stream.js";
+import type * as comfyui from "../comfyui.js";
 import type * as computer_actions from "../computer_actions.js";
 import type * as computer_emails_node from "../computer_emails_node.js";
 import type * as computer_keys from "../computer_keys.js";
@@ -299,6 +300,7 @@ declare const fullApi: ApiFromModules<{
   "chat_http/turn_helpers": typeof chat_http_turn_helpers;
   chat_readiness: typeof chat_readiness;
   chat_stream: typeof chat_stream;
+  comfyui: typeof comfyui;
   computer_actions: typeof computer_actions;
   computer_emails_node: typeof computer_emails_node;
   computer_keys: typeof computer_keys;

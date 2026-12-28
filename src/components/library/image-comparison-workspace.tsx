@@ -1,3 +1,4 @@
+import { getUnlistedModelName } from "@/lib/comfyui"
 import { CopyStateIcon } from "@/components/copy-state-icon"
 import { AnimatePresence, MotionConfig, motion, useReducedMotion } from "motion/react"
 import { useImageViewerLoad } from "@/hooks/use-image-viewer-load"
@@ -810,7 +811,7 @@ export function ImageComparisonWorkspace({ images }: ImageComparisonWorkspacePro
     const [imageA, imageB] = orderedImages
     const getModelName = (image: GeneratedImage) => {
         const modelId = typeof image.modelId === "string" ? image.modelId : ""
-        return modelNameById.get(modelId) || modelId || "Unknown model"
+        return modelNameById.get(modelId) || getUnlistedModelName(modelId || "Unknown model")
     }
 
     const handleSwap = () => {

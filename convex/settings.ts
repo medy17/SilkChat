@@ -255,7 +255,7 @@ const overlayOpenRouterMetadata = <
     }
 }
 
-const getSettings = async (
+export const getSettings = async (
     ctx: QueryCtx,
     userId: string
 ): Promise<Infer<typeof UserSettings> & { _id?: Id<"settings"> }> => {

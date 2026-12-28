@@ -18,6 +18,7 @@ import {
     AbilityChips,
     CatalogModelPicker,
     InlineTextField,
+    MODEL_FORM_CARD_CLASS,
     OpenRouterHint,
     ProviderOptions,
     SourceFields,
@@ -310,7 +311,7 @@ export function CustomModelForm({
     const { form, update, catalog, showsDetails } = state
 
     return (
-        <div className="space-y-6 rounded-[var(--radius-xl)] border border-[color-mix(in_oklab,var(--foreground)_14%,transparent)] bg-card p-4 shadow-md sm:p-5 dark:bg-[color-mix(in_oklab,var(--foreground)_4%,var(--background))]">
+        <div className={MODEL_FORM_CARD_CLASS}>
             <div className="flex items-center gap-4">
                 <div className="flex w-12 shrink-0 items-center justify-center">
                     {getProviderSectionIcon(form.providerId, undefined, "size-12")}

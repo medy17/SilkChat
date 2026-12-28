@@ -110,6 +110,32 @@ const fetchAllowedSource = async (
     return response
 }
 
+// The signed task names the host here. It gets no redirects, so that stays the only one.
+const fetchUserServer = async (sourceUrl: string, env: FalR2WorkerEnv) => {
+    const response = await fetch(sourceUrl, {
+        redirect: "manual",
+        headers: { Accept: "image/png", "Accept-Encoding": "identity" },
+        signal: AbortSignal.timeout(
+            getPositiveInteger(env.UPSTREAM_TIMEOUT_MS, DEFAULT_UPSTREAM_TIMEOUT_MS)
+        )
+    })
+    if (!response.ok) throw new Error(`Upstream returned ${response.status}`)
+    return response
+}
+
+const PNG_HEADER = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]
+
+// Checked in storage, so the image can still stream there without being held in memory.
+const assertStoredPng = async (storageKey: string, env: FalR2WorkerEnv) => {
+    const start = await env.DESTINATION_BUCKET.get(storageKey, {
+        range: { offset: 0, length: PNG_HEADER.length }
+    })
+    const bytes = start ? new Uint8Array(await start.arrayBuffer()) : []
+    if (PNG_HEADER.every((byte, index) => bytes[index] === byte)) return
+    await env.DESTINATION_BUCKET.delete(storageKey)
+    throw new Error("The server didn't return an image")
+}
+
 const normalizeImageContentType = (value?: string) => {
     const normalized = value?.split(";")[0]?.trim().toLowerCase()
     return normalized?.startsWith("image/") ? normalized : undefined
@@ -119,7 +145,9 @@ export const storeFalAsset = async (task: FalR2IngestTask, env: FalR2WorkerEnv) 
     const existing = await env.DESTINATION_BUCKET.head(task.storageKey)
     if (existing) return existing
 
-    const response = await fetchAllowedSource(task.sourceUrl, env)
+    const response = task.isUserServer
+        ? await fetchUserServer(task.sourceUrl, env)
+        : await fetchAllowedSource(task.sourceUrl, env)
     if (!response.body) throw new Error("Upstream returned an empty body")
 
     const maxBytes = getPositiveInteger(env.MAX_ASSET_BYTES, DEFAULT_MAX_ASSET_BYTES)
@@ -132,9 +160,10 @@ export const storeFalAsset = async (task: FalR2IngestTask, env: FalR2WorkerEnv) 
         throw new Error("Asset exceeds the upload limit")
     }
 
-    const contentType =
-        normalizeImageContentType(response.headers.get("Content-Type") ?? undefined) ??
-        normalizeImageContentType(task.contentType)
+    const contentType = task.isUserServer
+        ? "image/png"
+        : (normalizeImageContentType(response.headers.get("Content-Type") ?? undefined) ??
+          normalizeImageContentType(task.contentType))
     if (!contentType) {
         throw new Error("Upstream did not return a supported image type")
     }
@@ -143,7 +172,10 @@ export const storeFalAsset = async (task: FalR2IngestTask, env: FalR2WorkerEnv) 
         httpMetadata: { contentType },
         onlyIf: { etagDoesNotMatch: "*" }
     })
-    if (stored) return stored
+    if (stored) {
+        if (task.isUserServer) await assertStoredPng(task.storageKey, env)
+        return stored
+    }
 
     const racedObject = await env.DESTINATION_BUCKET.head(task.storageKey)
     if (!racedObject) throw new Error("R2 rejected the conditional write")

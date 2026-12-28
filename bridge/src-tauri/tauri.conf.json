@@ -1,0 +1,31 @@
+{
+    "productName": "SilkChat Bridge",
+    "version": "1.0.0",
+    "identifier": "chat.silk.bridge",
+    "build": {
+        "frontendDist": "../dist/ui"
+    },
+    "app": {
+        "withGlobalTauri": true,
+        "windows": [
+            {
+                "label": "main",
+                "title": "SilkChat Bridge",
+                "create": false,
+                "width": 560,
+                "height": 560,
+                "minWidth": 420,
+                "minHeight": 400,
+                "center": true,
+                "dragDropEnabled": false
+            }
+        ],
+        "security": {
+            "csp": "default-src 'self'; connect-src 'self' ipc: http://ipc.localhost; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data:; object-src 'none'; base-uri 'none'"
+        }
+    },
+    "bundle": {
+        "active": false,
+        "icon": ["../../public/favicon.ico"]
+    }
+}

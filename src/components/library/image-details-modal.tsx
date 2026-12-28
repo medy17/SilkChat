@@ -1,3 +1,4 @@
+import { getUnlistedModelName } from "@/lib/comfyui"
 import { CopyStateIcon } from "@/components/copy-state-icon"
 import { useImageViewerLoad } from "@/hooks/use-image-viewer-load"
 import { useImageViewerActions } from "@/hooks/use-image-viewer-actions"
@@ -958,7 +959,10 @@ export const ImageDetailsModal = memo(function ImageDetailsModal({
                                                 Model
                                             </h4>
                                             <p className="font-medium text-xs">
-                                                {model?.name || localImage.modelId || "Unknown"}
+                                                {model?.name ||
+                                                    getUnlistedModelName(
+                                                        localImage.modelId || "Unknown"
+                                                    )}
                                             </p>
                                         </div>
                                         <div>
@@ -1192,7 +1196,9 @@ export const ImageDetailsModal = memo(function ImageDetailsModal({
                         image={localImage}
                         transparentBackdrop={transparentBackdrop}
                         onTransparentBackdropChange={setTransparentBackdrop}
-                        modelName={model?.name || localImage.modelId || "Unknown"}
+                        modelName={
+                            model?.name || getUnlistedModelName(localImage.modelId || "Unknown")
+                        }
                         style={{
                             width: layout.infoWidth,
                             height: layout.isDesktop ? layout.infoHeight : undefined,

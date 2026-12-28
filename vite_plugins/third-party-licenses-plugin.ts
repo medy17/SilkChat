@@ -2,7 +2,8 @@
 // file /licenses and Settings read. A production build lists the packages that really ended up
 // in a bundle: the app, its web workers, and the SilkChat app runtime, which Bun builds
 // separately. The dev server has no bundle to inspect, so it lists package.json's
-// dependencies instead.
+// dependencies instead. SilkChat Bridge makes the list in its window the same way, from what
+// it ships itself (bridge/licenses.ts adds its Rust crates). Neither app lists the other's.
 
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs"
 import path from "node:path"
@@ -12,13 +13,13 @@ const OUTPUT_FILE = "third-party-licenses.json"
 const DOWNLOADS_DIR = "node_modules/.cache/third-party-licenses"
 const DOWNLOAD_TIMEOUT_MS = 10_000
 const SILK_APP_PACKAGE_FILES = "node_modules/.cache/silk-app/package-files.json"
-const LICENSE_FILE = /^(licen[sc]e|copying)/i
+const LICENSE_FILE = /^(licen[sc]e|copying|unlicense)/i
 const NOTICE_FILE = /^notice/i
 // cytoscape, for one, ships a license-update.mjs script.
 const CODE_FILE = /\.([cm]?[jt]sx?|json)$/i
 
 // Standard texts, for projects whose repository doesn't hold the full license.
-const spdxText = (id: string) =>
+export const spdxText = (id: string) =>
     `https://raw.githubusercontent.com/spdx/license-list-data/main/text/${id}.txt`
 
 // Tailwind inlines these into the stylesheet, so they never appear as bundled modules.
@@ -29,10 +30,21 @@ const STYLESHEET_PACKAGES = [
     "@tailwindcss/typography"
 ]
 
+/** Something to list that isn't an installed npm package. */
+export type LicenseSource = {
+    name: string
+    version?: string
+    license: string
+    url?: string
+    text?: string
+    // Where to download the text when there's none. See COPIED_SOURCES.
+    texts?: string[]
+}
+
 // Code, icons and fonts copied into the repo rather than installed. Nothing in node_modules
 // carries their license texts, so the build downloads them: `texts` names files in the
 // project's GitHub repository, or gives a full URL.
-const COPIED_SOURCES = [
+const COPIED_SOURCES: LicenseSource[] = [
     {
         name: "Geist",
         license: "OFL-1.1",
@@ -43,6 +55,12 @@ const COPIED_SOURCES = [
         name: "intern3.chat",
         license: "MIT",
         url: "https://github.com/intern3-chat/intern3-chat",
+        texts: ["LICENSE"]
+    },
+    {
+        name: "Lobe Icons",
+        license: "MIT",
+        url: "https://github.com/lobehub/lobe-icons",
         texts: ["LICENSE"]
     },
     {
@@ -226,23 +244,27 @@ const getUrl = ({ homepage, repository }: PackageJson) => {
     return [repo, homepage].find((url) => url?.startsWith("https://"))
 }
 
-const readPackage = async (root: string, dir: string): Promise<ThirdPartyPackage> => {
-    const pkg = readJson<PackageJson>(path.join(dir, "package.json"))
-    const name = pkg.name ?? path.basename(dir)
-    const fix = PACKAGE_FIXES[name]
+/** The license and notice files in a package's folder. */
+export const readLicenseFiles = (dir: string) => {
     const files = readdirSync(dir, { withFileTypes: true })
         .filter((entry) => entry.isFile() && !CODE_FILE.test(entry.name))
         .map((entry) => entry.name)
         .sort()
-    const ownText = [LICENSE_FILE, NOTICE_FILE]
+    return [LICENSE_FILE, NOTICE_FILE]
         .flatMap((pattern) => files.filter((file) => pattern.test(file)))
         .map((file) => readFileSync(path.join(dir, file), "utf8").trim())
         .join("\n\n")
+}
+
+const readPackage = async (root: string, dir: string): Promise<ThirdPartyPackage> => {
+    const pkg = readJson<PackageJson>(path.join(dir, "package.json"))
+    const name = pkg.name ?? path.basename(dir)
+    const fix = PACKAGE_FIXES[name]
     const source = { name, version: pkg.version, url: fix?.url ?? getUrl(pkg) }
     return {
         ...source,
         license: fix?.license ?? getLicenseName(pkg),
-        text: ownText || (await downloadTexts(root, source, fix?.texts))
+        text: readLicenseFiles(dir) || (await downloadTexts(root, source, fix?.texts))
     }
 }
 
@@ -345,12 +367,16 @@ export const groupThirdPartyPackages = (packages: ThirdPartyPackage[]): ThirdPar
     })
 }
 
-const listLicenses = async (root: string, packageDirs: Iterable<string>) => {
+const listLicenses = async (
+    root: string,
+    packageDirs: Iterable<string>,
+    sources: LicenseSource[]
+) => {
     const packages = await Promise.all([
         ...[...packageDirs].map((dir) => readPackage(root, dir)),
-        ...COPIED_SOURCES.map(async ({ texts, ...source }) => ({
+        ...sources.map(async ({ text, texts, ...source }) => ({
             ...source,
-            text: await downloadTexts(root, source, texts)
+            text: text || (await downloadTexts(root, source, texts))
         }))
     ])
     // The same version can be installed in more than one place.
@@ -360,8 +386,26 @@ const listLicenses = async (root: string, packageDirs: Iterable<string>) => {
     return JSON.stringify(groupThirdPartyPackages([...unique.values()]))
 }
 
-export const thirdPartyLicenses = () => {
-    let root = process.cwd()
+const listSilkAppFiles = (root: string) =>
+    readJson<string[]>(path.join(root, SILK_APP_PACKAGE_FILES))
+
+type Options = {
+    /** The folder with node_modules, for an app that isn't the web app. */
+    root?: string
+    /** Files that were bundled separately. */
+    listOtherFiles?: (root: string) => string[]
+    /** Which COPIED_SOURCES are in this app. All of them by default. */
+    copied?: string[]
+    listOtherSources?: () => LicenseSource[]
+}
+
+export const thirdPartyLicenses = ({
+    root: fixedRoot,
+    listOtherFiles = listSilkAppFiles,
+    copied,
+    listOtherSources = () => []
+}: Options = {}) => {
+    let root = fixedRoot ?? process.cwd()
     const packageDirs = new Set<string>()
 
     const collect = (files: Iterable<string>) => {
@@ -371,19 +415,27 @@ export const thirdPartyLicenses = () => {
         }
     }
     const installed = (name: string) => path.join(root, "node_modules", name)
+    const list = (dirs: Iterable<string>) =>
+        listLicenses(root, dirs, [
+            ...COPIED_SOURCES.filter(({ name }) => copied?.includes(name) ?? true),
+            ...listOtherSources()
+        ])
 
     const app: Plugin = {
         name: "third-party-licenses",
         configResolved(config) {
-            root = config.root
+            root = fixedRoot ?? config.root
         },
         applyToEnvironment: (environment) => environment.name === "client",
         configureServer(server) {
             server.middlewares.use(`/${OUTPUT_FILE}`, (_req, res, next) => {
-                const { dependencies = {} } = readJson<PackageJson>(path.join(root, "package.json"))
-                listLicenses(root, Object.keys(dependencies).map(installed)).then((list) => {
+                // package.json is the web app's, so it says nothing about what Bridge uses.
+                const { dependencies = {} } = fixedRoot
+                    ? {}
+                    : readJson<PackageJson>(path.join(root, "package.json"))
+                list(Object.keys(dependencies).map(installed)).then((licenses) => {
                     res.setHeader("content-type", "application/json")
-                    res.end(list)
+                    res.end(licenses)
                 }, next)
             })
         },
@@ -391,13 +443,13 @@ export const thirdPartyLicenses = () => {
             for (const output of Object.values(bundle)) {
                 if (output.type === "chunk") collect(output.moduleIds)
             }
-            collect(readJson<string[]>(path.join(root, SILK_APP_PACKAGE_FILES)))
+            collect(listOtherFiles(root))
             for (const name of STYLESHEET_PACKAGES) packageDirs.add(installed(name))
 
             this.emitFile({
                 type: "asset",
                 fileName: OUTPUT_FILE,
-                source: await listLicenses(root, packageDirs)
+                source: await list(packageDirs)
             })
         }
     }

@@ -1,0 +1,211 @@
+#![windows_subsystem = "windows"]
+
+mod runtime;
+mod settings;
+mod supervisor;
+mod windows;
+
+use settings::{Provider, Settings};
+use supervisor::{Report, State as ProviderState};
+use std::{
+    path::PathBuf,
+    sync::{mpsc, Mutex},
+};
+use tauri::{
+    menu::{Menu, MenuItem},
+    tray::{TrayIconBuilder, TrayIconEvent},
+    webview::NewWindowResponse,
+    AppHandle, Manager, RunEvent, State, WebviewWindowBuilder,
+};
+
+struct Bridge {
+    home: PathBuf,
+    settings: Mutex<Settings>,
+    updates: mpsc::Sender<Settings>,
+    status: supervisor::Status,
+}
+
+#[tauri::command]
+fn settings(bridge: State<'_, Bridge>) -> serde_json::Value {
+    let current = bridge.settings.lock().unwrap();
+    serde_json::json!({
+        "startup": current.startup,
+        "ollama": current.ollama.provider,
+        "comfyui": current.comfyui.provider
+    })
+}
+
+#[tauri::command]
+async fn status(bridge: State<'_, Bridge>) -> Result<[Report; 2], String> {
+    let mut reports = bridge.status.lock().unwrap().clone();
+    let servers = {
+        let current = bridge.settings.lock().unwrap();
+        [
+            ("Ollama", current.ollama.provider.port),
+            ("ComfyUI", current.comfyui.provider.port),
+        ]
+    };
+    // Only while the window is open. A TCP connection checks the local listener
+    // without sending prompts or loading any models.
+    tauri::async_runtime::spawn_blocking(move || {
+        for (report, (name, port)) in reports.iter_mut().zip(servers) {
+            if report.state == ProviderState::Online {
+                let local = std::net::SocketAddr::from(([127, 0, 0, 1], port));
+                if std::net::TcpStream::connect_timeout(
+                    &local,
+                    std::time::Duration::from_millis(300),
+                )
+                .is_err()
+                {
+                    report.state = ProviderState::Problem;
+                    report.message = format!("{name} isn't running on port {port}");
+                }
+            }
+        }
+        reports
+    })
+    .await
+    .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn provider_key(bridge: State<'_, Bridge>, name: String) -> Result<String, String> {
+    let current = bridge.settings.lock().unwrap();
+    match name.as_str() {
+        "Ollama" => Ok(current.ollama.key.clone()),
+        "ComfyUI" => Ok(current.comfyui.key.clone()),
+        _ => Err("Unknown provider".into()),
+    }
+}
+
+#[tauri::command]
+async fn browse() -> Option<String> {
+    rfd::AsyncFileDialog::new()
+        .add_filter("Cloudflare Tunnel", &["yml", "yaml"])
+        .pick_file()
+        .await
+        .map(|f| f.path().to_string_lossy().into_owned())
+}
+
+#[tauri::command]
+fn save(
+    bridge: State<'_, Bridge>,
+    mut ollama: Provider,
+    mut comfyui: Provider,
+    startup: bool,
+) -> Result<(), String> {
+    ollama.validate("Ollama")?;
+    comfyui.validate("ComfyUI")?;
+    let mut current = bridge.settings.lock().unwrap();
+    let mut next = current.clone();
+    next.ollama.provider = ollama;
+    next.comfyui.provider = comfyui;
+    next.startup = startup;
+    windows::startup(startup).map_err(|e| e.to_string())?;
+    if let Err(e) = next.save(&bridge.home) {
+        let _ = windows::startup(current.startup);
+        return Err(e.to_string());
+    }
+    bridge
+        .updates
+        .send(next.clone())
+        .map_err(|_| "Restart Bridge to apply these settings")?;
+    *current = next;
+    Ok(())
+}
+
+fn open(app: &AppHandle) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.unminimize();
+        let _ = window.set_focus();
+        return;
+    }
+    // No renderer is needed at sign-in or after closing the window.
+    let window =
+        WebviewWindowBuilder::from_config(app, &app.config().app.windows[0]).and_then(|builder| {
+            builder
+                .on_navigation(|url| url.host_str() == Some("tauri.localhost"))
+                .on_new_window(|url, _| {
+                    // Links open in the browser, never in a window of ours.
+                    if url.scheme() == "https" {
+                        windows::open_link(url.as_str());
+                    }
+                    NewWindowResponse::Deny
+                })
+                .build()
+        });
+    if let Err(error) = window {
+        rfd::MessageDialog::new()
+            .set_title("SilkChat Bridge")
+            .set_description(error.to_string())
+            .show();
+    }
+}
+
+fn main() {
+    let app = tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, args, _| {
+            if args.iter().any(|arg| arg == "--quit") {
+                app.exit(0);
+            } else if !args.iter().any(|arg| arg == "--background") {
+                open(app);
+            }
+        }))
+        .invoke_handler(tauri::generate_handler![
+            settings,
+            status,
+            provider_key,
+            browse,
+            save
+        ])
+        .setup(|app| {
+            if std::env::args().any(|arg| arg == "--quit") {
+                app.handle().exit(0);
+                return Ok(());
+            }
+            let home = app.path().local_data_dir()?.join("SilkChat/Bridge");
+            std::fs::create_dir_all(&home)?;
+            let settings = Settings::load(&home)?;
+            let status = supervisor::Status::default();
+            let updates = supervisor::launch(home.clone(), settings.clone(), status.clone());
+            app.manage(Bridge {
+                home,
+                settings: Mutex::new(settings),
+                updates,
+                status,
+            });
+            let show = MenuItem::with_id(app, "open", "Open SilkChat Bridge", true, None::<&str>)?;
+            let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
+            TrayIconBuilder::new()
+                .tooltip("SilkChat Bridge")
+                .icon(app.default_window_icon().unwrap().clone())
+                .menu(&Menu::with_items(app, &[&show, &quit])?)
+                .show_menu_on_left_click(false)
+                .on_menu_event(|app, event| match event.id.as_ref() {
+                    "open" => open(app),
+                    "quit" => app.exit(0),
+                    _ => {}
+                })
+                .on_tray_icon_event(|tray, event| {
+                    if matches!(event, TrayIconEvent::DoubleClick { .. }) {
+                        open(tray.app_handle());
+                    }
+                })
+                .build(app)?;
+            if !std::env::args().any(|arg| arg == "--background") {
+                open(app.handle());
+            }
+            Ok(())
+        })
+        .build(tauri::generate_context!())
+        .expect("Unable to initialize SilkChat Bridge");
+
+    app.run(|_, event| {
+        if let RunEvent::ExitRequested {
+            code: None, api, ..
+        } = event
+        {
+            api.prevent_exit();
+        }
+    });
+}

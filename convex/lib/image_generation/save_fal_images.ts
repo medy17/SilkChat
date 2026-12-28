@@ -1,3 +1,4 @@
+import { COMFY_ID_PREFIX } from "../comfyui"
 import {
     FAL_R2_INGEST_SIGNATURE_HEADER,
     FAL_R2_INGEST_TIMESTAMP_HEADER,
@@ -46,16 +47,19 @@ export const requireFalIngestConfig = () => {
 export const createFalR2IngestTasks = ({
     jobId,
     userId,
-    images
+    images,
+    isUserServer
 }: {
     jobId: Id<"imageGenerationJobs"> | string
     userId: string
     images: FalGeneratedImage[]
+    isUserServer?: boolean
 }): FalR2IngestTask[] =>
     images.map((image, index) => ({
         sourceUrl: image.url,
         storageKey: `generations/${userId}/${jobId}-${index + 1}-fal.${getExtensionFromContentType(image.contentType)}`,
-        ...(image.contentType ? { contentType: image.contentType } : {})
+        ...(image.contentType ? { contentType: image.contentType } : {}),
+        ...(isUserServer ? { isUserServer: true } : {})
     }))
 
 export const ingestFalImagesViaWorker = async (
@@ -98,7 +102,12 @@ export async function saveFalImages(
 ) {
     const generatedImageIds: Id<"generatedImages">[] = []
     const failures: string[] = []
-    const tasks = createFalR2IngestTasks({ jobId: generationJobId, userId: job.userId, images })
+    const tasks = createFalR2IngestTasks({
+        jobId: generationJobId,
+        userId: job.userId,
+        images,
+        isUserServer: falRequestId.startsWith(COMFY_ID_PREFIX)
+    })
     // A batch may have partly reached R2. Retry with the same keys so the Worker
     // can reuse completed objects. Convex must never retrieve the source URLs.
     try {

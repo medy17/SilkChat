@@ -20,6 +20,7 @@ import { Slider } from "@/components/ui/slider"
 import { Switch } from "@/components/ui/switch"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { api } from "@/convex/_generated/api"
+import { isAboveComfyLimit } from "@/convex/lib/comfyui"
 import type {
     ImageQuality,
     ImageReasoningEffort,
@@ -48,6 +49,14 @@ import {
 import { useIsTouchDevice } from "@/hooks/use-touch-device"
 import { resolveJwtToken } from "@/lib/auth-token"
 import { browserEnv } from "@/lib/browser-env"
+import {
+    getComfyResolutions,
+    getComfyRunSettings,
+    isComfyModelId,
+    toSharedComfyModel,
+    useActiveComfyModels,
+    useComfyUIStore
+} from "@/lib/comfyui"
 import { prepareChatAttachmentForUpload } from "@/lib/chat-attachments"
 import {
     resolveDevCapOverride,
@@ -72,19 +81,10 @@ import { useSharedModels } from "@/lib/shared-models"
 import { cn } from "@/lib/utils"
 import { useAction, useMutation } from "convex/react"
 import { ConvexError } from "convex/values"
-import {
-    ArrowLeft,
-    ChevronRight,
-    PencilLine,
-    ImagePlus,
-    Loader2,
-    Minus,
-    Plus,
-    Sparkles,
-    X
-} from "lucide-react"
+import { ChevronRight, PencilLine, ImagePlus, Loader2, Minus, Plus, Sparkles } from "lucide-react"
 import { memo, useEffect, useMemo, useRef, useState } from "react"
 import { toast } from "sonner"
+import { ComfyModelPage } from "./comfyui-model-page"
 import { useGenerationStore } from "./generation-store"
 import {
     ImagePromptEditor,
@@ -102,6 +102,14 @@ import {
     usePromptToolOp
 } from "./image-prompt-remix"
 import {
+    ModelPageHeader,
+    ModelSettingTabs,
+    PAGE_TRANSITION_CLASS,
+    SECTION_LABEL_CLASS,
+    SIDEBAR_TABS_CLASS,
+    SIDEBAR_TRACK_CLASS
+} from "./image-sidebar-parts"
+import {
     type LibraryReference,
     areReferencesStale,
     useLibraryReferencesStore
@@ -116,22 +124,6 @@ const MIN_PROMPT_HEIGHT = 112
 const MAX_PROMPT_VIEWPORT_RATIO = 0.4
 const IMAGE_RESOLUTIONS = ["1K", "2K", "4K"] as const
 const BACKGROUND_OPTIONS = ["opaque", "transparent"] as const
-// Same label as the thread list's group labels, which this panel replaces.
-const SECTION_LABEL_CLASS = "font-medium text-sidebar-foreground/70 text-xs"
-// The stock segmented track and thumb take their colors from --background and
-// --input, so here their contrast would depend on how far a theme puts those from
-// --sidebar, and several themes put them almost on top of it. Each layer tints
-// the one under it with black or white instead, so the step from sidebar to track
-// to thumb is the same in every theme.
-const SIDEBAR_TRACK_CLASS = "bg-black/8 dark:bg-white/7"
-// Tabs draws its thumb itself, so the list restyles it from outside.
-const SIDEBAR_TABS_CLASS = cn(
-    SIDEBAR_TRACK_CLASS,
-    "**:data-[slot=tabs-selection-indicator]:bg-white/90 dark:**:data-[slot=tabs-selection-indicator]:border-white/4 dark:**:data-[slot=tabs-selection-indicator]:bg-white/6"
-)
-// Same motion as the sidebar swapping between threads and the library.
-const PAGE_TRANSITION_CLASS =
-    "transition-[opacity,translate] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none"
 const STEPPER_BUTTON_CLASS =
     "flex h-full w-8 items-center justify-center rounded-[var(--radius-sm)] transition-colors hover:bg-white/90 disabled:cursor-not-allowed disabled:opacity-40 dark:hover:bg-white/6"
 
@@ -258,9 +250,15 @@ export const ImageGenerationSidebar = memo(function ImageGenerationSidebar({
     const isStaff = useCreditAccess((state) => state.isStaff)
     const isTouchDevice = useIsTouchDevice()
     const { models } = useSharedModels()
+    const comfyModels = useActiveComfyModels()
+    const comfySettings = useComfyUIStore((state) => state.settings)
+    // Local models come last, so a hosted one stays the fallback selection.
     const imageModels = useMemo<SharedModel[]>(
-        () => (models as SharedModel[]).filter((m) => m.mode === "image" && !isModelSunset(m)),
-        [models]
+        () => [
+            ...(models as SharedModel[]).filter((m) => m.mode === "image" && !isModelSunset(m)),
+            ...[...comfyModels.values()].map(toSharedComfyModel)
+        ],
+        [models, comfyModels]
     )
     const {
         addPendingGeneration,
@@ -853,6 +851,7 @@ export const ImageGenerationSidebar = memo(function ImageGenerationSidebar({
 
     const generateImage = useAction(api.images_node.generateStandaloneImage)
     const generateFakeImage = useAction(api.images_node.generateFakeStandaloneImage)
+    const generateComfyImage = useAction(api.comfyui.generate)
     const releaseReferenceUpload = useMutation(api.reference_uploads.releaseReferenceUpload)
     // The server only deletes references no generation has used yet.
     const releaseReferenceUploads = (keys: string[]) => {
@@ -1147,15 +1146,18 @@ export const ImageGenerationSidebar = memo(function ImageGenerationSidebar({
         const byPlanLock = (left: SharedModel, right: SharedModel) =>
             Number(lockedModelIds.has(left.id)) - Number(lockedModelIds.has(right.id))
         const currentModels = imageModels
-            .filter((model) => !isLegacyImageModel(model))
+            .filter((model) => !isLegacyImageModel(model) && !isComfyModelId(model.id))
             .sort(byPlanLock)
         const legacyModels = imageModels.filter(isLegacyImageModel).sort(byPlanLock)
 
         return {
-            listedModels: orderModelsByLab([
-                ...currentModels,
-                ...legacyModels.filter((model) => listedLegacyModelIds.has(model.id))
-            ]),
+            listedModels: [
+                ...imageModels.filter((model) => isComfyModelId(model.id)),
+                ...orderModelsByLab([
+                    ...currentModels,
+                    ...legacyModels.filter((model) => listedLegacyModelIds.has(model.id))
+                ])
+            ],
             accordionLegacyModels: orderModelsByLab(
                 legacyModels.filter((model) => !listedLegacyModelIds.has(model.id))
             )
@@ -1184,7 +1186,15 @@ export const ImageGenerationSidebar = memo(function ImageGenerationSidebar({
     const commonImageResolutions = useMemo(() => {
         if (selectedModels.length === 0) return ["1K"]
 
-        const allSupport = selectedModels.every(
+        // A local model lowers the resolution for itself, so it never limits a hosted one.
+        const hostedModels = selectedModels.filter((model) => !comfyModels.has(model.id))
+        if (hostedModels.length === 0) {
+            return getComfyResolutions(
+                selectedModels.flatMap((model) => comfyModels.get(model.id) ?? [])
+            )
+        }
+
+        const allSupport = hostedModels.every(
             (m) => m.supportedImageResolutions && m.supportedImageResolutions.length > 0
         )
 
@@ -1193,7 +1203,7 @@ export const ImageGenerationSidebar = memo(function ImageGenerationSidebar({
         }
 
         let intersection = ["1K", "2K", "4K"]
-        for (const model of selectedModels) {
+        for (const model of hostedModels) {
             if (model.supportedImageResolutions) {
                 intersection = intersection.filter((res) =>
                     model.supportedImageResolutions!.includes(res as "1K" | "2K" | "4K")
@@ -1202,7 +1212,7 @@ export const ImageGenerationSidebar = memo(function ImageGenerationSidebar({
         }
 
         return intersection.length > 0 ? intersection : ["1K"]
-    }, [selectedModels])
+    }, [selectedModels, comfyModels])
 
     useEffect(() => {
         if (commonImageResolutions.length > 0 && !commonImageResolutions.includes(resolution)) {
@@ -1246,6 +1256,11 @@ export const ImageGenerationSidebar = memo(function ImageGenerationSidebar({
         return null
     }, [selectedModels, effectiveAspectRatio, resolution])
 
+    const needsReferenceImage = (model: SharedModel) => {
+        const comfyModel = comfyModels.get(model.id)
+        return referenceCount === 0 && comfyModel !== undefined && comfyModel.maxReferenceImages > 0
+    }
+
     const canGenerateBase =
         selectedModelIds.length > 0 && !isGenerating && commonImageSizes.length > 0
     const normalizedPrompt = prompt.trim()
@@ -1256,7 +1271,8 @@ export const ImageGenerationSidebar = memo(function ImageGenerationSidebar({
         !selectedRequiresPlanUpgrade &&
         pendingReferences.length === 0 &&
         !(overridesActive && isAspectRatioOverrideInvalid) &&
-        !sizeFailure
+        !sizeFailure &&
+        !selectedModels.some(needsReferenceImage)
 
     // Reads the store directly: the stale-reference dialog may have just cleared it.
     const getSubmittableReferenceKeys = () => {
@@ -1304,8 +1320,20 @@ export const ImageGenerationSidebar = memo(function ImageGenerationSidebar({
                             model.supportedImageResolutions.length > 0
                         const count = selectedModelCounts[modelId] ?? DEFAULT_VARIANTS_PER_MODEL
 
-                        return Array.from({ length: count }, () => async () => {
+                        const comfyModel = comfyModels.get(modelId)
+
+                        return Array.from({ length: count }, (_, index) => async () => {
                             const id = Math.random().toString(36).substring(2, 11)
+                            if (comfyModel) {
+                                await generateComfyImage({
+                                    clientRequestId: id,
+                                    prompt: normalizedPrompt,
+                                    aspectRatio: effectiveAspectRatio,
+                                    referenceImageIds,
+                                    ...getComfyRunSettings(comfyModel, resolution, index)
+                                })
+                                return
+                            }
                             await generateImage({
                                 prompt: normalizedPrompt,
                                 modelId,
@@ -1360,11 +1388,16 @@ export const ImageGenerationSidebar = memo(function ImageGenerationSidebar({
         if (!isDevMode || !normalizedPrompt || selectedModelIds.length === 0) return
         const referenceImageIds = getSubmittableReferenceKeys()
         if (!referenceImageIds) return
+        const runnableModelIds = selectedModelIds.filter((modelId) => !isComfyModelId(modelId))
+        if (runnableModelIds.length === 0) {
+            toast.info("ComfyUI models only do real runs")
+            return
+        }
 
         setGenerationMode("fake")
         try {
             const results = await Promise.allSettled(
-                selectedModelIds
+                runnableModelIds
                     .flatMap((modelId) => {
                         const model = imageModels.find((m) => m.id === modelId)
                         const supportsResolution =
@@ -1424,6 +1457,8 @@ export const ImageGenerationSidebar = memo(function ImageGenerationSidebar({
         const modelDisabled = modelPlanLocked || modelReferenceLocked
         const isLegacyModel = isLegacyImageModel(model)
         const modelCount = selectedModelCounts[model.id] ?? DEFAULT_VARIANTS_PER_MODEL
+        const comfyModel = comfyModels.get(model.id)
+        const fixedSeed = comfyModel && comfySettings[model.id]?.seed
         // A row only carries a second line when something is off.
         const modelNote = modelPlanLocked
             ? "Pro plan required"
@@ -1431,14 +1466,18 @@ export const ImageGenerationSidebar = memo(function ImageGenerationSidebar({
               ? `Max ${modelReferenceLimit} references`
               : isLegacyModel && notesLegacy
                 ? "Legacy"
-                : null
+                : isSelected && needsReferenceImage(model)
+                  ? "Needs a reference image"
+                  : comfyModel && isAboveComfyLimit(resolution, comfyModel.maxResolution)
+                    ? `Limited to ${comfyModel.maxResolution}`
+                    : null
         const showsQuality = canSelectImageQuality && Boolean(model.supportedImageQualities?.length)
 
         const showsReasoning =
             canSelectImageQuality && Boolean(model.supportedImageReasoningEfforts?.length)
-        // Staff-only settings live on the model's page, so only a model
-        // that has some gets a way in.
-        const hasModelPage = showsQuality || showsReasoning
+        // Staff-only and ComfyUI settings live on the model's page, so only a
+        // model that has some gets a way in.
+        const hasModelPage = showsQuality || showsReasoning || comfyModel !== undefined
         const canIncrement =
             modelCount < resolveVariantMax(model) &&
             totalRequestedGenerations < effectiveRunTotalMax
@@ -1479,14 +1518,18 @@ export const ImageGenerationSidebar = memo(function ImageGenerationSidebar({
                             <span className="truncate font-medium">{model.name}</span>
                             {modelNote && <span className="text-xs opacity-70">{modelNote}</span>}
                         </span>
-                        <ImageCostIndicator
-                            model={model}
-                            aspectRatio={getRowAspectRatio(model)}
-                            resolution={resolution}
-                            quality={showsQuality ? getImageQualityOverride(model) : undefined}
-                            variants={modelCount}
-                            referenceCount={referenceCount}
-                        />
+                        {comfyModel ? (
+                            <span className="shrink-0 text-muted-foreground text-xs">Local</span>
+                        ) : (
+                            <ImageCostIndicator
+                                model={model}
+                                aspectRatio={getRowAspectRatio(model)}
+                                resolution={resolution}
+                                quality={showsQuality ? getImageQualityOverride(model) : undefined}
+                                variants={modelCount}
+                                referenceCount={referenceCount}
+                            />
+                        )}
                     </button>
                     {isSelected && hasModelPage && (
                         <button
@@ -1537,6 +1580,12 @@ export const ImageGenerationSidebar = memo(function ImageGenerationSidebar({
                                 </button>
                             </div>
                         </div>
+                        {fixedSeed && (
+                            <div className="flex min-h-7 items-center justify-between gap-3 text-xs">
+                                <span className="opacity-70">Seed</span>
+                                <span className="truncate tabular-nums">{fixedSeed}</span>
+                            </div>
+                        )}
                         {model.supportsTransparentBackground && (
                             <label
                                 htmlFor={`transparent-background-${model.id}`}
@@ -1583,6 +1632,52 @@ export const ImageGenerationSidebar = memo(function ImageGenerationSidebar({
     const detailModelCount = detailModel
         ? (selectedModelCounts[detailModel.id] ?? DEFAULT_VARIANTS_PER_MODEL)
         : DEFAULT_VARIANTS_PER_MODEL
+    const detailComfyModel = detailModel && comfyModels.get(detailModel.id)
+    // The run needs a model, so the last one cannot be removed.
+    const removeDetailModel =
+        detailModel && selectedModelIds.length > 1
+            ? () => {
+                  toggleModel(detailModel.id)
+                  setDetailModelId(null)
+              }
+            : undefined
+    const detailVariants = detailModel && (
+        <div className="flex items-center justify-between gap-3">
+            <span className={SECTION_LABEL_CLASS}>Variants</span>
+            <div
+                className={cn(
+                    "inline-flex h-8 items-center rounded-[var(--radius-md)] p-[3px]",
+                    SIDEBAR_TRACK_CLASS
+                )}
+            >
+                <button
+                    type="button"
+                    aria-label="Fewer Variants"
+                    onClick={() => updateModelCount(detailModel.id, detailModelCount - 1)}
+                    disabled={lockedModelIds.has(detailModel.id) || detailModelCount <= 1}
+                    className={STEPPER_BUTTON_CLASS}
+                >
+                    <Minus className="size-3.5" />
+                </button>
+                <span className="min-w-8 text-center font-medium tabular-nums">
+                    {detailModelCount}
+                </span>
+                <button
+                    type="button"
+                    aria-label="More Variants"
+                    onClick={() => updateModelCount(detailModel.id, detailModelCount + 1)}
+                    disabled={
+                        lockedModelIds.has(detailModel.id) ||
+                        detailModelCount >= resolveVariantMax(detailModel) ||
+                        totalRequestedGenerations >= effectiveRunTotalMax
+                    }
+                    className={STEPPER_BUTTON_CLASS}
+                >
+                    <Plus className="size-3.5" />
+                </button>
+            </div>
+        </div>
+    )
 
     return (
         <div className="relative h-full w-full text-sidebar-foreground text-sm">
@@ -2051,92 +2146,28 @@ export const ImageGenerationSidebar = memo(function ImageGenerationSidebar({
                             isDetailOpen ? "translate-x-0 opacity-100" : "translate-x-4 opacity-0"
                         )}
                     >
-                        {detailModel && (
+                        {detailComfyModel ? (
+                            <ComfyModelPage
+                                key={detailComfyModel.id}
+                                model={detailComfyModel}
+                                variants={detailModelCount}
+                                variantsControl={detailVariants}
+                                backButtonRef={detailBackButtonRef}
+                                onBack={() => setDetailModelId(null)}
+                                onRemove={removeDetailModel}
+                            />
+                        ) : detailModel ? (
                             <div className="flex flex-col gap-6 pt-1 pb-24">
-                                <div className="flex items-center gap-1 px-2">
-                                    <Button
-                                        ref={detailBackButtonRef}
-                                        type="button"
-                                        variant="ghost"
-                                        size="icon"
-                                        aria-label="Back to Models"
-                                        onClick={() => setDetailModelId(null)}
-                                        className="size-8 text-muted-foreground hover:text-foreground"
-                                    >
-                                        <ArrowLeft />
-                                    </Button>
-                                    <h2 className="min-w-0 flex-1 truncate font-medium">
-                                        {detailModel.name}
-                                    </h2>
-                                    {/* The run needs a model, so the last one cannot be removed. */}
-                                    {selectedModelIds.length > 1 && (
-                                        <Button
-                                            type="button"
-                                            variant="ghost"
-                                            size="icon"
-                                            aria-label={`Remove ${detailModel.name} from the selection`}
-                                            onClick={() => {
-                                                toggleModel(detailModel.id)
-                                                setDetailModelId(null)
-                                            }}
-                                            className="size-8 text-muted-foreground hover:text-foreground"
-                                        >
-                                            <X />
-                                        </Button>
-                                    )}
-                                </div>
+                                <ModelPageHeader
+                                    title={detailModel.name}
+                                    backLabel="Back to Models"
+                                    backButtonRef={detailBackButtonRef}
+                                    onBack={() => setDetailModelId(null)}
+                                    onRemove={removeDetailModel}
+                                />
 
                                 <div className="flex flex-col gap-6 px-4">
-                                    <div className="flex items-center justify-between gap-3">
-                                        <span className={SECTION_LABEL_CLASS}>Variants</span>
-                                        <div
-                                            className={cn(
-                                                "inline-flex h-8 items-center rounded-[var(--radius-md)] p-[3px]",
-                                                SIDEBAR_TRACK_CLASS
-                                            )}
-                                        >
-                                            <button
-                                                type="button"
-                                                aria-label="Fewer Variants"
-                                                onClick={() =>
-                                                    updateModelCount(
-                                                        detailModel.id,
-                                                        detailModelCount - 1
-                                                    )
-                                                }
-                                                disabled={
-                                                    lockedModelIds.has(detailModel.id) ||
-                                                    detailModelCount <= 1
-                                                }
-                                                className={STEPPER_BUTTON_CLASS}
-                                            >
-                                                <Minus className="size-3.5" />
-                                            </button>
-                                            <span className="min-w-8 text-center font-medium tabular-nums">
-                                                {detailModelCount}
-                                            </span>
-                                            <button
-                                                type="button"
-                                                aria-label="More Variants"
-                                                onClick={() =>
-                                                    updateModelCount(
-                                                        detailModel.id,
-                                                        detailModelCount + 1
-                                                    )
-                                                }
-                                                disabled={
-                                                    lockedModelIds.has(detailModel.id) ||
-                                                    detailModelCount >=
-                                                        resolveVariantMax(detailModel) ||
-                                                    totalRequestedGenerations >=
-                                                        effectiveRunTotalMax
-                                                }
-                                                className={STEPPER_BUTTON_CLASS}
-                                            >
-                                                <Plus className="size-3.5" />
-                                            </button>
-                                        </div>
-                                    </div>
+                                    {detailVariants}
                                     {canSelectImageQuality &&
                                         Boolean(detailModel.supportedImageQualities?.length) && (
                                             <ModelSettingTabs
@@ -2187,7 +2218,7 @@ export const ImageGenerationSidebar = memo(function ImageGenerationSidebar({
                                     )}
                                 </div>
                             </div>
-                        )}
+                        ) : null}
                     </div>
                 </div>
 
@@ -2300,45 +2331,6 @@ export const ImageGenerationSidebar = memo(function ImageGenerationSidebar({
         </div>
     )
 })
-
-// One setting on a model's page: the same label-over-segments shape as the
-// run's aspect ratio and resolution.
-function ModelSettingTabs<Option extends string>({
-    label,
-    value,
-    options,
-    onChange
-}: {
-    label: string
-    value: Option | undefined
-    options: readonly Option[]
-    onChange: (option: Option) => void
-}) {
-    return (
-        <section className="flex flex-col gap-2">
-            <h3 className={SECTION_LABEL_CLASS}>{label}</h3>
-            <Tabs
-                value={value}
-                onValueChange={(nextValue) => {
-                    const option = options.find((candidate) => candidate === nextValue)
-                    if (option) onChange(option)
-                }}
-            >
-                <TabsList className={cn("h-8 w-full", SIDEBAR_TABS_CLASS)} aria-label={label}>
-                    {options.map((option) => (
-                        <TabsTrigger
-                            key={option}
-                            value={option}
-                            className="px-2 text-xs capitalize"
-                        >
-                            {option}
-                        </TabsTrigger>
-                    ))}
-                </TabsList>
-            </Tabs>
-        </section>
-    )
-}
 
 function ImageOverrideNumber({
     label,

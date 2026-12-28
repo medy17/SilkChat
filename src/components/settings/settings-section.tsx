@@ -1,9 +1,9 @@
 import { Button } from "@/components/ui/button"
 import { useCapAlignedIcon } from "@/hooks/use-cap-aligned-icon"
 import { cn } from "@/lib/utils"
-import { ArrowLeft, ChevronRight, type LucideIcon, Save, X } from "lucide-react"
+import { ArrowLeft, ChevronRight, Save, X } from "lucide-react"
 import { AnimatePresence, motion } from "motion/react"
-import { type ReactNode, useLayoutEffect, useRef } from "react"
+import { type ComponentType, type ReactNode, type SVGProps, useLayoutEffect, useRef } from "react"
 
 export function SettingsSectionHeader({
     title,
@@ -42,7 +42,7 @@ export function SectionNavRow({
     meta,
     onOpen
 }: {
-    icon: LucideIcon
+    icon: ComponentType<SVGProps<SVGSVGElement>>
     title: string
     meta: ReactNode
     onOpen: () => void

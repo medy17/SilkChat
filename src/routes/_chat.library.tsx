@@ -1,3 +1,4 @@
+import { getUnlistedModelName } from "@/lib/comfyui"
 import { getPageCursor, rememberPageCursor, type CursorHistory } from "@/lib/cursor-pagination"
 import { getTransparentBackdropClassName } from "@/lib/transparent-backdrop"
 import { useGenerationStore } from "@/components/library/generation-store"
@@ -1768,7 +1769,7 @@ export const LibraryView = memo(function LibraryView({
         () =>
             (resolvedFilterOptions?.modelIds ?? []).map((modelId) => ({
                 value: modelId,
-                label: modelNameById.get(modelId) ?? modelId
+                label: modelNameById.get(modelId) ?? getUnlistedModelName(modelId)
             })),
         [resolvedFilterOptions?.modelIds, modelNameById]
     )

@@ -107,6 +107,25 @@ export const CustomModel = v.object({
     ...CustomModelReasoningFields
 })
 
+// The user's own ComfyUI. Kept apart from customAIProviders, which are all for chat.
+export const ComfyUIConnection = v.object({
+    enabled: v.boolean(),
+    endpoint: v.string(),
+    encryptedKey: v.string()
+})
+
+export const ComfyUIModel = v.object({
+    id: v.string(),
+    name: v.string(),
+    // The workflow's file name on the ComfyUI server.
+    workflowId: v.string(),
+    // Larger resolutions picked for a run are lowered to this one.
+    maxResolution: ImageResolutionSchema,
+    // With any, the workflow edits an image and can't run without one.
+    maxReferenceImages: v.number(),
+    enabled: v.boolean()
+})
+
 export const NonSensitiveUserSettings = v.object({
     userId: v.string(),
     // Transitional storage compatibility. Search is now deployment-funded through
@@ -162,6 +181,8 @@ export const UserSettings = v.object({
     ...NonSensitiveUserSettings.fields,
     coreAIProviders: v.record(v.string(), CoreAIProvider),
     customAIProviders: v.record(v.string(), CustomAIProvider),
+    comfyUI: v.optional(ComfyUIConnection),
+    comfyUIModels: v.optional(v.array(ComfyUIModel)),
     generalProviders: v.object({
         // Transitional storage compatibility for retired per-user Supermemory keys.
         supermemory: v.optional(GeneralProviderConfig),

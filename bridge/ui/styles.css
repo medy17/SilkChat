@@ -1,0 +1,48 @@
+@import "../../src/styles/globals.css";
+@source "../../src/components/ui/{animated-collapsible,button,card,input,label,skeleton,switch}.tsx";
+@source "../../src/components/settings/{secret-field,settings-section}.tsx";
+@source "../../src/components/copy-state-icon.tsx";
+@source "../../src/components/legal/license-list.tsx";
+@source "./";
+
+/* Proxima Vara isn't licensed for use in a downloadable app. */
+@font-face {
+    font-family: Geist;
+    src: url("./fonts/geist.woff2") format("woff2");
+    font-weight: 100 900;
+}
+
+@font-face {
+    font-family: "Geist Mono";
+    src: url("./fonts/geist-mono.woff2") format("woff2");
+    font-weight: 100 900;
+}
+
+:root,
+:root.dark {
+    --font-sans: Geist, "Segoe UI", sans-serif;
+}
+
+:root {
+    color-scheme: light;
+}
+
+:root.dark {
+    color-scheme: dark;
+}
+
+/* Opening a card can make the window scroll, which shouldn't move anything sideways. */
+html {
+    scrollbar-gutter: stable both-edges;
+}
+
+/* The shared field grows below tablet width for phones. This window is narrow on a desktop. */
+input {
+    font-size: var(--text-sm);
+}
+
+body {
+    font-family: var(--font-sans);
+    background: var(--background);
+    color: var(--foreground);
+}

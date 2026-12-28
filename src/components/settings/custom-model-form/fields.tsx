@@ -36,6 +36,9 @@ import type { CurrentProviders, CustomModelFormState } from "./use-custom-model-
 type FieldProps = { idPrefix: string; state: CustomModelFormState }
 type ProviderFieldProps = { state: CustomModelFormState; currentProviders: CurrentProviders }
 
+export const MODEL_FORM_CARD_CLASS =
+    "space-y-6 rounded-[var(--radius-xl)] border border-[color-mix(in_oklab,var(--foreground)_14%,transparent)] bg-card p-4 shadow-md sm:p-5 dark:bg-[color-mix(in_oklab,var(--foreground)_4%,var(--background))]"
+
 const CUSTOM_MODEL_ABILITIES: ModelAbility[] = [
     "vision",
     "reasoning",
@@ -47,12 +50,29 @@ export function CatalogModelPicker({
     id,
     value,
     catalog,
+    searchPlaceholder = "Model name or ID",
+    loadingMessage = "Loading models...",
+    emptyMessage = "No models found",
     className,
     ...buttonProps
 }: {
     id: string
     value: string
-    catalog: NonNullable<CustomModelFormState["catalog"]>
+    catalog: {
+        // Missing while loading.
+        entries?: readonly {
+            id: string
+            name: string
+            expirationDate?: string | null
+            // Why it can't be picked.
+            problem?: string
+        }[]
+        placeholder: string
+        select: (id: string) => void
+    }
+    searchPlaceholder?: string
+    loadingMessage?: string
+    emptyMessage?: string
 } & Pick<ComponentProps<typeof Button>, "className" | "variant" | "aria-label">) {
     const [open, setOpen] = useState(false)
 
@@ -79,18 +99,17 @@ export function CatalogModelPicker({
                 className="w-(--radix-popover-trigger-width) min-w-[min(28rem,var(--radix-popover-content-available-width))] p-0"
             >
                 <Command className="bg-transparent">
-                    <CommandInput autoFocus placeholder="Model name or ID" />
+                    <CommandInput autoFocus placeholder={searchPlaceholder} />
                     <CommandList>
                         <CommandEmpty>
-                            {catalog.entries === undefined
-                                ? "Loading models..."
-                                : "No models found"}
+                            {catalog.entries === undefined ? loadingMessage : emptyMessage}
                         </CommandEmpty>
                         <CommandGroup>
                             {catalog.entries?.map((entry) => (
                                 <CommandItem
                                     key={entry.id}
                                     value={`${entry.name} ${entry.id}`}
+                                    disabled={Boolean(entry.problem)}
                                     onSelect={() => {
                                         catalog.select(entry.id)
                                         setOpen(false)
@@ -99,15 +118,20 @@ export function CatalogModelPicker({
                                     <div className="min-w-0 flex-1">
                                         <div className="flex items-center gap-2">
                                             <span className="truncate text-sm">{entry.name}</span>
-                                            {"expirationDate" in entry && entry.expirationDate && (
+                                            {entry.expirationDate && (
                                                 <ModelExpiryBadge
                                                     expirationDate={entry.expirationDate}
                                                     className="shrink-0 px-1.5 text-[0.625rem]"
                                                 />
                                             )}
                                         </div>
-                                        <div className="truncate font-mono text-muted-foreground text-xs">
-                                            {entry.id}
+                                        <div
+                                            className={cn(
+                                                "truncate text-muted-foreground text-xs",
+                                                !entry.problem && "font-mono"
+                                            )}
+                                        >
+                                            {entry.problem ?? entry.id}
                                         </div>
                                     </div>
                                     {entry.id === value && <Check className="size-4 shrink-0" />}

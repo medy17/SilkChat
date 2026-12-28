@@ -1,0 +1,82 @@
+# Tests and builds SilkChat Bridge. Pushing a bridge-v* tag also releases it, and the guides
+# in SilkChat link to the latest release.
+name: SilkChat Bridge
+
+on:
+    push:
+        branches: [main]
+        tags: ["bridge-v*"]
+        paths:
+            - "bridge/**"
+            - "tests/bridge/**"
+            - ".github/workflows/bridge.yml"
+    pull_request:
+        paths:
+            - "bridge/**"
+            - "tests/bridge/**"
+            - ".github/workflows/bridge.yml"
+
+permissions:
+    contents: read
+
+jobs:
+    build:
+        runs-on: windows-2025
+        timeout-minutes: 30
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+            - name: Check the tag against the version
+              if: github.ref_type == 'tag'
+              shell: bash
+              run: |
+                  version=$(jq -r .version bridge/src-tauri/tauri.conf.json)
+                  if [ "$GITHUB_REF_NAME" != "bridge-v$version" ]; then
+                      echo "::error::The tag is $GITHUB_REF_NAME, but tauri.conf.json says $version"
+                      exit 1
+                  fi
+            - name: Check that the return address is set
+              if: github.ref_type == 'tag'
+              shell: bash
+              env:
+                  BRIDGE_RETURN_ADDRESS: ${{ secrets.BRIDGE_RETURN_ADDRESS }}
+              run: |
+                  if [[ "$BRIDGE_RETURN_ADDRESS" != https://* ]]; then
+                      echo "::error::Add the BRIDGE_RETURN_ADDRESS secret before releasing"
+                      exit 1
+                  fi
+            # Takes the version from packageManager in package.json.
+            - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+            - run: bun install --frozen-lockfile
+            - run: bun run test tests/bridge
+            - run: bun run bridge:test
+            - run: bun run bridge:build
+              env:
+                  BRIDGE_RETURN_ADDRESS: ${{ secrets.BRIDGE_RETURN_ADDRESS }}
+            - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              with:
+                  name: SilkChatBridge
+                  path: bridge/dist/SilkChatBridge.exe
+                  if-no-files-found: error
+
+    # On its own, so nothing that installs or builds packages can write to the repo.
+    release:
+        if: github.ref_type == 'tag'
+        needs: build
+        runs-on: ubuntu-24.04
+        timeout-minutes: 10
+        permissions:
+            contents: write
+        steps:
+            - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+              with:
+                  name: SilkChatBridge
+            - name: Publish the release
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  GH_REPO: ${{ github.repository }}
+              run: |
+                  gh release create "$GITHUB_REF_NAME" SilkChatBridge.exe \
+                      --verify-tag --latest --generate-notes \
+                      --title "SilkChat Bridge ${GITHUB_REF_NAME#bridge-v}"

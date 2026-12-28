@@ -3,6 +3,7 @@ import { httpRouter } from "convex/server"
 import { authComponent, createAuth } from "./auth"
 import { chatPOST } from "./chat_http/post.route"
 import { chatDELETE } from "./chat_http/stop.route"
+import { completed as comfyCompleted } from "./comfyui"
 import { completeDirectUpload, createDirectUpload } from "./direct_uploads"
 import { falImageWebhook } from "./fal_webhooks"
 import { lemonSqueezyWebhook } from "./lemon_squeezy_http"
@@ -44,6 +45,12 @@ http.route({
     path: "/webhooks/fal",
     method: "POST",
     handler: falImageWebhook
+})
+
+http.route({
+    path: "/webhooks/comfyui",
+    method: "POST",
+    handler: comfyCompleted
 })
 
 cors.route({

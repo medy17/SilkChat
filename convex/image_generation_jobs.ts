@@ -16,6 +16,8 @@ const WEBHOOK_PROCESSING_LEASE_MS = 2 * 60 * 1000
 // User-requested asset refetches are rate limited per job so a struggling
 // upstream is not hammered. Arbitrary but bounded.
 const MAX_ASSET_FETCH_ATTEMPTS = 5
+// How long SilkChat Bridge keeps trying to report a job. After that the PC it ran on is gone.
+const COMFY_JOB_LIFETIME_MS = 24 * 60 * 60 * 1000
 const ASSET_FETCH_COOLDOWN_MS = 15_000
 
 const isChatImageAsset = (
@@ -54,6 +56,11 @@ export const listActiveImageGenerationJobs = query({
 
         return jobsByStatus
             .flat()
+            .filter(
+                (job) =>
+                    job.falEndpoint !== "comfyui" ||
+                    Date.now() - job.createdAt < COMFY_JOB_LIFETIME_MS
+            )
             .sort((a, b) => b.createdAt - a.createdAt)
             .slice(0, 50)
     }

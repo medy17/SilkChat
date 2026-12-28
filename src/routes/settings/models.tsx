@@ -1,9 +1,11 @@
-import { OllamaIcon, OpenRouterIcon } from "@/components/brand-icons"
+import { ComfyUIIcon, OllamaIcon, OpenRouterIcon } from "@/components/brand-icons"
 import { ModelCostIndicator } from "@/components/model-cost-indicator"
 import { ModelExpiryBadge } from "@/components/model-expiry-badge"
 import { getProviderIcon } from "@/components/model-picker-icons"
+import { ComfyUIModelsSection } from "@/components/settings/comfyui-models-section"
 import { CustomModelForm, EMPTY_CUSTOM_MODEL } from "@/components/settings/custom-model-form"
 import { ModelDetailView } from "@/components/settings/model-detail-view"
+import { EditModelButtons, ModelRow } from "@/components/settings/model-row"
 import {
     type ReorderableFavoriteItem,
     ReorderableFavoritesList,
@@ -16,17 +18,6 @@ import {
     StatusDot
 } from "@/components/settings/settings-section"
 import { ModelListSkeleton } from "@/components/settings/settings-skeletons"
-import {
-    AlertDialog,
-    AlertDialogAction,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogDescription,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogTitle,
-    AlertDialogTrigger
-} from "@/components/ui/alert-dialog"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
@@ -36,12 +27,11 @@ import { OLLAMA_PROVIDER_ID } from "@/convex/lib/ollama"
 import type { ModelAbility, StoredModelAbility } from "@/convex/schema/settings"
 import { useSession } from "@/hooks/auth-hooks"
 import { useModelFavorites } from "@/hooks/use-model-favorites"
+import type { ComfyModel } from "@/lib/comfyui"
 import { getFavoriteModelIdsByRecentlyAdded } from "@/lib/model-favorites"
 import {
     type CustomModelFormData,
     type DisplayModel,
-    getAbilityIcon,
-    getAbilityLabel,
     getModelRoutingDisabledReason,
     getProviderDisplayName,
     isCustomModelProviderAvailable,
@@ -55,17 +45,7 @@ import { cn } from "@/lib/utils"
 import { useConvexQuery } from "@convex-dev/react-query"
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router"
 import { useMutation } from "convex/react"
-import {
-    Boxes,
-    ChevronRight,
-    CircleOff,
-    Image,
-    Pencil,
-    Plus,
-    Puzzle,
-    Star,
-    Trash2
-} from "lucide-react"
+import { Boxes, CircleOff, Plus, Puzzle, Star } from "lucide-react"
 import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { toast } from "sonner"
 
@@ -73,7 +53,13 @@ export const Route = createFileRoute("/settings/models")({
     component: LegacyModelsRedirect
 })
 
-export const MODEL_SETTINGS_SECTIONS = ["favorites", "custom", "built-in", "unavailable"] as const
+export const MODEL_SETTINGS_SECTIONS = [
+    "favorites",
+    "custom",
+    "comfyui",
+    "built-in",
+    "unavailable"
+] as const
 export type ModelSettingsSection = (typeof MODEL_SETTINGS_SECTIONS)[number]
 
 export const isModelSettingsSection = (value: unknown): value is ModelSettingsSection =>
@@ -107,99 +93,7 @@ function LegacyModelsRedirect() {
     return null
 }
 
-function ModelRow({
-    name,
-    badges,
-    abilities,
-    imageGeneration = false,
-    meta,
-    actions,
-    dimmed = false,
-    openModelId
-}: {
-    name: string
-    badges?: ReactNode
-    abilities: ModelAbility[]
-    imageGeneration?: boolean
-    meta?: ReactNode
-    actions?: ReactNode
-    dimmed?: boolean
-    // Makes the whole row open this built-in model's page.
-    openModelId?: string
-}) {
-    return (
-        <Card
-            className={cn(
-                "gap-0 px-4 py-3 shadow-xs",
-                dimmed && "bg-muted/20 opacity-60",
-                openModelId &&
-                    "relative transition-colors hover:bg-muted/40 has-[a:focus-visible]:bg-muted/40"
-            )}
-        >
-            <div
-                className={cn(
-                    "flex justify-between gap-2",
-                    openModelId
-                        ? "items-center"
-                        : "flex-col items-start sm:flex-row sm:items-center"
-                )}
-            >
-                <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                        <h4 className="font-semibold text-sm">
-                            {openModelId ? (
-                                <Link
-                                    to="/settings/ai-setup"
-                                    search={{
-                                        tab: "models",
-                                        section: "built-in",
-                                        model: openModelId
-                                    }}
-                                    className="outline-none after:absolute after:inset-0"
-                                >
-                                    {name}
-                                </Link>
-                            ) : (
-                                name
-                            )}
-                        </h4>
-                        {badges}
-                    </div>
-                    {(imageGeneration || abilities.length > 0) && (
-                        <div className="mt-1 flex flex-wrap gap-0.75">
-                            {imageGeneration && (
-                                <Badge variant="secondary" className="gap-1.5 px-1.5 text-xs">
-                                    <Image className="size-3" />
-                                    Image Generation
-                                </Badge>
-                            )}
-                            {abilities.map((ability) => {
-                                const Icon = getAbilityIcon(ability)
-                                return (
-                                    <Badge
-                                        key={ability}
-                                        variant="secondary"
-                                        className="gap-1.5 px-1.5 text-xs"
-                                    >
-                                        <Icon className="size-3" />
-                                        {getAbilityLabel(ability)}
-                                    </Badge>
-                                )
-                            })}
-                        </div>
-                    )}
-                </div>
-                {(meta || actions || openModelId) && (
-                    <div className="flex shrink-0 items-center gap-1">
-                        {meta && <span className="mr-2">{meta}</span>}
-                        {openModelId ? <div className="relative z-10">{actions}</div> : actions}
-                        {openModelId && <ChevronRight className="size-4 text-muted-foreground" />}
-                    </div>
-                )}
-            </div>
-        </Card>
-    )
-}
+const NO_COMFY_MODELS: ComfyModel[] = []
 
 function SharedModelRow({
     model,
@@ -273,6 +167,9 @@ export function ModelsSettingsContent({
     const [addingProviderId, setAddingProviderId] = useState<string | null>(null)
     const isAdding = addingProviderId !== null
     const [editingId, setEditingId] = useState<string | null>(null)
+
+    const hasComfyUI = userSettings?.comfyUI?.enabled === true
+    const comfyModels = userSettings?.comfyUIModels ?? NO_COMFY_MODELS
 
     const { availableModels, unavailableModels, pickerModels, currentProviders } =
         useAvailableModels(userSettings)
@@ -476,7 +373,12 @@ export function ModelsSettingsContent({
     )
 
     // Unavailable only exists while something is; a stale link lands on the overview.
-    const view = section === "unavailable" && unavailableBuiltIns.length === 0 ? undefined : section
+    // The same goes for ComfyUI until it's set up.
+    const showsComfyUI = hasComfyUI || comfyModels.length > 0
+    const isMissingSection =
+        (section === "unavailable" && unavailableBuiltIns.length === 0) ||
+        (section === "comfyui" && !showsComfyUI)
+    const view = isMissingSection ? undefined : section
     // A link to a model that's gone lands on the list.
     const openModel = modelId ? builtInModels.find((model) => model.id === modelId) : undefined
     const openSection = onSectionChange
@@ -497,6 +399,12 @@ export function ModelsSettingsContent({
             : hasOpenRouter
               ? "Add any model from OpenRouter's catalog"
               : "Set up OpenRouter BYOK to add any model from its catalog"
+    const comfyMeta =
+        comfyModels.length === 0
+            ? "Add a workflow from your server"
+            : hasComfyUI
+              ? countModels(comfyModels.length)
+              : `${countModels(comfyModels.length)} · ComfyUI is off`
     const builtInMeta = builtInDescription
         ? `${countModels(builtInModels.length)} · ${builtInDescription}`
         : countModels(builtInModels.length)
@@ -515,10 +423,18 @@ export function ModelsSettingsContent({
                 />
                 <SectionNavRow
                     icon={Puzzle}
-                    title="Custom"
+                    title="Custom LLMs"
                     meta={customMeta}
                     onOpen={() => openSection("custom")}
                 />
+                {showsComfyUI && (
+                    <SectionNavRow
+                        icon={ComfyUIIcon}
+                        title="ComfyUI"
+                        meta={comfyMeta}
+                        onOpen={() => openSection("comfyui")}
+                    />
+                )}
                 <SectionNavRow
                     icon={Boxes}
                     title="Built-In"
@@ -546,7 +462,7 @@ export function ModelsSettingsContent({
         >
             <ReorderableFavoritesList
                 items={favoriteModelItems}
-                emptyMessage="No favorite models yet. Star one in Built-in, Custom, or the model picker."
+                emptyMessage="No favorite models yet. Star one in Built-In, Custom LLMs, or the model picker."
                 onReorder={(nextDisplayIds) => reorderFavorites([...nextDisplayIds].reverse())}
                 onRemove={toggleFavorite}
             />
@@ -555,7 +471,7 @@ export function ModelsSettingsContent({
 
     const customSection = (
         <SectionView
-            title="Custom"
+            title="Custom LLMs"
             action={customAction}
             stackAction={stacksCustomAction}
             backLabel="Models"
@@ -677,46 +593,14 @@ export function ModelsSettingsContent({
                                         onToggle={() => toggleFavorite(id)}
                                     />
                                 )}
-                                <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    aria-label={`Edit ${name}`}
-                                    onClick={() => {
+                                <EditModelButtons
+                                    name={name}
+                                    onEdit={() => {
                                         setAddingProviderId(null)
                                         setEditingId(id)
                                     }}
-                                >
-                                    <Pencil className="size-4" />
-                                </Button>
-                                <AlertDialog>
-                                    <AlertDialogTrigger asChild>
-                                        <Button
-                                            variant="ghost"
-                                            size="icon"
-                                            aria-label={`Delete ${name}`}
-                                            className="text-destructive hover:text-destructive"
-                                        >
-                                            <Trash2 className="size-4" />
-                                        </Button>
-                                    </AlertDialogTrigger>
-                                    <AlertDialogContent>
-                                        <AlertDialogHeader>
-                                            <AlertDialogTitle>Delete {name}?</AlertDialogTitle>
-                                            <AlertDialogDescription>
-                                                This can't be undone.
-                                            </AlertDialogDescription>
-                                        </AlertDialogHeader>
-                                        <AlertDialogFooter>
-                                            <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                            <AlertDialogAction
-                                                onClick={() => void handleDeleteCustomModel(id)}
-                                                variant="destructive"
-                                            >
-                                                Delete
-                                            </AlertDialogAction>
-                                        </AlertDialogFooter>
-                                    </AlertDialogContent>
-                                </AlertDialog>
+                                    onDelete={() => void handleDeleteCustomModel(id)}
+                                />
                             </>
                         }
                     />
@@ -788,15 +672,23 @@ export function ModelsSettingsContent({
 
     return (
         <SectionSwitcher view={openModel ? `built-in:${openModel.id}` : (view ?? "overview")}>
-            {view === "favorites"
-                ? favoritesSection
-                : view === "custom"
-                  ? customSection
-                  : view === "built-in"
-                    ? builtInSection
-                    : view === "unavailable"
-                      ? unavailableSection
-                      : overview}
+            {view === "favorites" ? (
+                favoritesSection
+            ) : view === "custom" ? (
+                customSection
+            ) : view === "comfyui" ? (
+                <ComfyUIModelsSection
+                    models={comfyModels}
+                    isConnected={hasComfyUI}
+                    onBack={toOverview}
+                />
+            ) : view === "built-in" ? (
+                builtInSection
+            ) : view === "unavailable" ? (
+                unavailableSection
+            ) : (
+                overview
+            )}
         </SectionSwitcher>
     )
 }

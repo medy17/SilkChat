@@ -182,6 +182,41 @@ describe("fal R2 ingestion", () => {
         expect(put).toHaveBeenCalledOnce()
     })
 
+    it("takes any host for a person's own server, but keeps nothing that isn't a PNG", async () => {
+        const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1])
+        const stored = new Map<string, Uint8Array>()
+        const env = {
+            ALLOWED_SOURCE_HOSTS: ".fal.media",
+            DESTINATION_BUCKET: {
+                head: async () => null,
+                put: async (key: string, body: ReadableStream<Uint8Array>) => {
+                    stored.set(key, new Uint8Array(await new Response(body).arrayBuffer()))
+                    return { size: 1 }
+                },
+                get: async (key: string) => new Response(stored.get(key)?.slice(0, 8)),
+                delete: async (key: string) => stored.delete(key)
+            }
+        } as unknown as FalR2WorkerEnv
+        const answer = (body: Uint8Array<ArrayBuffer>) =>
+            vi.stubGlobal("fetch", async () => {
+                return new Response(body, {
+                    headers: { "Content-Length": `${body.length}`, "Content-Type": "image/png" }
+                })
+            })
+        const own = { ...task, sourceUrl: "https://home.example.com/view?a=1" }
+
+        answer(png)
+        await expect(storeFalAsset(own, env)).rejects.toThrow("host is not allowed")
+        await storeFalAsset({ ...own, isUserServer: true }, env)
+        expect(stored.get(task.storageKey)).toEqual(png)
+
+        answer(new TextEncoder().encode("<script>alert(1)</script>"))
+        await expect(storeFalAsset({ ...own, isUserServer: true }, env)).rejects.toThrow(
+            "didn't return an image"
+        )
+        expect(stored.size).toBe(0)
+    })
+
     it("rejects fal responses without a valid Content-Length", async () => {
         vi.stubGlobal(
             "fetch",

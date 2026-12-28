@@ -71,3 +71,8 @@ third-party-licenses.json
 
 # Local Vite watcher exclusions (vite.config.ts)
 .vite-watch-ignore
+
+# SilkChat Bridge desktop build
+bridge/src-tauri/target/
+bridge/src-tauri/gen/
+bridge/dist/
