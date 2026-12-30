@@ -71,9 +71,22 @@ const mergePreparedImageGenerationResult = (
     currentResult: Record<string, unknown>,
     update: Record<string, unknown>
 ) => {
-    const merged = {
-        ...currentResult,
-        ...update
+    const { variantIndex, ...fields } = update
+    const merged = { ...currentResult, ...fields }
+    // Webhooks arrive independently. The last job to finish cannot describe
+    // every variant, especially when one of them needs a storage retry.
+    if (typeof variantIndex === "number" && typeof update.status === "string") {
+        const outcomes = getRecordArray(currentResult.variantOutcomes).filter(
+            (entry) => entry.variantIndex !== variantIndex
+        )
+        outcomes.push({
+            variantIndex,
+            status: update.status,
+            ...(update.error ? { error: update.error } : {})
+        })
+        merged.variantOutcomes = outcomes.sort(
+            (a, b) => Number(a.variantIndex) - Number(b.variantIndex)
+        )
     }
 
     if ("generatedImageIds" in update) {

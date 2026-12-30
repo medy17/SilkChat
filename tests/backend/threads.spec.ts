@@ -77,6 +77,7 @@ vi.mock("../../convex/schema/message", () => ({
     AIMessage: {},
     HTTPAIMessage: {},
     ImportedMessageMetadata: {},
+    CardUpdate: {},
     GenerationConfig: {},
     Message: {}
 }))

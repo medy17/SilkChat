@@ -10,6 +10,8 @@ import { v } from "convex/values"
 import { internal } from "./_generated/api"
 import type { Id } from "./_generated/dataModel"
 import { type ActionCtx, internalAction } from "./_generated/server"
+import { endsWithConfirmation } from "./lib/confirmation_cards"
+import { getComputerContext } from "./lib/tools/code_execution"
 import { generateThreadName } from "./chat_http/generate_thread_name"
 import { getModel } from "./chat_http/get_model"
 import { manualStreamTransform } from "./chat_http/manual_stream_transform"
@@ -583,6 +585,9 @@ export async function executeTurnStream(ctx: ActionCtx, job: TurnStreamJob) {
         const blockedTools = getBlockedBuiltinTools(blockedBuiltinToolReasons)
         const loadedSkillIds = new Set<AppSkillId>()
         const skillContext = {
+            computerContext: paidTools.computer_run
+                ? await getComputerContext(ctx, job.userId)
+                : undefined,
             personaName: persistedPersonaSnapshot?.name,
             mathKitEnabled: callableEnabledTools.includes("mathematical_instruments"),
             imageGenerationEnabled: hasInternalImagePreparationTool,
@@ -746,7 +751,7 @@ export async function executeTurnStream(ctx: ActionCtx, job: TurnStreamJob) {
         const result = streamText({
             model: generationModel,
             maxOutputTokens: maxTokens,
-            stopWhen: isStepCount(100),
+            stopWhen: [isStepCount(100), endsWithConfirmation],
             abortSignal: generationAbort.signal,
             tools: Object.keys(tools).length > 0 ? tools : undefined,
             prepareStep: modelSupportsFunctionCalling
@@ -896,7 +901,10 @@ export async function executeTurnStream(ctx: ActionCtx, job: TurnStreamJob) {
             : undefined
 
         const contextAnchor =
-            totalTokenUsage.contextTokens && totalTokenUsage.contextTokens > 0
+            // A terminal call and its output were never in the final input. Count from the previous anchor.
+            finishReason !== "tool-calls" &&
+            totalTokenUsage.contextTokens &&
+            totalTokenUsage.contextTokens > 0
                 ? {
                       inputTokens: totalTokenUsage.contextTokens,
                       ...(job.estimatedSystemTokens !== undefined

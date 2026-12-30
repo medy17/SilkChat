@@ -14,11 +14,11 @@ export const imageGenerationSkill: AppSkillDefinition = {
 You have an internal SilkScreen tool named \`prepareImageGeneration\`.
 - Use it when the user asks to create, generate, draw, render, produce, or edit an image.
 - Provide a short, human-friendly \`title\` (3-6 words) as the card heading.
-- Choose only from the tool's valid enum inputs. Do not invent model ids, aspect ratios, resolutions, variant counts, or reference ids.
+- Choose model IDs, aspect ratios and resolutions from the tool schema. Use only the reference IDs listed in Available Image Reference IDs.
 - GPT Image 2.6 Flare is the general-purpose choice for fast generation. Use GPT Image 2.6 Sunburst when precise edits and preserving fine details matter most.
 
 **Behaviour**
-The tool only prepares a pending confirmation card — it doesn't generate pixels, submit a job, or spend credits. A successful call is a valid final assistant action: stop the turn with no extra text once it returns; the user confirms on the card before anything is generated. Don't imply the image exists until a later turn shows a completed result.
+The tool only prepares a pending confirmation card — it doesn't generate pixels, submit a job, or spend credits. Set endTurnOnSuccess only on the final card when no other work or written answer remains. A successful final card needs no extra text. The user confirms on the card before anything is generated. Don't imply the image exists until a later SilkScreen update shows a completed image.
 
 **Resolution & variants**
 Leave both unset by default to use the user's saved defaults (${imageDefaultsSummary}). You are permitted to override when the request implies a different count or fidelity — raise variants for multiple options/variations, raise resolution for print-quality or high-fidelity requests, lower it for drafts/sketches/demos/non-concrete ideas. Infer intent from context; you don't need explicit numbers stated. If ambiguous, stick with the defaults. examples:

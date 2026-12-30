@@ -20,6 +20,7 @@ import {
 } from "../lib/models/reasoning"
 import { type ChatSkill, getChatSkillFileKey } from "../lib/thread_skills"
 import type { AbilityId, ResolvedToolAvailabilityMap, ToolFundingSource } from "../lib/toolkit"
+import { isConfirmationCard } from "../lib/confirmation_cards"
 import { PREPARE_IMAGE_GENERATION_TOOL_NAME } from "../lib/tools/image_generation"
 import type { Message } from "../schema/message"
 import type { ReadSkillFile } from "./skills/custom"
@@ -287,13 +288,21 @@ export const buildPreparedImageReferences = (
     const references: PreparedImageReference[] = []
     const seenKeys = new Set<string>()
     let assistantMessageIndex = 0
+    let nextReference = 1
+    const published = new Map<string, string>()
+    for (const message of messages) {
+        for (const update of message.metadata?.cardUpdates ?? []) {
+            for (const asset of update.assets ?? [])
+                published.set(asset.storageKey, asset.referenceId)
+        }
+    }
 
     const addReference = (reference: Omit<PreparedImageReference, "id">, stableId?: string) => {
         if (seenKeys.has(reference.key)) return
         seenKeys.add(reference.key)
         references.push({
             ...reference,
-            id: stableId ?? `image_ref_${references.length + 1}`
+            id: stableId ?? `image_ref_${nextReference++}`
         })
     }
 
@@ -353,39 +362,53 @@ export const buildPreparedImageReferences = (
                     generatedImageId?: Id<"generatedImages">
                     variantIndex?: number
                 }>
-                prompt?: string
+                submittedSettings?: {
+                    aspectRatio: string
+                    resolution?: string
+                    variants: number
+                    transparentBackground: boolean
+                }
                 modelName?: string
                 aspectRatio?: string
                 resolution?: string
                 variants?: number
                 transparentBackground?: boolean
             }
+            const settings = result.submittedSettings ?? result
             const modelLabel = result.modelName ? `, ${result.modelName}` : ""
             const sizeLabel =
-                result.aspectRatio || result.resolution
-                    ? `, ${[result.aspectRatio, result.resolution].filter(Boolean).join(" ")}`
+                settings.aspectRatio || settings.resolution
+                    ? `, ${[settings.aspectRatio, settings.resolution].filter(Boolean).join(" ")}`
                     : ""
-            const backgroundLabel = result.transparentBackground ? ", transparent background" : ""
+            const backgroundLabel = settings.transparentBackground ? ", transparent background" : ""
             const assets = result.assets ?? []
-            const variantCount = Math.max(result.variants ?? 1, assets.length, 1)
+            const variantCount = Math.max(settings.variants ?? 1, assets.length, 1)
 
             for (const [assetIndex, asset] of assets.entries()) {
                 const key = extractReferenceKey(asset.storageKey ?? asset.imageUrl ?? "")
                 if (!key) continue
                 const source = getReferenceSourceForKey(key)
                 if (!source) continue
+                const referenceId = published.get(key)
+                // A webhook can finish after admission but before streaming. Expose
+                // the image only once the matching update is in this branch.
+                if (!referenceId && isConfirmationCard(part.toolInvocation.toolName, result))
+                    continue
                 const displayIndex = asset.variantIndex ?? assetIndex + 1
                 const variantLabel =
                     variantCount > 1
                         ? `variant ${displayIndex} of ${variantCount}`
                         : `image ${displayIndex}`
-                addReference({
-                    key,
-                    source,
-                    generatedImageId: asset.generatedImageId,
-                    label: `SilkScreen generation from assistant message ${assistantMessageIndex}, ${variantLabel}${modelLabel}${sizeLabel}${backgroundLabel}`,
-                    mimeType: "image/png"
-                })
+                addReference(
+                    {
+                        key,
+                        source,
+                        generatedImageId: asset.generatedImageId,
+                        label: `SilkScreen generation from assistant message ${assistantMessageIndex}, ${variantLabel}${modelLabel}${sizeLabel}${backgroundLabel}`,
+                        mimeType: "image/png"
+                    },
+                    referenceId
+                )
             }
         }
     }

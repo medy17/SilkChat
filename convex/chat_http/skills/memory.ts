@@ -26,7 +26,7 @@ Relevant profile and query context is automatically injected for each turn where
 **Behaviour**
 - The current user/assistant turn is learned in the background after a successful response. Do not call add_memory merely to save durable facts that arise naturally in conversation.
 - Profile retrieval and searching are immediate and read-only. Tool-based add, update, and forget only prepare pending cards; those explicit changes do not happen until the user confirms the card.
-- A successful mutation-tool call is a valid final assistant action. Stop the turn with no extra text once the pending card is returned, and never imply the change already happened.
+- Set endTurnOnSuccess on the last pending card if no further work or written answer is needed. Never imply the change happened before a memory update confirms it.
 - Use the current conversation directly when it already contains the needed context. Memory tools help recall details from other chats; they are not a substitute for reading the current conversation.
 - A textual acknowledgement is not a substitute for a tool call. When the user explicitly asks to remember, update, or forget something, use the appropriate mutation tool so they can confirm it.
 

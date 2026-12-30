@@ -1,5 +1,6 @@
 import { tool } from "ai"
 import { z } from "zod"
+import { cardModelOutput, endTurnOnSuccess } from "../confirmation_cards"
 import { internal } from "../../_generated/api"
 import type { Doc } from "../../_generated/dataModel"
 import { describeComputerKeys } from "../sandbox/computer_keys"
@@ -69,28 +70,34 @@ export const computerRunInputSchema = z.object({
     timeoutMs: z.number().int().min(1_000).max(COMPUTER_COMMAND_MAX_TIMEOUT_MS).optional()
 })
 
+export async function getComputerContext(
+    ctx: Parameters<ToolAdapter>[0]["ctx"],
+    userId: string
+): Promise<string> {
+    const [computer, keys]: [Doc<"computers"> | null, Doc<"computerKeys">[]] = await Promise.all([
+        ctx.runQuery(internal.computers.getComputerForUser, { userId }),
+        ctx.runQuery(internal.computer_keys.listEnabledComputerKeys, { userId })
+    ])
+    return [
+        computer ? `Computer status: ${computer.status}.` : "Your computer isn't set up yet.",
+        describeComputerKeys(keys)
+    ].join("\n")
+}
+
 export const CodeExecutionAdapter: ToolAdapter = async (params) => {
     if (!params.enabledTools.includes("code_execution")) return {}
     if (!params.toolAvailability.code_execution.enabled) return {}
-
-    const computerKeys: Doc<"computerKeys">[] = await params.ctx.runQuery(
-        internal.computer_keys.listEnabledComputerKeys,
-        { userId: params.userSettings.userId }
-    )
-
-    const computer: Doc<"computers"> | null = await params.ctx.runQuery(
-        internal.computers.getComputerForUser,
-        { userId: params.userSettings.userId }
-    )
 
     return {
         request_computer: tool({
             description: [
                 "One-time setup of your own computer, a long-lived Linux machine that keeps its files between chats.",
                 "Call this when computer_run reports that your computer isn't set up. It shows the user an Allow card once; after that the computer is simply yours to use.",
-                "After a successful call, stop the turn."
+                "Set endTurnOnSuccess if setup needs approval and no other work is possible this turn."
             ].join("\n"),
+            toModelOutput: cardModelOutput("request_computer"),
             inputSchema: z.object({
+                endTurnOnSuccess,
                 purpose: z
                     .string()
                     .trim()
@@ -126,11 +133,7 @@ export const CodeExecutionAdapter: ToolAdapter = async (params) => {
                 "Run a bash command on your own computer, a persistent Ubuntu machine with git, gh, Node 24, npm, pnpm, bun, and Python 3.14. It is yours to use whenever it helps.",
                 "Files under /vercel/workspace stay between commands and chats. Commands start there. Anything outside the workspace, including system packages, can be lost after a reset or a long break.",
                 `Independent commands can run in parallel, up to ${COMPUTER_MAX_CONCURRENT_EXECUTIONS} at once; run commands that depend on each other or modify the same files sequentially.`,
-                "Running processes stop about 90 seconds after your last command. To give the user a file, write it under the directory in SILKCHAT_ARTIFACT_DIR.",
-                computer
-                    ? "Your computer is set up and ready."
-                    : "Your computer isn't set up yet. Call request_computer before using this tool.",
-                describeComputerKeys(computerKeys)
+                "Running processes stop about 90 seconds after your last command. To give the user a file, write it under the directory in SILKCHAT_ARTIFACT_DIR."
             ].join("\n"),
             inputSchema: computerRunInputSchema,
             execute: async ({ command, cwd, timeoutMs }) =>

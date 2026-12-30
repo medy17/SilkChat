@@ -35,6 +35,7 @@ import type { Thread } from "./schema"
 import {
     HTTPAIMessage,
     ImportedMessageMetadata,
+    CardUpdate,
     GenerationConfig,
     type Message
 } from "./schema/message"
@@ -304,6 +305,7 @@ export const createThreadOrInsertMessages = internalMutation({
         authorId: v.string(),
         userMessage: v.optional(HTTPAIMessage),
         generationConfig: v.optional(GenerationConfig),
+        cardUpdates: v.optional(v.array(CardUpdate)),
         proposedNewAssistantId: v.string(),
         targetFromMessageId: v.optional(v.string()),
         targetMode: v.optional(v.union(v.literal("normal"), v.literal("edit"), v.literal("retry"))),
@@ -322,6 +324,7 @@ export const createThreadOrInsertMessages = internalMutation({
             authorId,
             userMessage,
             generationConfig,
+            cardUpdates,
             proposedNewAssistantId,
             targetFromMessageId,
             targetMode,
@@ -546,14 +549,14 @@ export const createThreadOrInsertMessages = internalMutation({
                     await ctx.db.delete(msg._id)
                 }
 
-                if (targetMode === "edit") {
-                    // Update the edited message with new content
+                if (targetMode === "edit" || cardUpdates) {
                     const editMessage = allMessages[targetMessageIndex]
                     if (editMessage) {
                         await ctx.db.patch(editMessage._id, {
-                            parts: userMessage.parts,
+                            ...(targetMode === "edit" ? { parts: userMessage.parts } : {}),
                             metadata: {
                                 ...editMessage.metadata,
+                                ...(cardUpdates ? { cardUpdates } : {}),
                                 ...(generationConfig ? { generationConfig } : {})
                             },
                             updatedAt: Date.now()
@@ -591,7 +594,10 @@ export const createThreadOrInsertMessages = internalMutation({
             messageId: userMessageId_existing,
             createdAt: Date.now(),
             updatedAt: Date.now(),
-            metadata: generationConfig ? { generationConfig } : {},
+            metadata: {
+                ...(generationConfig ? { generationConfig } : {}),
+                ...(cardUpdates ? { cardUpdates } : {})
+            },
             parts: userMessage.parts,
             role: userMessage.role
         }

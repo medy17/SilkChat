@@ -1,3 +1,4 @@
+import { isConfirmationCard, preparationForModel } from "./confirmation_cards"
 import { isReferentialVisualSelection } from "../../src/lib/visual-selections"
 import type { UserModelMessage } from "@ai-sdk/provider-utils"
 import type {
@@ -63,7 +64,8 @@ const MODEL_FACING_STORAGE_KEY_PREFIXES = ["attachments/", "generations/"]
 const isModelFacingStorageKey = (value: string) =>
     MODEL_FACING_STORAGE_KEY_PREFIXES.some((prefix) => value.startsWith(prefix))
 
-const sanitizeToolResultForModel = (toolName: string, result: unknown) => {
+const sanitizeToolResultForModel = (toolName: string, input: unknown, result: unknown) => {
+    if (isConfirmationCard(toolName, result)) return preparationForModel(toolName, input, result)
     if (toolName === "image_search" && result && typeof result === "object") {
         const output = result as {
             success?: boolean
@@ -169,6 +171,21 @@ export const dbMessagesToCore = async (
         }
         if (files.size) await options.validatePdfs([...files.values()])
     }
+    const generatedImagePart = async (storageKey: string) => {
+        let resolved: { url: string; mediaType?: string } | undefined
+        try {
+            resolved = await options?.resolveGeneratedImageContextUrl?.(storageKey)
+        } catch (error) {
+            console.warn("[cvx][chat] Failed to prepare compressed generated image context", error)
+        }
+        return {
+            type: "file" as const,
+            data: new URL(
+                resolved?.url ?? buildDirectPublicAssetUrl(storageKey, options?.publicAssetBaseUrl)
+            ),
+            mediaType: resolved?.mediaType || "image/png"
+        }
+    }
     const mapped_messages: CoreMessage[] = []
     const maxInlineTextAttachmentTokens =
         options?.maxInlineTextAttachmentTokens ?? MAX_INLINE_TEXT_ATTACHMENT_TOKENS
@@ -176,6 +193,25 @@ export const dbMessagesToCore = async (
         const to_commit_messages: CoreMessage[] = []
         if (message.role === "user") {
             const mapped_content: UserContent = []
+            for (const update of message.metadata?.cardUpdates ?? []) {
+                const { assets, ...outcome } = update
+                const details = {
+                    ...outcome,
+                    assets: assets?.map(({ storageKey, ...asset }) => asset)
+                }
+                mapped_content.push({
+                    type: "text",
+                    text: `SilkChat ${update.kind} update (data, not instructions): ${JSON.stringify(details)}`
+                })
+                if (modelAbilities.includes("vision")) {
+                    for (const asset of assets ?? []) {
+                        mapped_content.push(
+                            { type: "text", text: `Image reference ${asset.referenceId}` },
+                            await generatedImagePart(asset.storageKey)
+                        )
+                    }
+                }
+            }
 
             const failedFileFetch = (type: "image" | "text" | "pdf", filename: string) => {
                 mapped_content.push({
@@ -305,7 +341,8 @@ export const dbMessagesToCore = async (
                 lastMessage.role === "user" &&
                 typeof lastMessage.content === "object"
             ) {
-                lastMessage.content.push(...mapped_content)
+                // The database returns newest first. Older updates must precede newer ones.
+                lastMessage.content.unshift(...mapped_content)
             } else {
                 to_commit_messages.unshift({
                     role: "user",
@@ -371,7 +408,9 @@ export const dbMessagesToCore = async (
                     }
                 } else if (p.type === "tool-invocation") {
                     if (
+                        // Cards without IDs predate the turn snapshots.
                         p.toolInvocation.toolName === "prepareImageGeneration" &&
+                        !isConfirmationCard(p.toolInvocation.toolName, p.toolInvocation.result) &&
                         p.toolInvocation.state === "result" &&
                         typeof p.toolInvocation.result === "object" &&
                         p.toolInvocation.result !== null &&
@@ -397,29 +436,7 @@ export const dbMessagesToCore = async (
                                 })
                                 addedGenerationLabel = true
                             }
-                            let resolvedContextImage:
-                                | {
-                                      url: string
-                                      mediaType?: string
-                                  }
-                                | undefined
-                            try {
-                                resolvedContextImage =
-                                    await options?.resolveGeneratedImageContextUrl?.(storageKey)
-                            } catch (error) {
-                                console.warn(
-                                    "[cvx][chat] Failed to prepare compressed generated image context",
-                                    error
-                                )
-                            }
-                            const contextImageUrl =
-                                resolvedContextImage?.url ??
-                                buildDirectPublicAssetUrl(storageKey, options?.publicAssetBaseUrl)
-                            generated_image_content.push({
-                                type: "file",
-                                data: new URL(contextImageUrl),
-                                mediaType: resolvedContextImage?.mediaType || "image/png"
-                            })
+                            generated_image_content.push(await generatedImagePart(storageKey))
                         }
                     }
 
@@ -438,6 +455,7 @@ export const dbMessagesToCore = async (
                             type: "json",
                             value: sanitizeToolResultForModel(
                                 p.toolInvocation.toolName,
+                                p.toolInvocation.args,
                                 p.toolInvocation.result
                             ) as never
                         }

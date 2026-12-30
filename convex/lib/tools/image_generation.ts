@@ -1,5 +1,6 @@
 import { tool } from "ai"
 import { z } from "zod"
+import { cardModelOutput, endTurnOnSuccess } from "../confirmation_cards"
 import {
     type PreparedImageReference,
     getSelectableImageModels,
@@ -56,7 +57,6 @@ export const getPrepareImageGenerationTool = ({
     const resolutions = Array.from(
         new Set(imageModels.flatMap((model) => getSupportedResolutionsForImageModel(model)))
     )
-    const referenceIds = references.map((reference) => reference.id)
     const supportsTransparentBackground = imageModels.some(
         (model) => model.supportsTransparentBackground
     )
@@ -74,7 +74,7 @@ export const getPrepareImageGenerationTool = ({
             description: [
                 "Prepare a SilkScreen image generation or image edit card for the user to confirm.",
                 "This is an internal orchestration tool: it does not generate pixels, submit the job, store an asset, or spend credits.",
-                "After a successful call, stop the turn. The pending card is the assistant response.",
+                "Set endTurnOnSuccess to true on the final card if no other work remains.",
                 "Use only valid enum inputs supplied by the schema.",
                 "For edits or transformations of an attached/provided/current image, include the relevant referenceIds.",
                 "When multiple SilkScreen variants are available, select the variant-specific reference id the user named. If the intended variant is ambiguous, ask the user which variant to use instead of guessing.",
@@ -149,21 +149,20 @@ export const getPrepareImageGenerationTool = ({
                         .describe(
                             "Roleplay only. Set this only when the user explicitly asks for a portrait of a character from the current roleplay scene; omit it for all other image generation and edits. The card then offers to set the image as that character's portrait. Portraits are square."
                         ),
-                    referenceIds:
-                        referenceIds.length > 0
-                            ? z
-                                  .array(nonEmptyEnum(referenceIds, referenceIds[0]))
-                                  .default([])
-                                  .describe(
-                                      "Opaque ids for available images to use as edit references. Required when editing, transforming, or using an attached/provided image."
-                                  )
-                            : z.array(z.never()).default([])
+                    endTurnOnSuccess,
+                    referenceIds: z
+                        .array(z.string().min(1))
+                        .default([])
+                        .describe(
+                            "Use IDs from Available Image Reference IDs for edits. Omit for new images."
+                        )
                 }),
                 {
                     resolution: resolutions.length === 0,
                     transparentBackground: !supportsTransparentBackground
                 }
             ),
+            toModelOutput: cardModelOutput(PREPARE_IMAGE_GENERATION_TOOL_NAME),
             execute: async ({
                 title,
                 prompt,
@@ -180,10 +179,17 @@ export const getPrepareImageGenerationTool = ({
                 const portrait = requestedPortrait?.characterId.trim()
                     ? requestedPortrait
                     : undefined
-                const selectedReferenceIds = referenceIds as string[]
+                const selectedReferenceIds = new Set(referenceIds)
                 const selectedReferences = references.filter((reference) =>
-                    selectedReferenceIds.includes(reference.id)
+                    selectedReferenceIds.has(reference.id)
                 )
+                if (selectedReferences.length !== selectedReferenceIds.size) {
+                    return {
+                        success: false,
+                        code: "invalid_selection",
+                        error: "Unknown reference ID. Choose only from Available Image Reference IDs."
+                    }
+                }
                 const portraitIdError = portrait
                     ? getRoleplayPortraitIdError(portrait.characterId)
                     : undefined

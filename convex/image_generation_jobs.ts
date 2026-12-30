@@ -394,7 +394,10 @@ export const reprocessImageGenerationJobAsset = action({
                 messageId: claim.sourceMessageId,
                 toolCallId: claim.sourceToolCallId,
                 cardId: claim.sourceCardId,
-                update
+                update: {
+                    ...update,
+                    variantIndex: getVariantIndexFromClientRequestId(claim.clientRequestId)
+                }
             })
         }
 

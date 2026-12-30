@@ -26,6 +26,7 @@ import {
     resolveMaxOutputTokens
 } from "../lib/context_limits"
 import { resolveRequiredPlanForModelAccess } from "../lib/credits"
+import { collectCardUpdates } from "../lib/card_updates"
 import { dbMessagesToCore } from "../lib/db_to_core_messages"
 import { MAX_INLINE_TEXT_ATTACHMENT_TOKENS } from "../lib/file_constants"
 import { getUserIdentity } from "../lib/identity"
@@ -587,6 +588,7 @@ async function handleChatPost(
         resolvedToolCallLimitPerTurn: effectiveToolCallLimitPerTurn
     })
 
+    let cardUpdates: StoredMessage["metadata"]["cardUpdates"]
     const commitMessages = async () => {
         try {
             const result = await ctx.runMutation(internal.threads.createThreadOrInsertMessages, {
@@ -595,6 +597,7 @@ async function handleChatPost(
                 userMessage: "message" in body ? body.message : undefined,
                 proposedNewAssistantId: body.proposedNewAssistantId,
                 generationConfig: getGenerationConfig(),
+                cardUpdates,
                 targetFromMessageId: body.targetFromMessageId,
                 targetMode: body.targetMode,
                 folderId: body.folderId,
@@ -764,6 +767,17 @@ async function handleChatPost(
                 targetFromMessageId: body.targetFromMessageId,
                 targetMode: body.targetMode
             })
+            const current = prospectiveMessages[0]
+            if (current?.role === "user") {
+                const updates = collectCardUpdates(prospectiveMessages, Date.now())
+                if (updates.length) {
+                    cardUpdates = [...(current.metadata?.cardUpdates ?? []), ...updates]
+                    prospectiveMessages[0] = {
+                        ...current,
+                        metadata: { ...current.metadata, cardUpdates }
+                    }
+                }
+            }
             const mapForEstimate = (messages: StoredMessage[]) =>
                 dbMessagesToCore(messages, modelData.abilities, {
                     publicAssetBaseUrl: process.env.R2_PUBLIC_BASE_URL,

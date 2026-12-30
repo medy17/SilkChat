@@ -16,6 +16,7 @@ export type AppSkillId = (typeof APP_SKILL_IDS)[number]
 
 export type AppSkillPromptContext = {
     mathKitEnabled: boolean
+    computerContext?: string
     personaName?: string
     // SilkScreen is available this turn (function calling and vision).
     imageGenerationEnabled?: boolean

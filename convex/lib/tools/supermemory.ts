@@ -1,5 +1,6 @@
 import { tool } from "ai"
 import { z } from "zod"
+import { cardModelOutput, endTurnOnSuccess } from "../confirmation_cards"
 import {
     type SupermemoryMemorySearchResponse,
     type SupermemoryProfileResponse,
@@ -27,16 +28,19 @@ const memoryMetadataSchema = z
 export const supermemoryInputSchemas = {
     get_memory_profile: z.object({}),
     add_memory: z.object({
+        endTurnOnSuccess,
         content: z.string().min(1).describe("The exact concise memory to store."),
         metadata: memoryMetadataSchema
     }),
     update_memory: z.object({
+        endTurnOnSuccess,
         memoryId: z.string().min(1).describe("The exact id returned by search_memories."),
         currentContent: z.string().min(1).describe("The existing memory being replaced."),
         newContent: z.string().min(1).describe("The corrected replacement memory."),
         metadata: memoryMetadataSchema
     }),
     forget_memory: z.object({
+        endTurnOnSuccess,
         memoryId: z.string().min(1).describe("The exact id returned by search_memories."),
         content: z.string().min(1).describe("The existing memory that will be forgotten."),
         reason: z.string().nullable().optional().describe("Why this memory should be forgotten.")
@@ -147,6 +151,7 @@ export const SupermemoryAdapter: ToolAdapter = async ({ enabledTools, userSettin
         }),
 
         add_memory: tool({
+            toModelOutput: cardModelOutput("add_memory"),
             description: [
                 "Prepare a saved memory for the user to review and confirm.",
                 "This does not save anything immediately. A successful result is a pending confirmation card.",
@@ -162,6 +167,7 @@ export const SupermemoryAdapter: ToolAdapter = async ({ enabledTools, userSettin
         }),
 
         update_memory: tool({
+            toModelOutput: cardModelOutput("update_memory"),
             description: [
                 "Prepare a correction or replacement for an existing memory.",
                 "Search first to obtain the exact memory id and current content.",
@@ -179,6 +185,7 @@ export const SupermemoryAdapter: ToolAdapter = async ({ enabledTools, userSettin
         }),
 
         forget_memory: tool({
+            toModelOutput: cardModelOutput("forget_memory"),
             description: [
                 "Prepare removal of an existing memory for the user to review and confirm.",
                 "Search first to obtain the exact memory id and content.",

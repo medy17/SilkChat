@@ -60,11 +60,11 @@ describe("assign_roleplay_portrait tool", () => {
         }
     })
 
-    it("is offered only with SilkScreen and when the conversation has images", () => {
+    it("keeps the tool available before the first image when SilkScreen is enabled", () => {
         const assign = vi.fn()
         expect(
             getAssignRoleplayPortraitTool({ enabled: true, references: [], extractKey, assign })
-        ).toEqual({})
+        ).toHaveProperty(ASSIGN_ROLEPLAY_PORTRAIT_TOOL_NAME)
         // Without vision there is no SilkScreen, so no portrait tool either.
         expect(
             getAssignRoleplayPortraitTool({ enabled: false, references, extractKey, assign })

@@ -210,6 +210,7 @@ const patchChatImageGenerationCard = async (
         cardId: job.sourceCardId,
         update: {
             status,
+            ...(variantIndex ? { variantIndex } : {}),
             ...(generatedImageIds ? { generatedImageIds } : {}),
             ...(assets.filter(Boolean).length > 0 ? { assets: assets.filter(Boolean) } : {}),
             ...(error ? { error } : {})

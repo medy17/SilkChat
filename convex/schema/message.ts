@@ -65,7 +65,48 @@ export const ImportedMessageMetadata = v.object({
     creditCounted: v.optional(v.boolean())
 })
 
+// Only the server records these. Each outcome stays with the first turn that saw it.
+export const CardUpdate = v.object({
+    cardId: v.string(),
+    kind: v.union(v.literal("silkscreen"), v.literal("memory"), v.literal("computer")),
+    status: v.string(),
+    error: v.optional(v.string()),
+    completedAt: v.optional(v.string()),
+    memoryId: v.optional(v.string()),
+    submittedSettings: v.optional(
+        v.object({
+            modelId: v.string(),
+            aspectRatio: v.string(),
+            resolution: v.optional(v.string()),
+            variants: v.number(),
+            transparentBackground: v.boolean()
+        })
+    ),
+    jobIds: v.optional(v.array(v.string())),
+    generatedImageIds: v.optional(v.array(v.string())),
+    variants: v.optional(
+        v.array(
+            v.object({
+                variantIndex: v.number(),
+                status: v.string(),
+                error: v.optional(v.string())
+            })
+        )
+    ),
+    assets: v.optional(
+        v.array(
+            v.object({
+                generatedImageId: v.id("generatedImages"),
+                storageKey: v.string(),
+                variantIndex: v.optional(v.number()),
+                referenceId: v.string()
+            })
+        )
+    )
+})
+
 export const MessageMetadata = v.object({
+    cardUpdates: v.optional(v.array(CardUpdate)),
     ...ImportedMessageMetadata.fields,
     generationConfig: v.optional(GenerationConfig),
     // See ContextAnchor in convex/lib/context_limits.ts.

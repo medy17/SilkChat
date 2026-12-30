@@ -37,7 +37,7 @@ export const getAssignRoleplayPortraitTool = ({
     extractKey: (value: string) => string | null
     assign: (portrait: PortraitAssignment) => Promise<unknown>
 }) => {
-    if (!enabled || references.length === 0) return {}
+    if (!enabled) return {}
 
     return {
         [ASSIGN_ROLEPLAY_PORTRAIT_TOOL_NAME]: tool({

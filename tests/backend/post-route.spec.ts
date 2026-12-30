@@ -2155,7 +2155,7 @@ describe("chatPOST", () => {
                 expect.objectContaining({
                     model: runtimeModel,
                     maxOutputTokens: 2048,
-                    stopWhen: "stop-after-100",
+                    stopWhen: ["stop-after-100", expect.any(Function)],
                     tools: expect.objectContaining({
                         web_search: {
                             description: "Search"

@@ -621,6 +621,12 @@ export const confirmPreparedChatImageGeneration = action({
 
         // The card is already claimed (status "submitting"); from here, any failure must
         // move it to a terminal state so it never sticks in "submitting".
+        let submittedSettings:
+            | (Pick<
+                  ReturnType<typeof validatePreparedImageRequest>,
+                  "aspectRatio" | "resolution" | "variants" | "transparentBackground"
+              > & { modelId: string })
+            | undefined
         const failCard = async (
             status: "failed" | "partial",
             error: string,
@@ -631,7 +637,12 @@ export const confirmPreparedChatImageGeneration = action({
                 messageId: args.assistantMessageId,
                 toolCallId: args.toolCallId,
                 cardId: args.cardId,
-                update: { status, jobIds, error }
+                update: {
+                    status,
+                    jobIds,
+                    error,
+                    ...(jobIds.length && submittedSettings ? { submittedSettings } : {})
+                }
             })
         }
 
@@ -701,6 +712,22 @@ export const confirmPreparedChatImageGeneration = action({
             const message = normalizeFalImageErrorMessage(error)
             await failCard("failed", message)
             throw new ConvexError(message)
+        }
+
+        // Revalidation on confirmation can change settings on an older card.
+        if (
+            validated.aspectRatio !== result.aspectRatio ||
+            validated.resolution !== result.resolution ||
+            validated.variants !== result.variants ||
+            validated.transparentBackground !== Boolean(result.transparentBackground)
+        ) {
+            submittedSettings = {
+                modelId: result.modelId,
+                aspectRatio: validated.aspectRatio,
+                resolution: validated.resolution,
+                variants: validated.variants,
+                transparentBackground: validated.transparentBackground
+            }
         }
 
         const creditEventKeys = Array.from({ length: validated.variants }, () =>
@@ -799,6 +826,7 @@ export const confirmPreparedChatImageGeneration = action({
             cardId: args.cardId,
             update: {
                 status: "submitted",
+                ...(submittedSettings ? { submittedSettings } : {}),
                 jobIds,
                 generatedImageIds: []
             }
