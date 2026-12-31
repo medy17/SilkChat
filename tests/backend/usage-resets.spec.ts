@@ -119,7 +119,7 @@ describe("usage reset breakpoints", () => {
         expect(merge(150)).toBe(50_000)
     })
 
-    it("makes Banked Resets usable earlier on Free than on Pro", () => {
+    it("unlocks Banked Resets at 70% remaining on Free and 85% remaining on Pro", () => {
         const usage = (fiveHourShare: number, monthlyShare: number) => ({
             fiveHourUsedMicrousd: fiveHourShare * 1_000_000,
             monthlyUsedMicrousd: monthlyShare * 1_000_000,
@@ -127,11 +127,13 @@ describe("usage reset breakpoints", () => {
         })
         const monthly = { window: "monthly" as const, includesFiveHour: false }
 
-        expect(isResetUsable(monthly, "free", usage(0, 0.75))).toBe(true)
-        expect(isResetUsable(monthly, "pro", usage(0, 0.75))).toBe(false)
-        expect(isResetUsable(monthly, "pro", usage(0, 0.9))).toBe(true)
+        expect(isResetUsable(monthly, "free", usage(0, 0.299999))).toBe(false)
+        expect(isResetUsable(monthly, "free", usage(0, 0.3))).toBe(true)
+        expect(isResetUsable(monthly, "pro", usage(0.15, 0.149999))).toBe(false)
+        expect(isResetUsable(monthly, "pro", usage(0, 0.15))).toBe(true)
+        expect(isResetUsable(monthly, "pro", usage(0, 1))).toBe(true)
         // A bundle needs only one of its windows past the line.
-        expect(isResetUsable({ ...monthly, includesFiveHour: true }, "pro", usage(0.9, 0.1))).toBe(
+        expect(isResetUsable({ ...monthly, includesFiveHour: true }, "pro", usage(0.15, 0.1))).toBe(
             true
         )
     })
@@ -281,10 +283,12 @@ describe("usage resets", () => {
         const latecomer = await createUser("late@example.com")
         await spend(latecomer.id, 80_000)
         expect(await latecomer.as.query(api.usage_resets.getMyUsageResetTickets, {})).toEqual([])
+        expect(await latecomer.as.query(api.usage_resets.getMyBankedResetNotices, {})).toEqual([])
 
         const [ticket] = (await customer.as.query(api.usage_resets.getMyUsageResetTickets, {}))!
         expect(ticket).toMatchObject({ window: "monthly", canRedeem: true })
         await customer.as.mutation(api.usage_resets.redeemUsageReset, { grantId: ticket.id })
+        expect(await customer.as.query(api.usage_resets.getMyBankedResetNotices, {})).toEqual([])
 
         // The 5-hour window wasn't part of this ticket.
         expect(await usageOf(customer)).toEqual({ fiveHour: 0.4, monthly: 0 })
@@ -315,6 +319,50 @@ describe("usage resets", () => {
         expect(await usageOf(neighbour)).toEqual({ fiveHour: 0.3, monthly: 0.3 })
     })
 
+    it("acknowledges only the displayed grants without spending them or hiding another user's notice", async () => {
+        const { operator, createUser } = await setup()
+        const customer = await createUser("customer@example.com")
+        const other = await createUser("other@example.com")
+        vi.advanceTimersByTime(HOUR)
+        const apiResets = api.usage_resets
+        const { grantId } = await operator.as.mutation(apiResets.grantUsageReset, globalTicket)
+        const notices = () => customer.as.query(apiResets.getMyBankedResetNotices, {})
+        expect(await notices()).toMatchObject([
+            { id: grantId, window: "monthly", includesFiveHour: false }
+        ])
+        const personal = await operator.as.mutation(apiResets.grantUsageReset, {
+            ...globalTicket,
+            target: { kind: "user", authUserId: customer.id },
+            artwork: "no-images",
+            heading: "  A thank you  ",
+            message: "  Thanks for your patience.  ",
+            note: "Operator only",
+            expiryMonths: null
+        })
+        const pending = await notices()
+        expect(pending).toMatchObject([
+            { id: grantId },
+            {
+                id: personal.grantId,
+                expiresAt: null,
+                artwork: "no-images",
+                heading: "A thank you",
+                message: "Thanks for your patience."
+            }
+        ])
+        expect(pending[1]).not.toHaveProperty("note")
+        await customer.as.mutation(apiResets.acknowledgeBankedResets, { grantIds: [grantId] })
+        await customer.as.mutation(apiResets.acknowledgeBankedResets, { grantIds: [grantId] })
+        expect(await notices()).toMatchObject([{ id: personal.grantId }])
+        expect(await customer.as.query(apiResets.getMyUsageResetTicketCount, {})).toBe(2)
+        expect(await other.as.query(apiResets.getMyBankedResetNotices, {})).toMatchObject([
+            { id: grantId }
+        ])
+        vi.advanceTimersByTime(120 * DAY)
+        expect(await other.as.query(apiResets.getMyBankedResetNotices, {})).toEqual([])
+        expect(await notices()).toMatchObject([{ id: personal.grantId }])
+    })
+
     it("hides revoked tickets from users who haven't used them", async () => {
         const { operator, createUser, spend } = await setup()
         const customer = await createUser("customer@example.com")
@@ -325,6 +373,7 @@ describe("usage resets", () => {
         )
 
         await operator.as.mutation(api.usage_resets.revokeUsageReset, { grantId })
+        expect(await customer.as.query(api.usage_resets.getMyBankedResetNotices, {})).toEqual([])
 
         expect(await customer.as.query(api.usage_resets.getMyUsageResetTickets, {})).toEqual([])
         await expect(
@@ -342,6 +391,10 @@ describe("usage resets", () => {
             ...globalTicket,
             window: "five_hour",
             delivery: "instant",
+            artwork: "no-files",
+            heading: "Happy holidays",
+            message: "Enjoy the extra usage!",
+            note: "Operator only",
             expiryMonths: null
         })
         vi.advanceTimersByTime(HOUR)
@@ -349,7 +402,13 @@ describe("usage resets", () => {
 
         expect(await usageOf(customer)).toEqual({ fiveHour: 0.01, monthly: 0.09 })
         const notice = await customer.as.query(api.usage_resets.getMyUsageResetNotice, {})
-        expect(notice).toMatchObject({ window: "five_hour" })
+        expect(notice).toMatchObject({
+            window: "five_hour",
+            artwork: "no-files",
+            heading: "Happy holidays",
+            message: "Enjoy the extra usage!"
+        })
+        expect(notice).not.toHaveProperty("note")
         await customer.as.mutation(api.usage_resets.dismissMyUsageResetNotice, {
             seenAt: notice!.createdAt
         })
@@ -378,6 +437,10 @@ describe("usage resets", () => {
             }
         })
         const viewingAs = t.withIdentity({ subject: customer.id, sessionId: session._id })
+        await viewingAs.mutation(api.usage_resets.acknowledgeBankedResets, { grantIds: [grantId] })
+        expect(await customer.as.query(api.usage_resets.getMyBankedResetNotices, {})).toMatchObject(
+            [{ id: grantId }]
+        )
 
         await expect(
             viewingAs.mutation(api.usage_resets.redeemUsageReset, { grantId })
@@ -403,8 +466,8 @@ describe("usage resets", () => {
     it("holds a Banked Reset back until the plan's share of the limit is used", async () => {
         const { operator, createUser, spend } = await setup()
         const customer = await createUser("customer@example.com")
-        // 60% of the free plan's default $0.50 month.
-        await spend(customer.id, 300_000)
+        // One microdollar short of 30% of the free plan's default $0.50 month.
+        await spend(customer.id, 149_999)
         const { grantId } = await operator.as.mutation(
             api.usage_resets.grantUsageReset,
             globalTicket
@@ -415,9 +478,9 @@ describe("usage resets", () => {
         ])
         await expect(
             customer.as.mutation(api.usage_resets.redeemUsageReset, { grantId })
-        ).rejects.toThrow("This Banked Reset is usable once you've used 70% of your limit")
+        ).rejects.toThrow("70% or less remaining")
 
-        await spend(customer.id, 60_000)
+        await spend(customer.id, 1)
         await customer.as.mutation(api.usage_resets.redeemUsageReset, { grantId })
     })
 

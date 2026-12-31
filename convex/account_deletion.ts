@@ -1002,6 +1002,18 @@ export const purgeAccountData = internalMutation({
         if (toolReservations) return toolReservations
 
         // Unused reset tickets are forfeited with the account.
+        const acknowledgements = await deleteUserBatch(
+            "purging_usage_reset_acknowledgements",
+            deleteBatch(
+                ctx,
+                ctx.db
+                    .query("usageResetAcknowledgements")
+                    .withIndex("byUserGrant", (q) => q.eq("userId", userId))
+                    .take(ACCOUNT_DELETION_BATCH_SIZE)
+            )
+        )
+        if (acknowledgements) return acknowledgements
+
         const usageResetRedemptions = await deleteUserBatch(
             "purging_usage_reset_redemptions",
             deleteBatch(

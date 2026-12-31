@@ -117,17 +117,22 @@ Reset disappears if its holder upgrades before using it.
 
 ### When a Banked Reset is usable
 
-`isResetUsable` only allows a redeem once a window the reset clears is used past the plan's line
-in `USAGE_RESET_USABLE_AT`: 70% on Free, 85% on Pro. A bundle needs only one of its windows
-there. Free is lower because one long request is a large share of its small 5-hour window and
-can be refused well before the limit (see above). The dialog shows "Usable at N% used" until
-then.
+`isResetUsable` allows redemption when a covered window has 70% or less remaining on Free
+or 85% or less remaining on Pro. A bundle needs only one qualifying window. The dialog
+shows "Usable at N% remaining" using the same `RESET_REMAINING_PERCENT` values.
 
 ### Notices and impersonation
 
-An instant reset shows a one-time notice. The account's `usageResetNoticeSeenAt` records the
-newest one seen. Users without a credit account have never used anything, so they don't get
-one.
+After onboarding, moderation notices take priority over instant resets, then Banked Resets.
+Users acknowledge each notice before continuing. An instant reset shows the newest unseen
+grant from the last 30 days. The account's `usageResetNoticeSeenAt` records the newest one
+seen. Users without a credit account have never used anything, so they don't get an instant
+reset notice.
+
+Banked Reset notices include eligible, unexpired tickets that haven't been revoked or used.
+Tickets with matching artwork, heading, and message share a notice. Both Got It and View
+Resets record the displayed grant IDs in `usageResetAcknowledgements`. Redeeming a ticket
+is a separate action. The operator's private note stays out of both kinds of notice.
 
 A session where an operator is viewing as the user can't redeem Banked Resets or use up the
 notice (`convex/lib/impersonation_session.ts`).

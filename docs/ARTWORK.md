@@ -34,6 +34,7 @@ filter uses `no-matches`.
 | `no-files.webp` | Peering into an empty cardboard box | Files, and the Library archive |
 | `no-memories.webp` | Thinking, with a pencil and a blank notebook | Memory |
 | `no-models.webp` | Holding up a plug in a tangle of colored cables | Custom LLMs and ComfyUI models |
+| `usage-reset.webp` | Offering a gold ticket tied with a red bow | Golden Ticket in the reset notice picker |
 | `mascot/*.webp` | Head and shoulders, cut into layers | `PandaMascot` in a new chat |
 
 Scenes render through `StatusPage` (`src/components/status-page.tsx`) and spots through
@@ -104,6 +105,8 @@ The scenes used so far:
   and looking up, deep in thought
 - **`no-models`:** she sits in a loose tangle of thick colored cables, holding up the plug at the end of
   one and looking at it, curious and a little puzzled
+- **`usage-reset`:** she smiles at the viewer and offers a large gold raffle ticket with both paws.
+  A red ribbon is tied around one end and her camera rests against her hip.
 
 ## The puppet
 

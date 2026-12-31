@@ -14,8 +14,8 @@ export function openDevRenewalNudge() {
     document.dispatchEvent(new CustomEvent(DEV_OPEN_RENEWAL_NUDGE_EVENT))
 }
 
-export function openDevUsageResetNotice() {
-    document.dispatchEvent(new CustomEvent(DEV_OPEN_USAGE_RESET_NOTICE_EVENT))
+export function openDevUsageResetNotice(delivery: "instant" | "banked" = "instant") {
+    document.dispatchEvent(new CustomEvent(DEV_OPEN_USAGE_RESET_NOTICE_EVENT, { detail: delivery }))
 }
 
 export function openDevProWelcome() {

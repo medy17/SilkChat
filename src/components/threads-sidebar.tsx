@@ -125,7 +125,7 @@ function DevToolsGroup({
     onShowRenewalNudge: () => void
     onShowWarningNotice: () => void
     onShowStrikeNotice: () => void
-    onShowUsageResetNotice: () => void
+    onShowUsageResetNotice: (delivery: "instant" | "banked") => void
 }) {
     return (
         <SidebarGroup>
@@ -187,10 +187,20 @@ function DevToolsGroup({
                         size="sm"
                         variant="outline"
                         className="h-8 w-full justify-start"
-                        onClick={onShowUsageResetNotice}
+                        onClick={() => onShowUsageResetNotice("instant")}
                     >
                         <PlayCircle className="h-4 w-4" />
                         Show Usage Reset Notice
+                    </Button>
+                    <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        className="h-8 w-full justify-start"
+                        onClick={() => onShowUsageResetNotice("banked")}
+                    >
+                        <PlayCircle className="h-4 w-4" />
+                        Show Banked Reset Notice
                     </Button>
                 </div>
             </SidebarGroupContent>
@@ -868,9 +878,9 @@ export const ThreadsSidebar = memo(function ThreadsSidebar({
         openDevModerationNotice("strike")
     })
 
-    const handleShowUsageResetNoticeClick = useFunction(() => {
+    const handleShowUsageResetNoticeClick = useFunction((delivery: "instant" | "banked") => {
         setOpenMobile(false)
-        openDevUsageResetNotice()
+        openDevUsageResetNotice(delivery)
     })
 
     const renderContent = () => {

@@ -282,6 +282,10 @@ export default defineSchema({
         .index("byUserCreatedAt", ["userId", "createdAt"])
         .index("byScopeCreatedAt", ["scope", "createdAt"])
         .index("byScopeDeliveryCreatedAt", ["scope", "delivery", "createdAt"]),
+    usageResetAcknowledgements: defineTable({
+        userId: v.string(),
+        grantId: v.id("usageResetGrants")
+    }).index("byUserGrant", ["userId", "grantId"]),
     usageResetRedemptions: defineTable(UsageResetRedemption).index("byUserGrant", [
         "userId",
         "grantId"

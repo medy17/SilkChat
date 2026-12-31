@@ -1,3 +1,4 @@
+import { ResetNoticeEditor } from "./reset-notice-editor"
 import {
     AlertDialog,
     AlertDialogAction,
@@ -25,6 +26,8 @@ import { api } from "@/convex/_generated/api"
 import type { Id } from "@/convex/_generated/dataModel"
 import {
     DEFAULT_USAGE_RESET_EXPIRY_MONTHS,
+    type ResetArtwork,
+    getUsageResetExpiresAt,
     USAGE_RESET_EXPIRY_MONTH_OPTIONS,
     USAGE_RESET_NOTE_MAX_LENGTH,
     type UsageResetDelivery,
@@ -229,10 +232,21 @@ export function UsageResetGrantForm({
     const [plan, setPlan] = useState<(typeof PLAN_OPTIONS)[number]["value"]>("all")
     const [signedUpBefore, setSignedUpBefore] = useState<Date | undefined>(today)
     const [note, setNote] = useState("")
+    const [artwork, setArtwork] = useState<ResetArtwork>()
+    const [message, setMessage] = useState("")
+    const [heading, setHeading] = useState<string>()
     const [confirming, setConfirming] = useState(false)
     const [submitting, setSubmitting] = useState(false)
     const isGlobal = target.kind === "global"
     const idPrefix = isGlobal ? "global-reset" : "user-reset"
+    const notice = {
+        window: resetWindow,
+        includesFiveHour: resetWindow !== "five_hour" && includesFiveHour,
+        artwork,
+        heading: heading?.trim() || undefined,
+        message: message.trim() || undefined
+    }
+    const expiryMonths = expiry === "never" ? null : Number(expiry)
 
     const submit = async () => {
         setSubmitting(true)
@@ -245,14 +259,16 @@ export function UsageResetGrantForm({
                           signedUpBefore: signedUpBefore ? endOfLocalDay(signedUpBefore) : undefined
                       }
                     : target,
-                window: resetWindow,
-                includesFiveHour: resetWindow !== "five_hour" && includesFiveHour,
+                ...notice,
                 delivery,
-                expiryMonths: expiry === "never" ? null : Number(expiry),
+                expiryMonths,
                 note: note.trim() || undefined
             })
             toast.success(delivery === "instant" ? "Usage reset" : "Banked Reset granted")
             setNote("")
+            setArtwork(undefined)
+            setMessage("")
+            setHeading(undefined)
             setConfirming(false)
             onGranted?.()
         } catch (error) {
@@ -357,8 +373,32 @@ export function UsageResetGrantForm({
                     )}
                 </div>
             )}
+            <ResetNoticeEditor
+                artwork={artwork}
+                onArtworkChange={setArtwork}
+                heading={heading}
+                onHeadingChange={setHeading}
+                message={message}
+                onMessageChange={setMessage}
+                notice={
+                    delivery === "instant"
+                        ? { kind: "instant", reset: { ...notice, createdAt: today.getTime() } }
+                        : {
+                              kind: "banked",
+                              tickets: [
+                                  {
+                                      ...notice,
+                                      id: "preview",
+                                      expiresAt:
+                                          getUsageResetExpiresAt(today.getTime(), expiryMonths) ??
+                                          null
+                                  }
+                              ]
+                          }
+                }
+            />
             <div className="space-y-2">
-                <Label htmlFor={`${idPrefix}-note`}>Note (optional)</Label>
+                <Label htmlFor={`${idPrefix}-note`}>Private Note (Optional)</Label>
                 <Input
                     id={`${idPrefix}-note`}
                     value={note}

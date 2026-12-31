@@ -1,14 +1,14 @@
 import { cn } from "@/lib/utils"
 
 /**
- * The panda in place of an icon, for empty states with the room for a picture. One drawing
+ * The panda in place of an icon, for notices and empty states with room for a picture. One drawing
  * serves both themes. See docs/ARTWORK.md for which states get one and how to add a scene.
  */
 export function EmptyStateArtwork({
     scene,
     className
 }: {
-    scene: "no-images" | "no-matches" | "no-files" | "no-memories" | "no-models"
+    scene: "usage-reset" | "no-images" | "no-matches" | "no-files" | "no-memories" | "no-models"
     className?: string
 }) {
     return (

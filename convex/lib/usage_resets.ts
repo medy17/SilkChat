@@ -2,18 +2,27 @@ import { addUtcMonthsClamped } from "./credits"
 
 export type UsageResetWindow = "five_hour" | "weekly" | "monthly"
 export type UsageResetDelivery = "instant" | "banked"
+export const RESET_ARTWORK = [
+    "usage-reset",
+    "no-images",
+    "no-matches",
+    "no-files",
+    "no-memories",
+    "no-models"
+] as const
+export type ResetArtwork = (typeof RESET_ARTWORK)[number]
 export type UsageResetPlan = "free" | "pro"
 export type UsageLimitWindow = "five_hour" | "monthly"
 
 // A weekly reset forgives a quarter of the monthly limit.
 export const WEEKLY_RESET_FRACTION = 0.25
-// How much of a window must be used before a Banked Reset for it can be used, so one isn't
-// wasted with plenty left. Free is lower because one long request is a big slice of its
-// small 5-hour window and can be refused well before the limit.
-export const USAGE_RESET_USABLE_AT: Record<UsageResetPlan, number> = { free: 0.7, pro: 0.85 }
+// A Banked Reset unlocks at or below this percentage remaining.
+export const RESET_REMAINING_PERCENT: Record<UsageResetPlan, number> = { free: 70, pro: 85 }
 export const USAGE_RESET_EXPIRY_MONTH_OPTIONS = [1, 3, 6] as const
 export const DEFAULT_USAGE_RESET_EXPIRY_MONTHS = 3
 export const USAGE_RESET_NOTE_MAX_LENGTH = 200
+export const USAGE_RESET_MESSAGE_MAX_LENGTH = 280
+export const USAGE_RESET_HEADING_MAX_LENGTH = 100
 
 export type UsageResetEffect = {
     window: UsageResetWindow
@@ -172,11 +181,13 @@ export const grantTargetsUser = (
 export const resetCoversLimit = (effect: UsageResetEffect, limit: UsageLimitWindow) =>
     limit === "five_hour" ? resetsFiveHour(effect) : effect.window !== "five_hour"
 
-const isWindowUsedEnough = (usedMicrousd: number, limitMicrousd: number, threshold: number) =>
-    usedMicrousd > 0 && usedMicrousd >= limitMicrousd * threshold
+const isWindowUsedEnough = (
+    usedMicrousd: number,
+    limitMicrousd: number,
+    remainingPercent: number
+) => usedMicrousd > 0 && usedMicrousd * 100 >= limitMicrousd * (100 - remainingPercent)
 
-// A Banked Reset is usable once a window it resets is used past the plan's threshold. A
-// bundle only needs one of its windows there.
+// A bundle only needs one of its windows to qualify.
 export const isResetUsable = (
     effect: UsageResetEffect,
     plan: UsageResetPlan,
@@ -186,7 +197,7 @@ export const isResetUsable = (
         limits: { fiveHourMicrousd: number; monthlyMicrousd: number }
     }
 ) => {
-    const threshold = USAGE_RESET_USABLE_AT[plan]
+    const threshold = RESET_REMAINING_PERCENT[plan]
     return (
         (resetsFiveHour(effect) &&
             isWindowUsedEnough(

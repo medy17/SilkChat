@@ -21,6 +21,8 @@ import {
 import {
     USAGE_RESET_EXPIRY_MONTH_OPTIONS,
     USAGE_RESET_NOTE_MAX_LENGTH,
+    USAGE_RESET_MESSAGE_MAX_LENGTH,
+    USAGE_RESET_HEADING_MAX_LENGTH,
     WEEKLY_RESET_FRACTION,
     type UsageResetEffect,
     applyResetToBreakpoints,
@@ -30,11 +32,11 @@ import {
     isGrantLive,
     pruneBreakpoints,
     readAccountBreakpoints,
-    USAGE_RESET_USABLE_AT,
+    RESET_REMAINING_PERCENT,
     isResetUsable
 } from "./lib/usage_resets"
 import { PrototypeCreditPlan } from "./schema/credits"
-import { UsageResetDelivery, UsageResetWindow } from "./schema/usage_resets"
+import { UsageResetArtwork, UsageResetDelivery, UsageResetWindow } from "./schema/usage_resets"
 
 type Grant = Doc<"usageResetGrants">
 type CreditAccountDoc = Doc<"prototypeCreditAccounts">
@@ -176,6 +178,9 @@ export const grantUsageReset = mutation({
         window: UsageResetWindow,
         includesFiveHour: v.boolean(),
         delivery: UsageResetDelivery,
+        artwork: v.optional(UsageResetArtwork),
+        heading: v.optional(v.string()),
+        message: v.optional(v.string()),
         // Banked only; null means the ticket never expires.
         expiryMonths: v.union(v.number(), v.null()),
         note: v.optional(v.string())
@@ -189,6 +194,14 @@ export const grantUsageReset = mutation({
             !(USAGE_RESET_EXPIRY_MONTH_OPTIONS as readonly number[]).includes(args.expiryMonths)
         ) {
             throw new ConvexError("Choose an expiry of 1, 3 or 6 months, or none")
+        }
+        const heading = args.heading?.trim()
+        if (heading && heading.length > USAGE_RESET_HEADING_MAX_LENGTH) {
+            throw new ConvexError("The notice heading is too long")
+        }
+        const message = args.message?.trim()
+        if (message && message.length > USAGE_RESET_MESSAGE_MAX_LENGTH) {
+            throw new ConvexError("The notice message is too long")
         }
         const note = args.note?.trim()
         if (note && note.length > USAGE_RESET_NOTE_MAX_LENGTH) {
@@ -223,6 +236,9 @@ export const grantUsageReset = mutation({
                   }
                 : {}),
             delivery: args.delivery,
+            artwork: args.artwork,
+            heading: heading || undefined,
+            message: message || undefined,
             ...effect,
             expiresAt:
                 args.delivery === "banked"
@@ -363,7 +379,7 @@ export const getMyUsageResetTickets = query({
             expiresAt: grant.expiresAt ?? null,
             createdAt: grant.createdAt,
             canRedeem: isResetUsable(grant, plan, usage),
-            usableAtPercent: Math.round(USAGE_RESET_USABLE_AT[plan] * 100)
+            usableAtPercent: RESET_REMAINING_PERCENT[plan]
         }))
     }
 })
@@ -405,13 +421,65 @@ export const redeemUsageReset = mutation({
         const { usage } = await getUsageSnapshot(ctx, user.id, account)
         if (!account || !isResetUsable(grant, plan, usage)) {
             throw new ConvexError(
-                `This Banked Reset is usable once you've used ${Math.round(USAGE_RESET_USABLE_AT[plan] * 100)}% of your limit`
+                `You can use this Banked Reset when you have ${RESET_REMAINING_PERCENT[plan]}% or less remaining`
             )
         }
 
         await ctx.db.insert("usageResetRedemptions", { grantId, userId: user.id, redeemedAt: now })
         await writeAccountReset(ctx, account, toEffect(grant), now)
         return { label: describeUsageReset(grant) }
+    }
+})
+
+// Eligibility can change with the plan, so a timestamp alone could hide an older
+// ticket the user has never seen. Keep receipts separate from redemptions.
+async function unseenBankedResets(ctx: QueryCtx, userId: string) {
+    const account = await getCreditAccount(ctx, userId)
+    const [tickets, receipts] = await Promise.all([
+        listOpenTickets(ctx, { userId, account, plan: account?.plan ?? "free", now: Date.now() }),
+        ctx.db
+            .query("usageResetAcknowledgements")
+            .withIndex("byUserGrant", (q) => q.eq("userId", userId))
+            .collect()
+    ])
+    const seen = new Set(receipts.map((receipt) => receipt.grantId))
+    return tickets.filter((ticket) => !seen.has(ticket._id))
+}
+
+export const getMyBankedResetNotices = query({
+    args: {},
+    handler: async (ctx) => {
+        const user = await getUserIdentity(ctx.auth, { allowAnons: false })
+        if ("error" in user) return []
+        const tickets = await unseenBankedResets(ctx, user.id)
+        return tickets.map((ticket) => ({
+            id: ticket._id,
+            artwork: ticket.artwork,
+            heading: ticket.heading,
+            message: ticket.message,
+            window: ticket.window,
+            includesFiveHour: ticket.includesFiveHour,
+            expiresAt: ticket.expiresAt ?? null
+        }))
+    }
+})
+
+export const acknowledgeBankedResets = mutation({
+    args: { grantIds: v.array(v.id("usageResetGrants")) },
+    handler: async (ctx, { grantIds }) => {
+        const user = await getUserIdentity(ctx.auth, { allowAnons: false })
+        if ("error" in user) throw new ConvexError("Sign in to continue")
+        if (await isImpersonatedSession(ctx, user.sessionId)) return
+        await assertAccountNotDeleting(ctx, user.id)
+        const shown = new Set(grantIds)
+        for (const grant of await unseenBankedResets(ctx, user.id)) {
+            if (shown.has(grant._id)) {
+                await ctx.db.insert("usageResetAcknowledgements", {
+                    userId: user.id,
+                    grantId: grant._id
+                })
+            }
+        }
     }
 })
 
@@ -450,6 +518,9 @@ export const getMyUsageResetNotice = query({
             if (grant.scope === "global" && !(await isEligible(grant))) continue
             return {
                 id: grant._id as Id<"usageResetGrants">,
+                artwork: grant.artwork,
+                heading: grant.heading,
+                message: grant.message,
                 window: grant.window,
                 includesFiveHour: grant.includesFiveHour,
                 createdAt: grant.createdAt

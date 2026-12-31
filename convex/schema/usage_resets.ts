@@ -1,4 +1,5 @@
 import { v } from "convex/values"
+import { RESET_ARTWORK } from "../lib/usage_resets"
 import { PrototypeCreditPlan } from "./credits"
 
 export const UsageResetWindow = v.union(
@@ -8,6 +9,7 @@ export const UsageResetWindow = v.union(
 )
 
 export const UsageResetDelivery = v.union(v.literal("instant"), v.literal("banked"))
+export const UsageResetArtwork = v.union(...RESET_ARTWORK.map((scene) => v.literal(scene)))
 
 export const UsageResetScope = v.union(v.literal("user"), v.literal("global"))
 
@@ -22,6 +24,10 @@ export const UsageResetGrant = v.object({
     // Global grants only: users who signed up at or before this time.
     signedUpBefore: v.optional(v.number()),
     delivery: UsageResetDelivery,
+    artwork: v.optional(UsageResetArtwork),
+    // Public notice copy. The operator's note stays private.
+    heading: v.optional(v.string()),
+    message: v.optional(v.string()),
     window: UsageResetWindow,
     // Weekly and monthly resets can also restart the 5-hour window.
     includesFiveHour: v.boolean(),

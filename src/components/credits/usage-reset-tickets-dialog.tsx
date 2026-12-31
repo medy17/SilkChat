@@ -74,7 +74,7 @@ function TicketRow({
                     <p className="text-muted-foreground text-xs">
                         {ticket.canRedeem
                             ? formatExpiry(ticket.expiresAt)
-                            : `Usable at ${ticket.usableAtPercent}% used`}
+                            : `Usable at ${ticket.usableAtPercent}% remaining`}
                     </p>
                 </div>
             </div>
