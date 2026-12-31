@@ -3,6 +3,7 @@ import {
     UsageResetGrantForm
 } from "@/components/moderation/usage-reset-controls"
 import { SettingsLayout } from "@/components/settings/settings-layout"
+import { SettingsSectionHeader } from "@/components/settings/settings-section"
 import { Card, CardContent } from "@/components/ui/card"
 import { api } from "@/convex/_generated/api"
 import { useSession } from "@/hooks/auth-hooks"
@@ -31,14 +32,11 @@ function UsageResetsSettingsRoute() {
                         </CardContent>
                     </Card>
 
-                    <section className="space-y-4" aria-labelledby="usage-reset-history-heading">
-                        <h3
-                            id="usage-reset-history-heading"
-                            className="font-semibold text-foreground"
-                        >
-                            Reset History
-                        </h3>
-                        <GlobalUsageResetHistory />
+                    <section className="space-y-4">
+                        <SettingsSectionHeader title="Reset History" />
+                        <Card className="gap-0 px-4 py-3 shadow-none">
+                            <GlobalUsageResetHistory />
+                        </Card>
                     </section>
                 </div>
             )}

@@ -210,8 +210,8 @@ const formatDate = (timestamp: number) =>
 // The whole chosen day counts; the server caps the cutoff at the moment of granting.
 const endOfLocalDay = (date: Date) => endOfDay(date).getTime()
 
-// Nobody signed up before this, so the signup picker starts here.
-const EARLIEST_SIGNUP_DATE = new Date(2026, 0, 1)
+// Include the full month SilkChat launched.
+const EARLIEST_SIGNUP_DATE = new Date(2026, 2, 1)
 
 export function UsageResetGrantForm({
     target,

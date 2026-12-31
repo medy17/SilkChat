@@ -196,15 +196,13 @@ function CalendarDropdown({
                 <SelectValue />
             </SelectTrigger>
             <SelectContent className="max-h-72">
-                {options?.map((option) => (
-                    <SelectItem
-                        key={option.value}
-                        value={String(option.value)}
-                        disabled={option.disabled}
-                    >
-                        {option.label}
-                    </SelectItem>
-                ))}
+                {options
+                    ?.filter((option) => !option.disabled)
+                    .map((option) => (
+                        <SelectItem key={option.value} value={String(option.value)}>
+                            {option.label}
+                        </SelectItem>
+                    ))}
             </SelectContent>
         </Select>
     )
